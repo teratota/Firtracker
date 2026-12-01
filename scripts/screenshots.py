@@ -13,6 +13,7 @@ import xml.etree.ElementTree as ET
 
 APK, OUT = sys.argv[1], sys.argv[2]
 TEST_PHOTO = sys.argv[3] if len(sys.argv) > 3 else None
+TEST_LABEL = sys.argv[4] if len(sys.argv) > 4 else None
 PKG = 'com.fittracker.app'
 os.makedirs(OUT, exist_ok=True)
 LOG = []
@@ -40,6 +41,31 @@ def nodes():
             x1, y1, x2, y2 = map(int, m.groups())
             out.append((label.strip(), (x1 + x2) // 2, (y1 + y2) // 2))
     return out
+
+
+def find_all(pattern):
+    rx = re.compile(pattern, re.I)
+    hits = [n for n in nodes() if rx.search(n[0])]
+    return sorted(hits, key=lambda n: (n[2] // 50, n[1]))
+
+
+def pick_photo(index):
+    """Touche la vignette n° index (0 = la plus récente) du sélecteur de photos Android."""
+    thumbs = find_all(r'^(Photo|Image)\b')
+    if len(thumbs) <= index:
+        raise RuntimeError(f'{len(thumbs)} photo(s) dans le sélecteur')
+    t = thumbs[index]
+    adb('shell', 'input', 'tap', str(t[1]), str(t[2]))
+    time.sleep(4)
+
+
+def validate_crop():
+    for label in (r'^(Crop|Recadrer|Done|OK|Terminé|Valider)$', r'crop|recadr'):
+        n = find(label, 'last')
+        if n:
+            adb('shell', 'input', 'tap', str(n[1]), str(n[2]))
+            return
+    raise RuntimeError('bouton de recadrage introuvable')
 
 
 def find(pattern, pick='first'):
@@ -160,6 +186,14 @@ if TEST_PHOTO and os.path.exists(TEST_PHOTO):
         '-d', 'file:///sdcard/Pictures/plat-test.jpg', check=False)
     adb('shell', 'content', 'call', '--method', 'scan_volume', '--uri', 'content://media',
         '--arg', 'external_primary', check=False)
+    time.sleep(2)
+if TEST_LABEL and os.path.exists(TEST_LABEL):
+    # Poussée en second : c'est la photo la plus récente (1re vignette du sélecteur).
+    adb('push', TEST_LABEL, '/sdcard/Pictures/etiquette-test.jpg')
+    adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE',
+        '-d', 'file:///sdcard/Pictures/etiquette-test.jpg', check=False)
+    adb('shell', 'content', 'call', '--method', 'scan_volume', '--uri', 'content://media',
+        '--arg', 'external_primary', check=False)
     time.sleep(3)
 adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
 time.sleep(15)
@@ -232,24 +266,38 @@ def s_photo():
             adb('shell', 'input', 'tap', str(n[1]), str(n[2]))
             time.sleep(3)
     shot('15-galerie')
-    # Première vignette du sélecteur de photos Android.
-    thumb = find(r'^(Photo|Image)\b') or find(r'plat-test|Photo taken|Photo prise')
-    if not thumb:
-        raise RuntimeError('aucune photo dans le sélecteur')
-    adb('shell', 'input', 'tap', str(thumb[1]), str(thumb[2]))
-    time.sleep(4)
-    # Écran de recadrage : valider.
-    for label in (r'^(Crop|Recadrer|Done|OK|Terminé|Valider)$', r'crop|recadr'):
-        n = find(label, 'last')
-        if n:
-            adb('shell', 'input', 'tap', str(n[1]), str(n[2]))
-            break
+    # La photo du plat est la 2e vignette si l'étiquette de test a été ajoutée après elle.
+    pick_photo(1 if TEST_LABEL else 0)
+    validate_crop()
     time.sleep(12)  # chargement du modèle + analyse
     shot('16-analyse-photo')
     swipe_up(0.5)
     shot('17-analyse-suggestions')
     if find('Analyse impossible'):
         LOG.append('ERREUR : la fenêtre « Analyse impossible » est apparue')
+    adb('shell', 'input', 'keyevent', '4')
+    time.sleep(1.5)
+
+
+def s_label():
+    if not TEST_LABEL:
+        return
+    reset()
+    swipe_top()
+    tab('Nutrition')
+    tap('^Étiquette', wait=2.5)
+    shot('18-etiquette-accueil')
+    tap('Depuis la galerie', wait=4)
+    pick_photo(0)
+    validate_crop()
+    time.sleep(8)
+    shot('19-etiquette-valeurs')
+    swipe_up(0.5)
+    shot('20-etiquette-valeurs-suite')
+    swipe_up(0.6)
+    shot('21-etiquette-quantite')
+    if find('Lecture impossible'):
+        LOG.append('ERREUR : la fenêtre « Lecture impossible » est apparue')
     adb('shell', 'input', 'keyevent', '4')
     time.sleep(1.5)
 
@@ -267,6 +315,7 @@ step('accueil', s_accueil)
 step('entrainement', s_entrainement)
 step('nutrition', s_nutrition)
 step('photo', s_photo)
+step('etiquette', s_label)
 step('reglages', s_reglages)
 
 # Erreurs éventuelles de l'appli (plantage natif ou JS).

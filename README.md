@@ -9,7 +9,7 @@ React Native + Expo SDK 54 (TypeScript) · SQLite local (`expo-sqlite`, WAL + cl
 | --- | --- |
 | 🏠 Aujourd'hui | Date du jour, **pas du jour + 7 derniers jours (Health Connect)**, barres de progression Calories / Protéines / Glucides / Lipides, séances du jour (rafraîchi à chaque changement d'onglet) |
 | 🏋️ Entraînement | Bibliothèque de 60 exercices avec dépense calorique estimée, activités Samsung Health synchronisées (30 j), minuteur de repos 60/90/120 s, routines en 1 clic, saisie de séance (séries dynamiques Reps / Poids / Dist / Min), sauvegarde en routine, historique |
-| 🥗 Nutrition | **Analyse de plat par photo** (reconnaissance sur le téléphone), **base Ciqual 2025 (3 484 aliments)**, composition de plats avec détail des nutriments, plats enregistrés, favoris en 1 clic, ajout personnalisé par repas, journal du jour avec suppression |
+| 🥗 Nutrition | **Analyse de plat par photo** (reconnaissance sur le téléphone), **scan d'étiquette nutritionnelle**, « Mes aliments », **base Ciqual 2025 (3 484 aliments)**, composition de plats avec détail des nutriments, plats enregistrés, favoris en 1 clic, ajout personnalisé par repas, journal du jour avec suppression |
 | ⚙️ Réglages | Objectifs journaliers (dont pas), accès Health Connect, export du fichier brut `fittracker.db` et export JSON complet |
 
 Astuces : appui long sur une routine ou une séance de l'historique pour la supprimer.
@@ -79,6 +79,13 @@ Les valeurs lues sont gardées dans les tables `daily_steps` et `health_activiti
   Ciqual proches ; on ajuste les ingrédients et les grammes, l'appli calcule le détail nutritionnel.
 - La reconnaissance est indicative (modèle entraîné surtout sur des plats nord-américains) : la composition reste à
   vérifier.
+
+## Scanner d'étiquette nutritionnelle
+Onglet Nutrition → **Étiquette** : photo du tableau « Valeurs nutritionnelles », lecture du texte sur le téléphone
+(Google ML Kit, modèle latin intégré, hors-ligne) via le module natif local `modules/label-ocr`, puis
+`src/nutrition/labelParser.ts` reconstitue les lignes (redressées selon l'inclinaison du texte), repère la colonne
+« 100 g » et la portion. Les valeurs restent modifiables avant l'ajout au journal ou l'enregistrement dans
+« Mes aliments ». Test : `node --experimental-strip-types scripts/test-label-parser.ts` (Node ≥ 22).
 
 ## Calories dépensées (musculation)
 Estimation : `kcal = MET × poids (kg) × durée (h)`, MET du **2024 Adult Compendium of Physical Activities**

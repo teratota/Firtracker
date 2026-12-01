@@ -16,7 +16,7 @@ import type {
 } from '../types';
 
 export const DB_NAME = 'fittracker.db';
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 export const DEFAULT_TARGET_STEPS = 8000;
 export const DEFAULT_BODY_WEIGHT = 75;
 export const DEFAULT_REST_SECONDS = 90;
@@ -99,6 +99,14 @@ CREATE TABLE IF NOT EXISTS saved_dishes (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
   ingredients_json TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS custom_foods (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  per100_json TEXT NOT NULL,
+  portion_g REAL,
   created_at TEXT NOT NULL
 );
 
@@ -438,6 +446,67 @@ export async function deleteSavedDish(id: number): Promise<void> {
 }
 
 /* ------------------------------------------------------------------ */
+/* Aliments ajoutés (étiquettes scannées)                              */
+/* ------------------------------------------------------------------ */
+
+export interface CustomFood {
+  id: number;
+  name: string;
+  /** Valeurs pour 100 g : kcal, prot, gluc, sucres, lip, ags, fibres, sel, calcium… */
+  per100: Record<string, number>;
+  portion_g: number | null;
+}
+
+export async function getCustomFoods(): Promise<CustomFood[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ id: number; name: string; per100_json: string; portion_g: number | null }>(
+    'SELECT id, name, per100_json, portion_g FROM custom_foods ORDER BY id DESC'
+  );
+  return rows.map((r) => {
+    let per100: Record<string, number> = {};
+    try {
+      const raw: unknown = JSON.parse(r.per100_json);
+      if (raw && typeof raw === 'object') {
+        for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+          if (typeof v === 'number' && Number.isFinite(v)) per100[k] = v;
+        }
+      }
+    } catch {
+      per100 = {};
+    }
+    return { id: r.id, name: r.name, per100, portion_g: r.portion_g };
+  });
+}
+
+export async function saveCustomFood(
+  name: string,
+  per100: Record<string, number>,
+  portionG: number | null,
+  id?: number
+): Promise<number> {
+  const db = await getDb();
+  if (id) {
+    await db.runAsync('UPDATE custom_foods SET name = ?, per100_json = ?, portion_g = ? WHERE id = ?', [
+      name,
+      JSON.stringify(per100),
+      portionG,
+      id,
+    ]);
+    return id;
+  }
+  const res = await db.runAsync(
+    'INSERT INTO custom_foods (name, per100_json, portion_g, created_at) VALUES (?, ?, ?, ?)',
+    [name, JSON.stringify(per100), portionG, new Date().toISOString()]
+  );
+  return res.lastInsertRowId;
+}
+
+export async function deleteCustomFood(id: number): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM custom_foods WHERE id = ?', [id]);
+}
+
+/* ------------------------------------------------------------------ */
 /* Séances                                                             */
 /* ------------------------------------------------------------------ */
 
@@ -573,7 +642,7 @@ export async function prepareDatabaseFileForExport(): Promise<string> {
 
 export async function exportAllAsJson(): Promise<Record<string, unknown>> {
   const db = await getDb();
-  const [settings, workouts, workout_sets, nutrition_logs, routine_templates, daily_steps, health_activities, saved_dishes] =
+  const [settings, workouts, workout_sets, nutrition_logs, routine_templates, daily_steps, health_activities, saved_dishes, custom_foods] =
     await Promise.all([
     db.getAllAsync('SELECT * FROM user_settings'),
     db.getAllAsync('SELECT * FROM workouts ORDER BY date ASC, id ASC'),
@@ -583,11 +652,12 @@ export async function exportAllAsJson(): Promise<Record<string, unknown>> {
     db.getAllAsync('SELECT * FROM daily_steps ORDER BY date ASC'),
     db.getAllAsync('SELECT * FROM health_activities ORDER BY start_time ASC'),
     db.getAllAsync('SELECT * FROM saved_dishes ORDER BY id ASC'),
+    db.getAllAsync('SELECT * FROM custom_foods ORDER BY id ASC'),
   ]);
   return {
     app: 'FitTracker',
     schema_version: SCHEMA_VERSION,
     exported_at: new Date().toISOString(),
-    tables: { user_settings: settings, workouts, workout_sets, nutrition_logs, routine_templates, daily_steps, health_activities, saved_dishes },
+    tables: { user_settings: settings, workouts, workout_sets, nutrition_logs, routine_templates, daily_steps, health_activities, saved_dishes, custom_foods },
   };
 }

@@ -4,11 +4,15 @@ import { useFocusEffect } from '@react-navigation/native';
 import {
   addNutritionLog,
   deleteNutritionLog,
+  CustomFood,
+  deleteCustomFood,
   deleteSavedDish,
+  getCustomFoods,
   getNutritionLogs,
   getSavedDishes,
   SavedDish,
 } from '../db/database';
+import LabelScanner from '../components/LabelScanner';
 import DishComposer, { DishDraft } from '../components/DishComposer';
 import { dishTotals } from '../nutrition/foods';
 import { Ionicons } from '@expo/vector-icons';
@@ -84,15 +88,32 @@ export default function NutritionScreen() {
   const [busy, setBusy] = useState(false);
   const [lastAdded, setLastAdded] = useState<string | null>(null);
   const [dishes, setDishes] = useState<SavedDish[]>([]);
+  const [customFoods, setCustomFoods] = useState<CustomFood[]>([]);
+  const [scanner, setScanner] = useState<{ food: CustomFood | null; start: 'camera' | null } | null>(null);
   const [composer, setComposer] = useState<{ draft: DishDraft | null; photo: 'camera' | 'library' | null } | null>(
     null
   );
 
   const load = useCallback(async () => {
-    const [l, d] = await Promise.all([getNutritionLogs(todayISO()), getSavedDishes()]);
+    const [l, d, c] = await Promise.all([getNutritionLogs(todayISO()), getSavedDishes(), getCustomFoods()]);
     setLogs(l);
     setDishes(d);
+    setCustomFoods(c);
   }, []);
+
+  const confirmDeleteFood = (f: CustomFood) => {
+    Alert.alert('Supprimer l’aliment', `Supprimer « ${f.name} » de tes aliments ?`, [
+      { text: 'Annuler', style: 'cancel' },
+      {
+        text: 'Supprimer',
+        style: 'destructive',
+        onPress: async () => {
+          await deleteCustomFood(f.id);
+          await load();
+        },
+      },
+    ]);
+  };
 
   const confirmDeleteDish = (d: SavedDish) => {
     Alert.alert('Supprimer le plat', `Supprimer « ${d.name} » de tes plats ?`, [
@@ -197,7 +218,15 @@ export default function NutritionScreen() {
         >
           <Ionicons name="camera" size={26} color="#0b1220" />
           <Text style={styles.analyzeMainText}>Photo du plat</Text>
-          <Text style={styles.analyzeSub}>reconnaissance + nutriments</Text>
+          <Text style={styles.analyzeSub}>reconnaissance</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => setScanner({ food: null, start: null })}
+          style={({ pressed }) => [styles.analyzeBtn, styles.analyzeMid, { opacity: pressed ? 0.8 : 1 }]}
+        >
+          <Ionicons name="scan" size={24} color={colors.accent} />
+          <Text style={styles.analyzeText}>Étiquette</Text>
+          <Text style={styles.analyzeSubDim}>tableau nutritionnel</Text>
         </Pressable>
         <Pressable
           onPress={() => setComposer({ draft: null, photo: null })}
@@ -205,7 +234,7 @@ export default function NutritionScreen() {
         >
           <Ionicons name="search" size={24} color={colors.accent} />
           <Text style={styles.analyzeText}>Base d'aliments</Text>
-          <Text style={styles.analyzeSubDim}>3 484 aliments Ciqual</Text>
+          <Text style={styles.analyzeSubDim}>3 484 Ciqual</Text>
         </Pressable>
       </View>
 
@@ -237,6 +266,42 @@ export default function NutritionScreen() {
           })}
         </>
       ) : null}
+
+      {customFoods.length > 0 ? (
+        <>
+          <SectionTitle right={<Text style={styles.count}>Appui long = supprimer</Text>}>Mes aliments</SectionTitle>
+          {customFoods.map((f) => (
+            <Pressable
+              key={f.id}
+              onPress={() => setScanner({ food: f, start: null })}
+              onLongPress={() => confirmDeleteFood(f)}
+              delayLongPress={400}
+              style={({ pressed }) => [styles.dishRow, { opacity: pressed ? 0.75 : 1 }]}
+            >
+              <View style={styles.logInfo}>
+                <Text style={styles.logName} numberOfLines={1}>
+                  🏷️ {f.name}
+                </Text>
+                <Text style={styles.logMacros}>
+                  {Math.round(f.per100.kcal ?? 0)} kcal · {fmt(f.per100.prot ?? 0)}P / {fmt(f.per100.gluc ?? 0)}G /{' '}
+                  {fmt(f.per100.lip ?? 0)}L pour 100 g{f.portion_g ? ` · portion ${f.portion_g} g` : ''}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.textDim} />
+            </Pressable>
+          ))}
+        </>
+      ) : null}
+
+      <LabelScanner
+        visible={scanner !== null}
+        initial={scanner?.food ?? null}
+        startWith={scanner?.start ?? null}
+        onClose={() => setScanner(null)}
+        onChanged={() => {
+          load().catch(() => undefined);
+        }}
+      />
 
       <DishComposer
         visible={composer !== null}
@@ -363,6 +428,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   analyzeMain: { backgroundColor: colors.accent, borderColor: colors.accent, marginRight: spacing.sm },
+  analyzeMid: { marginRight: spacing.sm },
   analyzeMainText: { color: '#0b1220', fontWeight: '800', fontSize: 15, marginTop: 6 },
   analyzeSub: { color: '#0b1220', fontSize: 11, opacity: 0.75 },
   analyzeText: { color: colors.text, fontWeight: '700', fontSize: 15, marginTop: 6 },
