@@ -1,7 +1,17 @@
 import React, { useCallback, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { addNutritionLog, deleteNutritionLog, getNutritionLogs } from '../db/database';
+import {
+  addNutritionLog,
+  deleteNutritionLog,
+  deleteSavedDish,
+  getNutritionLogs,
+  getSavedDishes,
+  SavedDish,
+} from '../db/database';
+import DishComposer, { DishDraft } from '../components/DishComposer';
+import { dishTotals } from '../nutrition/foods';
+import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, Chip, EmptyText, Field, Screen, SectionTitle } from '../components/ui';
 import { colors, radius, spacing } from '../theme';
 import { MEAL_TYPES, MealType, NewNutritionLog, NutritionLog } from '../types';
@@ -73,10 +83,30 @@ export default function NutritionScreen() {
   const [fats, setFats] = useState('');
   const [busy, setBusy] = useState(false);
   const [lastAdded, setLastAdded] = useState<string | null>(null);
+  const [dishes, setDishes] = useState<SavedDish[]>([]);
+  const [composer, setComposer] = useState<{ draft: DishDraft | null; photo: 'camera' | 'library' | null } | null>(
+    null
+  );
 
   const load = useCallback(async () => {
-    setLogs(await getNutritionLogs(todayISO()));
+    const [l, d] = await Promise.all([getNutritionLogs(todayISO()), getSavedDishes()]);
+    setLogs(l);
+    setDishes(d);
   }, []);
+
+  const confirmDeleteDish = (d: SavedDish) => {
+    Alert.alert('Supprimer le plat', `Supprimer « ${d.name} » de tes plats ?`, [
+      { text: 'Annuler', style: 'cancel' },
+      {
+        text: 'Supprimer',
+        style: 'destructive',
+        onPress: async () => {
+          await deleteSavedDish(d.id);
+          await load();
+        },
+      },
+    ]);
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -159,6 +189,65 @@ export default function NutritionScreen() {
 
   return (
     <Screen title="Nutrition" subtitle={lastAdded ? `✅ Ajouté : ${lastAdded}` : 'Journal alimentaire du jour'}>
+      <SectionTitle>Analyser un plat</SectionTitle>
+      <View style={styles.analyzeRow}>
+        <Pressable
+          onPress={() => setComposer({ draft: null, photo: 'camera' })}
+          style={({ pressed }) => [styles.analyzeBtn, styles.analyzeMain, { opacity: pressed ? 0.8 : 1 }]}
+        >
+          <Ionicons name="camera" size={26} color="#0b1220" />
+          <Text style={styles.analyzeMainText}>Photo du plat</Text>
+          <Text style={styles.analyzeSub}>reconnaissance + nutriments</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => setComposer({ draft: null, photo: null })}
+          style={({ pressed }) => [styles.analyzeBtn, { opacity: pressed ? 0.8 : 1 }]}
+        >
+          <Ionicons name="search" size={24} color={colors.accent} />
+          <Text style={styles.analyzeText}>Base d'aliments</Text>
+          <Text style={styles.analyzeSubDim}>3 484 aliments Ciqual</Text>
+        </Pressable>
+      </View>
+
+      {dishes.length > 0 ? (
+        <>
+          <SectionTitle right={<Text style={styles.count}>Appui long = supprimer</Text>}>Mes plats</SectionTitle>
+          {dishes.map((d) => {
+            const t = dishTotals(d.ingredients);
+            return (
+              <Pressable
+                key={d.id}
+                onPress={() => setComposer({ draft: { name: d.name, ingredients: d.ingredients }, photo: null })}
+                onLongPress={() => confirmDeleteDish(d)}
+                delayLongPress={400}
+                style={({ pressed }) => [styles.dishRow, { opacity: pressed ? 0.75 : 1 }]}
+              >
+                <View style={styles.logInfo}>
+                  <Text style={styles.logName} numberOfLines={1}>
+                    🍽 {d.name}
+                  </Text>
+                  <Text style={styles.logMacros}>
+                    {Math.round(t.weight)} g · {Math.round(t.totals.kcal ?? 0)} kcal · {fmt(t.totals.prot ?? 0)}P /{' '}
+                    {fmt(t.totals.gluc ?? 0)}G / {fmt(t.totals.lip ?? 0)}L
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.textDim} />
+              </Pressable>
+            );
+          })}
+        </>
+      ) : null}
+
+      <DishComposer
+        visible={composer !== null}
+        initial={composer?.draft ?? null}
+        startWithPhoto={composer?.photo ?? null}
+        onClose={() => setComposer(null)}
+        onChanged={() => {
+          load().catch(() => undefined);
+        }}
+      />
+
       <SectionTitle>Ajout rapide</SectionTitle>
       <View style={styles.favGrid}>
         {FAVORITES.map((f) => (
@@ -263,6 +352,31 @@ export default function NutritionScreen() {
 }
 
 const styles = StyleSheet.create({
+  analyzeRow: { flexDirection: 'row', marginBottom: spacing.sm },
+  analyzeBtn: {
+    flex: 1,
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    alignItems: 'flex-start',
+  },
+  analyzeMain: { backgroundColor: colors.accent, borderColor: colors.accent, marginRight: spacing.sm },
+  analyzeMainText: { color: '#0b1220', fontWeight: '800', fontSize: 15, marginTop: 6 },
+  analyzeSub: { color: '#0b1220', fontSize: 11, opacity: 0.75 },
+  analyzeText: { color: colors.text, fontWeight: '700', fontSize: 15, marginTop: 6 },
+  analyzeSubDim: { color: colors.textMuted, fontSize: 11 },
+  dishRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+  },
   favGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   fav: {
     width: '48.5%',

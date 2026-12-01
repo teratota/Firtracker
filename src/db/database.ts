@@ -16,7 +16,7 @@ import type {
 } from '../types';
 
 export const DB_NAME = 'fittracker.db';
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 export const DEFAULT_TARGET_STEPS = 8000;
 export const DEFAULT_BODY_WEIGHT = 75;
 export const DEFAULT_REST_SECONDS = 90;
@@ -94,6 +94,13 @@ CREATE TABLE IF NOT EXISTS health_activities (
   last_modified TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_health_activities_date ON health_activities(date);
+
+CREATE TABLE IF NOT EXISTS saved_dishes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  ingredients_json TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
 
 INSERT OR IGNORE INTO user_settings (id, target_calories, target_protein, target_carbs, target_fats)
 VALUES (1, 2500, 160, 270, 75);
@@ -384,6 +391,53 @@ export async function getRecentHealthActivities(limit = 15): Promise<HealthActiv
 }
 
 /* ------------------------------------------------------------------ */
+/* Plats composés                                                       */
+/* ------------------------------------------------------------------ */
+
+export interface SavedDish {
+  id: number;
+  name: string;
+  ingredients: { code: number; grams: number }[];
+}
+
+export async function getSavedDishes(): Promise<SavedDish[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ id: number; name: string; ingredients_json: string }>(
+    'SELECT id, name, ingredients_json FROM saved_dishes ORDER BY id DESC'
+  );
+  return rows.map((r) => {
+    let ingredients: SavedDish['ingredients'] = [];
+    try {
+      const raw: unknown = JSON.parse(r.ingredients_json);
+      if (Array.isArray(raw)) {
+        ingredients = raw
+          .map((x) => x as { code?: unknown; grams?: unknown })
+          .filter((x) => typeof x.code === 'number' && typeof x.grams === 'number')
+          .map((x) => ({ code: x.code as number, grams: x.grams as number }));
+      }
+    } catch {
+      ingredients = [];
+    }
+    return { id: r.id, name: r.name, ingredients };
+  });
+}
+
+export async function saveDish(name: string, ingredients: { code: number; grams: number }[]): Promise<number> {
+  const db = await getDb();
+  const res = await db.runAsync('INSERT INTO saved_dishes (name, ingredients_json, created_at) VALUES (?, ?, ?)', [
+    name,
+    JSON.stringify(ingredients),
+    new Date().toISOString(),
+  ]);
+  return res.lastInsertRowId;
+}
+
+export async function deleteSavedDish(id: number): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM saved_dishes WHERE id = ?', [id]);
+}
+
+/* ------------------------------------------------------------------ */
 /* Séances                                                             */
 /* ------------------------------------------------------------------ */
 
@@ -519,7 +573,7 @@ export async function prepareDatabaseFileForExport(): Promise<string> {
 
 export async function exportAllAsJson(): Promise<Record<string, unknown>> {
   const db = await getDb();
-  const [settings, workouts, workout_sets, nutrition_logs, routine_templates, daily_steps, health_activities] =
+  const [settings, workouts, workout_sets, nutrition_logs, routine_templates, daily_steps, health_activities, saved_dishes] =
     await Promise.all([
     db.getAllAsync('SELECT * FROM user_settings'),
     db.getAllAsync('SELECT * FROM workouts ORDER BY date ASC, id ASC'),
@@ -528,11 +582,12 @@ export async function exportAllAsJson(): Promise<Record<string, unknown>> {
     db.getAllAsync('SELECT * FROM routine_templates ORDER BY id ASC'),
     db.getAllAsync('SELECT * FROM daily_steps ORDER BY date ASC'),
     db.getAllAsync('SELECT * FROM health_activities ORDER BY start_time ASC'),
+    db.getAllAsync('SELECT * FROM saved_dishes ORDER BY id ASC'),
   ]);
   return {
     app: 'FitTracker',
     schema_version: SCHEMA_VERSION,
     exported_at: new Date().toISOString(),
-    tables: { user_settings: settings, workouts, workout_sets, nutrition_logs, routine_templates, daily_steps, health_activities },
+    tables: { user_settings: settings, workouts, workout_sets, nutrition_logs, routine_templates, daily_steps, health_activities, saved_dishes },
   };
 }

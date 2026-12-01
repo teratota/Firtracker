@@ -15,3 +15,4 @@ yarn-error.log
 .env
 .env.local
 assets/*.png
+assets/models/
