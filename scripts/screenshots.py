@@ -193,8 +193,11 @@ def s_nutrition():
     tap(r'^Poulet, filet sans peau grill', wait=1.5)
     search('riz basmati')
     tap(r'^Riz basmati', wait=1.5)
-    search('brocoli vapeur')
-    tap(r'^Brocoli, cuit', wait=1.5)
+    try:
+        search('brocoli vapeur')
+        tap(r'^Brocoli, cuit', scroll=3, wait=1.5)
+    except Exception as e:
+        LOG.append(f'(brocoli non ajouté : {e})')
     swipe_up(0.5)
     shot('10-plat-composition')
     swipe_up(0.5)
