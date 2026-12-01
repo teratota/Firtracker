@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""
+Captures d'écran automatiques de FitTracker dans un émulateur Android (GitHub Actions).
+Usage : python3 scripts/screenshots.py <app-release.apk> <dossier_sortie>
+Navigue entre les écrans via adb + uiautomator et enregistre un PNG par étape.
+"""
+import os
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+APK, OUT = sys.argv[1], sys.argv[2]
+PKG = 'com.fittracker.app'
+os.makedirs(OUT, exist_ok=True)
+LOG = []
+
+
+def adb(*args, check=True, capture=False):
+    r = subprocess.run(['adb', *args], capture_output=True, text=not capture, timeout=120)
+    if check and r.returncode != 0:
+        raise RuntimeError(f"adb {' '.join(args)} -> {r.stderr}")
+    return r.stdout
+
+
+def nodes():
+    adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml', check=False)
+    xml = adb('shell', 'cat', '/sdcard/ui.xml', check=False)
+    try:
+        root = ET.fromstring(xml[xml.index('<?xml'):] if '<?xml' in xml else xml)
+    except Exception:
+        return []
+    out = []
+    for n in root.iter('node'):
+        label = (n.get('text') or '') + ' ' + (n.get('content-desc') or '')
+        m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.get('bounds', ''))
+        if m and label.strip():
+            x1, y1, x2, y2 = map(int, m.groups())
+            out.append((label.strip(), (x1 + x2) // 2, (y1 + y2) // 2))
+    return out
+
+
+def find(pattern, pick='first'):
+    rx = re.compile(pattern, re.I)
+    hits = [n for n in nodes() if rx.search(n[0])]
+    if not hits:
+        return None
+    hits.sort(key=lambda n: n[2])
+    return hits[-1] if pick == 'last' else hits[0]
+
+
+def tap(pattern, pick='first', scroll=0, wait=1.5):
+    for i in range(scroll + 1):
+        n = find(pattern, pick)
+        if n:
+            adb('shell', 'input', 'tap', str(n[1]), str(n[2]))
+            time.sleep(wait)
+            return True
+        swipe_up()
+    raise RuntimeError(f'introuvable : {pattern}')
+
+
+def size():
+    m = re.search(r'(\d+)x(\d+)', adb('shell', 'wm', 'size'))
+    return int(m.group(1)), int(m.group(2))
+
+
+def swipe_up(fraction=0.5):
+    w, h = size()
+    adb('shell', 'input', 'swipe', str(w // 2), str(int(h * 0.75)), str(w // 2), str(int(h * (0.75 - fraction))), '400')
+    time.sleep(1)
+
+
+def swipe_top():
+    w, h = size()
+    for _ in range(4):
+        adb('shell', 'input', 'swipe', str(w // 2), str(int(h * 0.3)), str(w // 2), str(int(h * 0.85)), '250')
+    time.sleep(1)
+
+
+def type_text(t):
+    adb('shell', 'input', 'text', t.replace(' ', '%s'))
+    time.sleep(1.5)
+
+
+def hide_keyboard():
+    adb('shell', 'input', 'keyevent', '111')  # ESC : ferme le clavier sans quitter l'écran
+    time.sleep(1)
+
+
+def shot(name):
+    data = subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True, timeout=60).stdout
+    with open(os.path.join(OUT, f'{name}.png'), 'wb') as f:
+        f.write(data)
+    LOG.append(f'OK  {name}')
+    print('capture', name, len(data), 'octets', flush=True)
+
+
+def step(name, fn):
+    try:
+        fn()
+    except Exception as e:  # une étape ratée n'empêche pas les suivantes
+        LOG.append(f'ERR {name}: {e}')
+        print('ERREUR', name, e, flush=True)
+
+
+def tab(label):
+    tap(rf'^{label}(\s|,|$)', pick='last', wait=2.5)
+
+
+# --- Installation & lancement ----------------------------------------------
+adb('install', '-r', '-g', APK)
+adb('shell', 'settings', 'put', 'global', 'window_animation_scale', '0')
+adb('shell', 'settings', 'put', 'global', 'transition_animation_scale', '0')
+adb('shell', 'settings', 'put', 'global', 'animator_duration_scale', '0')
+adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
+time.sleep(15)
+
+
+def s_accueil():
+    shot('01-accueil')
+    swipe_up(0.55)
+    shot('02-accueil-suite')
+
+
+def s_entrainement():
+    tab('Entraînement')
+    shot('03-entrainement')
+    tap('Circuit Full Body', wait=2)
+    swipe_up(0.5)
+    shot('04-seance-calories')
+    tap('Biblioth', scroll=6, wait=2.5)
+    shot('05-bibliotheque-exercices')
+    tap('Jambes', wait=1.5)
+    shot('06-bibliotheque-jambes')
+    adb('shell', 'input', 'keyevent', '4')
+    time.sleep(1.5)
+    swipe_up(0.6)
+    swipe_up(0.6)
+    shot('07-activites-historique')
+
+
+def s_nutrition():
+    swipe_top()
+    tab('Nutrition')
+    shot('08-nutrition')
+    tap("Base d'aliments", wait=2.5)
+    tap('Rechercher', wait=1)
+    type_text('poulet roti')
+    hide_keyboard()
+    shot('09-recherche-aliments')
+    tap(r'^Poulet.*r[oô]ti', wait=1.5)
+    tap('Rechercher', wait=1)
+    type_text('riz basmati cuit')
+    hide_keyboard()
+    tap(r'^Riz', wait=1.5)
+    tap('Rechercher', wait=1)
+    type_text('brocoli cuit')
+    hide_keyboard()
+    tap(r'^Brocoli', wait=1.5)
+    swipe_up(0.5)
+    shot('10-plat-composition')
+    swipe_up(0.5)
+    shot('11-plat-nutriments')
+    tap('minéraux', wait=1.5)
+    swipe_up(0.4)
+    shot('12-plat-micronutriments')
+    adb('shell', 'input', 'keyevent', '4')
+    time.sleep(1.5)
+
+
+def s_reglages():
+    swipe_top()
+    tab('Réglages')
+    shot('13-reglages')
+    swipe_up(0.6)
+    shot('14-reglages-suite')
+
+
+step('accueil', s_accueil)
+step('entrainement', s_entrainement)
+step('nutrition', s_nutrition)
+step('reglages', s_reglages)
+
+with open(os.path.join(OUT, 'log.txt'), 'w') as f:
+    f.write('\n'.join(LOG) + '\n')
+print('\n'.join(LOG))
