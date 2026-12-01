@@ -80,10 +80,27 @@ export interface UserSettings {
   target_steps: number;
 }
 
+export interface HealthActivity {
+  id: string;
+  date: string;
+  start_time: string;
+  end_time: string;
+  exercise_type: number;
+  title: string | null;
+  duration_min: number;
+  distance_km: number | null;
+  calories: number | null;
+  avg_hr: number | null;
+  max_hr: number | null;
+  source: string | null;
+  last_modified: string | null;
+}
+
 export interface AppStats {
   workouts: number;
   sets: number;
   nutrition_logs: number;
   routines: number;
   step_days: number;
+  health_activities: number;
 }

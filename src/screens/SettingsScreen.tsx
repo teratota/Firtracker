@@ -185,20 +185,21 @@ export default function SettingsScreen() {
         <Button label="Enregistrer les objectifs" variant="success" onPress={save} loading={saving} />
       </Card>
 
-      <SectionTitle>Pas (Health Connect)</SectionTitle>
+      <SectionTitle>Pas & activités (Health Connect)</SectionTitle>
       <Card>
         <Text style={styles.text}>
-          Les pas viennent de Health Connect. Pour ceux de ta Galaxy Watch : Samsung Health → Paramètres → Health
-          Connect → autorise Samsung Health à y écrire les pas.
+          Les pas et les activités viennent de Health Connect. Pour ceux de ta Galaxy Watch : Samsung Health →
+          Paramètres → Health Connect → autorise Samsung Health à y écrire les pas, les activités, la distance, les
+          calories et la fréquence cardiaque.
         </Text>
         <Button
-          label="Autoriser FitTracker à lire les pas"
+          label="Autoriser FitTracker (pas & activités)"
           onPress={async () => {
             const s = await requestStepsAccess();
             Alert.alert(
               'Health Connect',
               s === 'ok'
-                ? 'Accès aux pas autorisé ✅'
+                ? 'Accès autorisé ✅'
                 : s === 'unavailable'
                   ? "Health Connect n'est pas installé sur ce téléphone."
                   : s === 'update_required'
@@ -219,7 +220,7 @@ export default function SettingsScreen() {
         </Text>
         {stats ? (
           <Text style={styles.stats}>
-            {stats.workouts} séances · {stats.sets} séries · {stats.nutrition_logs} aliments · {stats.routines} routines · {stats.step_days} jours de pas
+            {stats.workouts} séances · {stats.sets} séries · {stats.nutrition_logs} aliments · {stats.routines} routines · {stats.step_days} jours de pas · {stats.health_activities} activités synchronisées
           </Text>
         ) : null}
         <Button
@@ -238,7 +239,7 @@ export default function SettingsScreen() {
         />
       </Card>
 
-      <Text style={styles.footer}>FitTracker 1.1.0 · 100 % hors-ligne · SQLite (WAL)</Text>
+      <Text style={styles.footer}>FitTracker 1.2.0 · 100 % hors-ligne · SQLite (WAL)</Text>
     </Screen>
   );
 }

@@ -1,13 +1,15 @@
 import React, { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { getNutritionTotals, getSettings, getWorkoutsByDate } from '../db/database';
+import { getHealthActivitiesByDate, getNutritionTotals, getSettings, getWorkoutsByDate } from '../db/database';
+import { syncActivities } from '../health/activities';
+import HealthActivityCard from '../components/HealthActivityCard';
 import { Card, EmptyText, ProgressBar, Screen, SectionTitle } from '../components/ui';
 import WorkoutCard from '../components/WorkoutCard';
 import StepsCard from '../components/StepsCard';
 import { DEFAULT_TARGET_STEPS } from '../db/database';
 import { colors, spacing } from '../theme';
-import type { NutritionTotals, UserSettings, WorkoutWithSets } from '../types';
+import type { HealthActivity, NutritionTotals, UserSettings, WorkoutWithSets } from '../types';
 import { fmt, formatLongDate, todayISO } from '../utils/format';
 
 const EMPTY_TOTALS: NutritionTotals = { calories: 0, protein_g: 0, carbs_g: 0, fats_g: 0 };
@@ -19,6 +21,7 @@ export default function DashboardScreen() {
   const [workouts, setWorkouts] = useState<WorkoutWithSets[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [stepsRefresh, setStepsRefresh] = useState(0);
+  const [activities, setActivities] = useState<HealthActivity[]>([]);
 
   const load = useCallback(async () => {
     const today = todayISO();
@@ -27,6 +30,13 @@ export default function DashboardScreen() {
     setSettings(s);
     setTotals(t);
     setWorkouts(w);
+    setActivities(await getHealthActivitiesByDate(today));
+    // Synchro Health Connect en arrière-plan, puis rafraîchissement de la liste du jour.
+    syncActivities(7)
+      .then(async (r) => {
+        if (r.status === 'ok') setActivities(await getHealthActivitiesByDate(todayISO()));
+      })
+      .catch(() => undefined);
   }, []);
 
   useFocusEffect(
@@ -47,6 +57,8 @@ export default function DashboardScreen() {
 
   const remaining = settings ? settings.target_calories - totals.calories : 0;
   const totalSets = workouts.reduce((acc, w) => acc + w.sets.length, 0);
+  const sessionsCount = workouts.length + activities.length;
+  const activeMinutes = Math.round(activities.reduce((acc, a) => acc + a.duration_min, 0));
 
   return (
     <Screen title="Aujourd'hui" subtitle={formatLongDate(date)} refreshing={refreshing} onRefresh={onRefresh}>
@@ -108,21 +120,30 @@ export default function DashboardScreen() {
 
       <SectionTitle
         right={
-          workouts.length > 0 ? (
+          sessionsCount > 0 ? (
             <Text style={styles.summary}>
-              {workouts.length} séance{workouts.length > 1 ? 's' : ''} · {totalSets} série{totalSets > 1 ? 's' : ''}
+              {sessionsCount} séance{sessionsCount > 1 ? 's' : ''}
+              {totalSets > 0 ? ` · ${totalSets} série${totalSets > 1 ? 's' : ''}` : ''}
+              {activeMinutes > 0 ? ` · ${activeMinutes} min` : ''}
             </Text>
           ) : null
         }
       >
         Entraînement du jour
       </SectionTitle>
-      {workouts.length === 0 ? (
+      {sessionsCount === 0 ? (
         <Card>
           <EmptyText>Aucune séance enregistrée aujourd'hui. Direction l'onglet Entraînement 💪</EmptyText>
         </Card>
       ) : (
-        workouts.map((w) => <WorkoutCard key={w.id} workout={w} showDate={false} />)
+        <>
+          {activities.map((a) => (
+            <HealthActivityCard key={a.id} activity={a} showDate={false} />
+          ))}
+          {workouts.map((w) => (
+            <WorkoutCard key={w.id} workout={w} showDate={false} />
+          ))}
+        </>
       )}
 
       {settings ? (

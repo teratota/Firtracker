@@ -8,7 +8,7 @@ React Native + Expo SDK 54 (TypeScript) · SQLite local (`expo-sqlite`, WAL + cl
 | Onglet | Contenu |
 | --- | --- |
 | 🏠 Aujourd'hui | Date du jour, **pas du jour + 7 derniers jours (Health Connect)**, barres de progression Calories / Protéines / Glucides / Lipides, séances du jour (rafraîchi à chaque changement d'onglet) |
-| 🏋️ Entraînement | Minuteur de repos 60/90/120 s, routines en 1 clic, saisie de séance (séries dynamiques Reps / Poids / Dist / Min), sauvegarde en routine, historique |
+| 🏋️ Entraînement | Activités Samsung Health synchronisées (30 j), minuteur de repos 60/90/120 s, routines en 1 clic, saisie de séance (séries dynamiques Reps / Poids / Dist / Min), sauvegarde en routine, historique |
 | 🥗 Nutrition | Favoris en 1 clic, ajout personnalisé par repas, journal du jour avec suppression |
 | ⚙️ Réglages | Objectifs journaliers (dont pas), accès Health Connect, export du fichier brut `fittracker.db` et export JSON complet |
 
@@ -55,15 +55,18 @@ npm install
 npx expo run:android   # nécessite Android Studio / SDK
 ```
 
-## Compteur de pas (Health Connect)
+## Pas et activités (Health Connect)
 Les pas sont lus dans **Health Connect** : Samsung Health (Galaxy Watch), Fitbit, Mi Fitness, Garmin… y envoient
 les pas de la montre et du téléphone, donc le total de la journée est disponible même quand FitTracker est fermé.
 
 1. Android 14+ : Health Connect est intégré. Android 13 et moins : installer l'appli Health Connect (Play Store).
-2. Samsung Health → Paramètres → Health Connect → autoriser l'écriture des **Pas**.
-3. FitTracker → onglet Aujourd'hui → **Autoriser l'accès aux pas**.
+2. Samsung Health → Paramètres → Health Connect → autoriser l'écriture des **Pas**, **Activités**, **Distance**,
+   **Calories** et **Fréquence cardiaque**.
+3. FitTracker → **Autoriser l'accès** (onglet Aujourd'hui, Entraînement ou Réglages).
 
-Les valeurs lues sont gardées dans la table `daily_steps` (incluse dans les exports).
+Les séances (course, marche, vélo, musculation…) des 30 derniers jours sont importées avec durée, distance,
+calories, FC moyenne/max et allure. Elles apparaissent dans l'accueil (jour) et l'onglet Entraînement.
+Les valeurs lues sont gardées dans les tables `daily_steps` et `health_activities` (incluses dans les exports).
 
 ## Sauvegarde des données
 Réglages → **Exporter fittracker.db** (copie exacte de la base, après checkpoint WAL) ou **Exporter en JSON**.

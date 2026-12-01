@@ -5,16 +5,21 @@ import {
   addRoutine,
   deleteRoutine,
   deleteWorkout,
+  getRecentHealthActivities,
   getRecentWorkouts,
   getRoutines,
   parseRoutineSets,
   saveWorkout,
 } from '../db/database';
 import RestTimer from '../components/RestTimer';
+import HealthActivityCard from '../components/HealthActivityCard';
+import { syncActivities } from '../health/activities';
+import { HealthStatus, installHealthConnect, requestStepsAccess } from '../health/steps';
 import WorkoutCard, { CATEGORY_COLORS } from '../components/WorkoutCard';
 import { Button, Card, Chip, EmptyText, Field, Screen, SectionTitle } from '../components/ui';
 import { colors, radius, spacing } from '../theme';
 import {
+  HealthActivity,
   NewWorkoutSet,
   RoutineTemplate,
   WORKOUT_CATEGORIES,
@@ -79,18 +84,44 @@ export default function WorkoutsScreen() {
   const [recent, setRecent] = useState<WorkoutWithSets[]>([]);
   const [activeRoutineId, setActiveRoutineId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
+  const [healthActs, setHealthActs] = useState<HealthActivity[]>([]);
+  const [hcStatus, setHcStatus] = useState<HealthStatus | null>(null);
+  const [syncing, setSyncing] = useState(false);
 
   const load = useCallback(async () => {
-    const [r, w] = await Promise.all([getRoutines(), getRecentWorkouts(10)]);
+    const [r, w, h] = await Promise.all([getRoutines(), getRecentWorkouts(10), getRecentHealthActivities(15)]);
     setRoutines(r);
     setRecent(w);
+    setHealthActs(h);
+  }, []);
+
+  const sync = useCallback(async () => {
+    setSyncing(true);
+    try {
+      const res = await syncActivities(30);
+      setHcStatus(res.status);
+      if (res.status === 'ok') setHealthActs(await getRecentHealthActivities(15));
+      return res;
+    } finally {
+      setSyncing(false);
+    }
   }, []);
 
   useFocusEffect(
     useCallback(() => {
       load().catch((e) => console.warn('Workouts load error', e));
-    }, [load])
+      sync().catch((e) => console.warn('Activities sync error', e));
+    }, [load, sync])
   );
+
+  const connectHealth = async () => {
+    const s = await requestStepsAccess();
+    if (s === 'unavailable' || s === 'update_required') {
+      installHealthConnect();
+      return;
+    }
+    await sync();
+  };
 
   /* ----------------------------- Formulaire ----------------------------- */
 
@@ -342,6 +373,37 @@ export default function WorkoutsScreen() {
         <Button label="Enregistrer la séance" variant="success" onPress={handleSaveWorkout} loading={saving} />
         <Button label="Sauver comme routine" variant="secondary" onPress={handleSaveRoutine} style={styles.routineBtn} />
       </Card>
+
+      {/* Activités Samsung Health (via Health Connect) */}
+      <SectionTitle
+        right={<Button label={syncing ? 'Synchro…' : 'Synchroniser'} variant="ghost" small onPress={sync} disabled={syncing} />}
+      >
+        Activités Samsung Health
+      </SectionTitle>
+      {hcStatus === 'no_permission' || hcStatus === 'unavailable' || hcStatus === 'update_required' ? (
+        <Card>
+          <EmptyText>
+            {hcStatus === 'no_permission'
+              ? "Autorise FitTracker à lire tes activités dans Health Connect pour récupérer les séances de ta montre."
+              : "Health Connect est nécessaire pour récupérer les séances de ta montre."}
+          </EmptyText>
+          <Button
+            label={hcStatus === 'no_permission' ? "Autoriser l'accès aux activités" : 'Installer Health Connect'}
+            onPress={connectHealth}
+          />
+        </Card>
+      ) : null}
+      {healthActs.length === 0 && hcStatus !== 'no_permission' && hcStatus !== 'unavailable' ? (
+        <Card>
+          <EmptyText>
+            {hcStatus === 'error'
+              ? 'Synchronisation impossible pour le moment.'
+              : 'Aucune activité sur les 30 derniers jours. Vérifie que Samsung Health partage les « Activités » avec Health Connect.'}
+          </EmptyText>
+        </Card>
+      ) : (
+        healthActs.map((a) => <HealthActivityCard key={a.id} activity={a} />)
+      )}
 
       {/* Historique */}
       <SectionTitle right={<Text style={styles.hint}>Appui long = supprimer</Text>}>Historique récent</SectionTitle>

@@ -26,9 +26,21 @@ export type HealthStatus =
 
 const HEALTH_CONNECT_PACKAGE = 'com.google.android.apps.healthdata';
 
+/** Toutes les lectures demandées par FitTracker (une seule fenêtre d'autorisation). */
+const READ_TYPES = [
+  'Steps',
+  'ExerciseSession',
+  'Distance',
+  'ActiveCaloriesBurned',
+  'TotalCaloriesBurned',
+  'HeartRate',
+] as const;
+
+export type HealthReadType = (typeof READ_TYPES)[number];
+
 let initialized = false;
 
-async function ensureClient(): Promise<HealthStatus> {
+export async function ensureClient(): Promise<HealthStatus> {
   if (Platform.OS !== 'android') return 'unavailable';
   const sdk = await getSdkStatus();
   if (sdk === SdkAvailabilityStatus.SDK_UNAVAILABLE) return 'unavailable';
@@ -37,11 +49,22 @@ async function ensureClient(): Promise<HealthStatus> {
   return initialized ? 'ok' : 'unavailable';
 }
 
-function hasStepsRead(perms: unknown[]): boolean {
+function hasRead(perms: unknown[], type: HealthReadType): boolean {
   return perms.some((p) => {
     const perm = p as { recordType?: string; accessType?: string };
-    return perm.recordType === 'Steps' && perm.accessType === 'read';
+    return perm.recordType === type && perm.accessType === 'read';
   });
+}
+
+const hasStepsRead = (perms: unknown[]) => hasRead(perms, 'Steps');
+
+/** Types de données dont la lecture est autorisée (vide si Health Connect indisponible). */
+export async function getGrantedReadTypes(): Promise<Set<HealthReadType>> {
+  const granted = new Set<HealthReadType>();
+  if ((await ensureClient()) !== 'ok') return granted;
+  const perms = await getGrantedPermissions();
+  for (const t of READ_TYPES) if (hasRead(perms, t)) granted.add(t);
+  return granted;
 }
 
 /** Statut courant (sans ouvrir de fenêtre de permission). */
@@ -56,20 +79,20 @@ export async function getHealthStatus(): Promise<HealthStatus> {
   }
 }
 
-/** Ouvre la fenêtre Health Connect pour autoriser la lecture des pas. */
+/** Ouvre la fenêtre Health Connect pour autoriser la lecture des pas et des activités. */
 export async function requestStepsAccess(): Promise<HealthStatus> {
   try {
     const client = await ensureClient();
     if (client !== 'ok') return client;
-    const granted = await requestPermission([{ accessType: 'read', recordType: 'Steps' }]);
-    return hasStepsRead(granted) ? 'ok' : 'no_permission';
+    const granted = await requestPermission(READ_TYPES.map((recordType) => ({ accessType: 'read' as const, recordType })));
+    return hasStepsRead(granted) || hasRead(granted, 'ExerciseSession') ? 'ok' : 'no_permission';
   } catch (e) {
     console.warn('Health Connect permission error', e);
     return 'error';
   }
 }
 
-function dayRange(iso: string): { startTime: string; endTime: string } {
+export function dayRange(iso: string): { startTime: string; endTime: string } {
   const [y, m, d] = iso.split('-').map((v) => parseInt(v, 10));
   const start = new Date(y, m - 1, d, 0, 0, 0, 0);
   const end = new Date(y, m - 1, d + 1, 0, 0, 0, 0);

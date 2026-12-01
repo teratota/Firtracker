@@ -1,6 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 import type {
   AppStats,
+  HealthActivity,
   NewNutritionLog,
   NewWorkout,
   NewWorkoutSet,
@@ -15,7 +16,7 @@ import type {
 } from '../types';
 
 export const DB_NAME = 'fittracker.db';
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 export const DEFAULT_TARGET_STEPS = 8000;
 
 const SCHEMA_SQL = `
@@ -74,6 +75,23 @@ CREATE TABLE IF NOT EXISTS daily_steps (
   date TEXT PRIMARY KEY,
   steps INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS health_activities (
+  id TEXT PRIMARY KEY,
+  date TEXT NOT NULL,
+  start_time TEXT NOT NULL,
+  end_time TEXT NOT NULL,
+  exercise_type INTEGER NOT NULL,
+  title TEXT,
+  duration_min REAL NOT NULL,
+  distance_km REAL,
+  calories INTEGER,
+  avg_hr INTEGER,
+  max_hr INTEGER,
+  source TEXT,
+  last_modified TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_health_activities_date ON health_activities(date);
 
 INSERT OR IGNORE INTO user_settings (id, target_calories, target_protein, target_carbs, target_fats)
 VALUES (1, 2500, 160, 270, 75);
@@ -264,6 +282,78 @@ export async function getRecentSteps(limit = 7): Promise<{ date: string; steps: 
 }
 
 /* ------------------------------------------------------------------ */
+/* Activités Health Connect (Samsung Health…)                          */
+/* ------------------------------------------------------------------ */
+
+export async function getHealthActivityVersions(): Promise<Map<string, string | null>> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ id: string; last_modified: string | null }>(
+    'SELECT id, last_modified FROM health_activities'
+  );
+  return new Map(rows.map((r) => [r.id, r.last_modified]));
+}
+
+export async function upsertHealthActivities(list: HealthActivity[]): Promise<void> {
+  if (list.length === 0) return;
+  const db = await getDb();
+  await db.withTransactionAsync(async () => {
+    for (const a of list) {
+      await db.runAsync(
+        `INSERT INTO health_activities
+           (id, date, start_time, end_time, exercise_type, title, duration_min, distance_km, calories, avg_hr, max_hr, source, last_modified)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           date = excluded.date, start_time = excluded.start_time, end_time = excluded.end_time,
+           exercise_type = excluded.exercise_type, title = excluded.title, duration_min = excluded.duration_min,
+           distance_km = excluded.distance_km, calories = excluded.calories, avg_hr = excluded.avg_hr,
+           max_hr = excluded.max_hr, source = excluded.source, last_modified = excluded.last_modified`,
+        [
+          a.id,
+          a.date,
+          a.start_time,
+          a.end_time,
+          a.exercise_type,
+          a.title,
+          a.duration_min,
+          a.distance_km,
+          a.calories,
+          a.avg_hr,
+          a.max_hr,
+          a.source,
+          a.last_modified,
+        ]
+      );
+    }
+  });
+}
+
+/** Supprime les activités d'une période qui n'existent plus dans Health Connect. */
+export async function pruneHealthActivities(fromDate: string, keepIds: string[]): Promise<void> {
+  const db = await getDb();
+  if (keepIds.length === 0) {
+    await db.runAsync('DELETE FROM health_activities WHERE date >= ?', [fromDate]);
+    return;
+  }
+  const placeholders = keepIds.map(() => '?').join(', ');
+  await db.runAsync(`DELETE FROM health_activities WHERE date >= ? AND id NOT IN (${placeholders})`, [
+    fromDate,
+    ...keepIds,
+  ]);
+}
+
+export async function getHealthActivitiesByDate(date: string): Promise<HealthActivity[]> {
+  const db = await getDb();
+  return db.getAllAsync<HealthActivity>('SELECT * FROM health_activities WHERE date = ? ORDER BY start_time DESC', [
+    date,
+  ]);
+}
+
+export async function getRecentHealthActivities(limit = 15): Promise<HealthActivity[]> {
+  const db = await getDb();
+  return db.getAllAsync<HealthActivity>('SELECT * FROM health_activities ORDER BY start_time DESC LIMIT ?', [limit]);
+}
+
+/* ------------------------------------------------------------------ */
 /* Séances                                                             */
 /* ------------------------------------------------------------------ */
 
@@ -382,9 +472,10 @@ export async function getStats(): Promise<AppStats> {
        (SELECT COUNT(*) FROM workout_sets) AS sets,
        (SELECT COUNT(*) FROM nutrition_logs) AS nutrition_logs,
        (SELECT COUNT(*) FROM routine_templates) AS routines,
-       (SELECT COUNT(*) FROM daily_steps) AS step_days`
+       (SELECT COUNT(*) FROM daily_steps) AS step_days,
+       (SELECT COUNT(*) FROM health_activities) AS health_activities`
   );
-  return row ?? { workouts: 0, sets: 0, nutrition_logs: 0, routines: 0, step_days: 0 };
+  return row ?? { workouts: 0, sets: 0, nutrition_logs: 0, routines: 0, step_days: 0, health_activities: 0 };
 }
 
 /**
@@ -400,18 +491,20 @@ export async function prepareDatabaseFileForExport(): Promise<string> {
 
 export async function exportAllAsJson(): Promise<Record<string, unknown>> {
   const db = await getDb();
-  const [settings, workouts, workout_sets, nutrition_logs, routine_templates, daily_steps] = await Promise.all([
+  const [settings, workouts, workout_sets, nutrition_logs, routine_templates, daily_steps, health_activities] =
+    await Promise.all([
     db.getAllAsync('SELECT * FROM user_settings'),
     db.getAllAsync('SELECT * FROM workouts ORDER BY date ASC, id ASC'),
     db.getAllAsync('SELECT * FROM workout_sets ORDER BY workout_id ASC, id ASC'),
     db.getAllAsync('SELECT * FROM nutrition_logs ORDER BY date ASC, id ASC'),
     db.getAllAsync('SELECT * FROM routine_templates ORDER BY id ASC'),
     db.getAllAsync('SELECT * FROM daily_steps ORDER BY date ASC'),
+    db.getAllAsync('SELECT * FROM health_activities ORDER BY start_time ASC'),
   ]);
   return {
     app: 'FitTracker',
     schema_version: SCHEMA_VERSION,
     exported_at: new Date().toISOString(),
-    tables: { user_settings: settings, workouts, workout_sets, nutrition_logs, routine_templates, daily_steps },
+    tables: { user_settings: settings, workouts, workout_sets, nutrition_logs, routine_templates, daily_steps, health_activities },
   };
 }
