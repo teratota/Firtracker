@@ -7,6 +7,6 @@ OK  06-bibliotheque-jambes
 OK  07-activites-historique
 OK  08-nutrition
 OK  09-recherche-aliments
-ERR nutrition: introuvable : ^Poulet.*r[oô]ti
+ERR nutrition: introuvable : Rechercher
 OK  13-reglages
 OK  14-reglages-suite

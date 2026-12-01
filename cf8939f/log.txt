@@ -1,0 +1,12 @@
+OK  01-accueil
+OK  02-accueil-suite
+OK  03-entrainement
+OK  04-seance-calories
+OK  05-bibliotheque-exercices
+OK  06-bibliotheque-jambes
+OK  07-activites-historique
+OK  08-nutrition
+OK  09-recherche-aliments
+ERR nutrition: introuvable : Rechercher
+OK  13-reglages
+OK  14-reglages-suite
