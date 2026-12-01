@@ -49,12 +49,24 @@ def find_all(pattern):
     return sorted(hits, key=lambda n: (n[2] // 50, n[1]))
 
 
-def pick_photo(index):
-    """Touche la vignette n° index (0 = la plus récente) du sélecteur de photos Android."""
+def pick_photo(which):
+    """Touche une vignette du sélecteur Android : which = 'recent' (étiquette, photo 2026) ou 'oldest' (pizza, 2005).
+    Le choix se fait d'après l'année lue dans la description de la vignette, sinon d'après la position."""
     thumbs = find_all(r'^(Photo|Image)\b')
-    if len(thumbs) <= index:
-        raise RuntimeError(f'{len(thumbs)} photo(s) dans le sélecteur')
-    t = thumbs[index]
+    LOG.append('vignettes : ' + ' | '.join(t[0] for t in thumbs))
+    if not thumbs:
+        raise RuntimeError('aucune photo dans le sélecteur')
+
+    def year(t):
+        m = re.findall(r'(19|20)\d\d', t[0])
+        ys = re.findall(r'(?:19|20)\d\d', t[0])
+        return int(ys[-1]) if ys else None
+
+    dated = [t for t in thumbs if year(t)]
+    if len(dated) >= 2 and len({year(t) for t in dated}) > 1:
+        t = max(dated, key=year) if which == 'recent' else min(dated, key=year)
+    else:
+        t = thumbs[0] if which == 'recent' else thumbs[-1]
     adb('shell', 'input', 'tap', str(t[1]), str(t[2]))
     time.sleep(4)
 
@@ -267,7 +279,7 @@ def s_photo():
             time.sleep(3)
     shot('15-galerie')
     # La photo du plat est la 2e vignette si l'étiquette de test a été ajoutée après elle.
-    pick_photo(1 if TEST_LABEL else 0)
+    pick_photo('oldest')
     validate_crop()
     time.sleep(12)  # chargement du modèle + analyse
     shot('16-analyse-photo')
@@ -288,7 +300,7 @@ def s_label():
     tap('^Étiquette', wait=2.5)
     shot('18-etiquette-accueil')
     tap('Depuis la galerie', wait=4)
-    pick_photo(0)
+    pick_photo('recent')
     validate_crop()
     time.sleep(8)
     shot('19-etiquette-valeurs')
