@@ -1,0 +1,24 @@
+OK  01-accueil
+OK  02-accueil-suite
+OK  03-entrainement
+OK  04-seance-calories
+OK  05-bibliotheque-exercices
+OK  06-bibliotheque-jambes
+OK  07-activites-historique
+OK  08-nutrition
+OK  09-recherche-aliments
+(brocoli non ajouté : introuvable : ^Brocoli, cuit)
+OK  10-plat-composition
+OK  11-plat-nutriments
+OK  12-plat-micronutriments
+OK  15-galerie
+vignettes : Photo taken on Dec 1, 2026, 8:20:09 PM | Photo taken on Dec 1, 2026, 8:20:06 PM
+OK  16-analyse-photo
+OK  17-analyse-suggestions
+OK  18-etiquette-accueil
+vignettes : Photo taken on Dec 1, 2026, 8:20:09 PM | Photo taken on Dec 1, 2026, 8:20:06 PM
+OK  19-etiquette-valeurs
+OK  20-etiquette-valeurs-suite
+OK  21-etiquette-quantite
+OK  13-reglages
+OK  14-reglages-suite
