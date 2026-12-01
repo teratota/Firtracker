@@ -38,5 +38,21 @@ for (const deg of [0, -3, -1.5, 1.5, 3]) {
   }
   console.log('g→9 :', JSON.stringify(r.per100), r.warnings);
 }
+// Lecture réelle de ML Kit sur la photo : g→9, virgules perdues, « 8S » pour 85, colonne 100 g pâle.
+{
+  const words = JSON.parse(readFileSync(new URL('./test-assets/etiquette-mlkit.json', import.meta.url), 'utf8'));
+  const r = parseNutritionLabel(words, 0);
+  // Matières grasses illisibles pour 100 g : estimées depuis la portion (0,1 g × 4 = 0,4 g ; vrai 0,3 g).
+  const exp: Record<string, number> = { ...expected, lip: 0.4 };
+  for (const [k, v] of Object.entries(exp)) {
+    const got = (r.per100 as Record<string, number>)[k];
+    if (got !== v) {
+      failures++;
+      console.log(`ML Kit ${k}: ${got} ≠ ${v}`);
+    }
+  }
+  if (r.portionG !== 25) failures++;
+  console.log('ML Kit :', JSON.stringify(r.per100), r.warnings);
+}
 console.log(failures ? `ÉCHEC (${failures})` : 'OK');
 process.exit(failures ? 1 : 0);
