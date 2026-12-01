@@ -3,6 +3,7 @@ import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from '
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { ExerciseDef, kcalFor, MUSCLE_GROUPS, MuscleGroup, searchExercises } from '../data/exercises';
+
 import { colors, radius, spacing } from '../theme';
 import { Chip, Field } from './ui';
 
@@ -12,17 +13,6 @@ interface Props {
   onClose: () => void;
   onPick: (exercise: ExerciseDef) => void;
 }
-
-const GROUP_ICONS: Record<MuscleGroup, string> = {
-  Pectoraux: '🫁',
-  Dos: '🔙',
-  Épaules: '🙆',
-  Bras: '💪',
-  Jambes: '🦵',
-  Fessiers: '🍑',
-  Abdos: '🎯',
-  'Full body': '🔥',
-};
 
 export default function ExercisePicker({ visible, weightKg, onClose, onPick }: Props) {
   const [query, setQuery] = useState('');
@@ -51,7 +41,7 @@ export default function ExercisePicker({ visible, weightKg, onClose, onPick }: P
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             <Chip label="Tous" selected={group === null} onPress={() => setGroup(null)} />
             {MUSCLE_GROUPS.map((g) => (
-              <Chip key={g} label={`${GROUP_ICONS[g]} ${g}`} selected={group === g} onPress={() => setGroup(g)} />
+              <Chip key={g} label={g} selected={group === g} onPress={() => setGroup(g)} />
             ))}
           </ScrollView>
         </View>

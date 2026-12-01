@@ -79,6 +79,21 @@ def swipe_top():
     time.sleep(1)
 
 
+def swipe_left_at(y):
+    w, _ = size()
+    adb('shell', 'input', 'swipe', str(int(w * 0.85)), str(y), str(int(w * 0.15)), str(y), '300')
+    time.sleep(1)
+
+
+def reset():
+    """Ferme une éventuelle fenêtre (modale, clavier) jusqu'à retrouver la barre d'onglets."""
+    for _ in range(3):
+        if find(r'^Réglages(\s|,|$)', 'last'):
+            return
+        adb('shell', 'input', 'keyevent', '4')
+        time.sleep(1.5)
+
+
 def type_text(t):
     adb('shell', 'input', 'text', t.replace(' ', '%s'))
     time.sleep(1.5)
@@ -132,6 +147,9 @@ def s_entrainement():
     shot('04-seance-calories')
     tap('Biblioth', scroll=6, wait=2.5)
     shot('05-bibliotheque-exercices')
+    chip = find(r'^Tous')
+    if chip:
+        swipe_left_at(chip[2])
     tap('Jambes', wait=1.5)
     shot('06-bibliotheque-jambes')
     adb('shell', 'input', 'keyevent', '4')
@@ -142,6 +160,7 @@ def s_entrainement():
 
 
 def s_nutrition():
+    reset()
     swipe_top()
     tab('Nutrition')
     shot('08-nutrition')
@@ -171,6 +190,7 @@ def s_nutrition():
 
 
 def s_reglages():
+    reset()
     swipe_top()
     tab('Réglages')
     shot('13-reglages')
@@ -185,7 +205,7 @@ step('reglages', s_reglages)
 
 # Erreurs éventuelles de l'appli (plantage natif ou JS).
 crash = subprocess.run(['adb', 'logcat', '-d'], capture_output=True, text=True, errors='replace').stdout
-errors = [l for l in crash.splitlines() if re.search(r'FATAL EXCEPTION|AndroidRuntime|ReactNativeJS.*(Error|Exception)', l)]
+errors = [l for l in crash.splitlines() if re.search(r'FATAL EXCEPTION|E AndroidRuntime|ReactNativeJS.*(Error|Exception)', l)]
 with open(os.path.join(OUT, 'crash-log.txt'), 'w') as f:
     f.write('\n'.join(errors[:80]) + '\n')
 if errors:
