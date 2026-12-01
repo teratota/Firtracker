@@ -1,1 +1,1 @@
-12-01 19:23:04.109  4993  5025 E ReactNativeJS: [runtime not ready]: Error: Cannot find native module 'LabelOcr'
+
