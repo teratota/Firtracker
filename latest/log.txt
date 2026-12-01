@@ -3,7 +3,10 @@ OK  02-accueil-suite
 OK  03-entrainement
 OK  04-seance-calories
 OK  05-bibliotheque-exercices
-ERR entrainement: introuvable : Jambes
-ERR nutrition: introuvable : ^Nutrition(\s|,|$)
-ERR reglages: introuvable : ^Réglages(\s|,|$)
-ATTENTION : 61 lignes d'erreur dans logcat (voir crash-log.txt)
+OK  06-bibliotheque-jambes
+OK  07-activites-historique
+OK  08-nutrition
+OK  09-recherche-aliments
+ERR nutrition: introuvable : ^Poulet.*r[oô]ti
+OK  13-reglages
+OK  14-reglages-suite
