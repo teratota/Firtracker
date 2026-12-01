@@ -1,0 +1,393 @@
+import React, { useCallback, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import {
+  addRoutine,
+  deleteRoutine,
+  deleteWorkout,
+  getRecentWorkouts,
+  getRoutines,
+  parseRoutineSets,
+  saveWorkout,
+} from '../db/database';
+import RestTimer from '../components/RestTimer';
+import WorkoutCard, { CATEGORY_COLORS } from '../components/WorkoutCard';
+import { Button, Card, Chip, EmptyText, Field, Screen, SectionTitle } from '../components/ui';
+import { colors, radius, spacing } from '../theme';
+import {
+  NewWorkoutSet,
+  RoutineTemplate,
+  WORKOUT_CATEGORIES,
+  WorkoutCategory,
+  WorkoutWithSets,
+} from '../types';
+import { numToInput, parseDecimal, parseInteger, todayISO } from '../utils/format';
+
+interface DraftSet {
+  key: string;
+  exercise_name: string;
+  reps: string;
+  weight: string;
+  dist: string;
+  min: string;
+}
+
+type DraftField = Exclude<keyof DraftSet, 'key'>;
+
+let keySeq = 0;
+const newKey = (): string => `set_${Date.now()}_${keySeq++}`;
+
+const emptySet = (name = ''): DraftSet => ({
+  key: newKey(),
+  exercise_name: name,
+  reps: '',
+  weight: '',
+  dist: '',
+  min: '',
+});
+
+const normalize = (name: string): string => name.trim().toLowerCase();
+
+/** Numéro de série calculé par exercice, dans l'ordre d'affichage. */
+function computeSetNumbers(sets: DraftSet[]): number[] {
+  const counts = new Map<string, number>();
+  return sets.map((s) => {
+    const k = normalize(s.exercise_name);
+    const n = (counts.get(k) ?? 0) + 1;
+    counts.set(k, n);
+    return n;
+  });
+}
+
+function toDraft(s: NewWorkoutSet): DraftSet {
+  return {
+    key: newKey(),
+    exercise_name: s.exercise_name,
+    reps: numToInput(s.reps),
+    weight: numToInput(s.weight_kg),
+    dist: numToInput(s.distance_km),
+    min: numToInput(s.duration_minutes),
+  };
+}
+
+export default function WorkoutsScreen() {
+  const [title, setTitle] = useState('');
+  const [category, setCategory] = useState<WorkoutCategory>('Musculation');
+  const [notes, setNotes] = useState('');
+  const [sets, setSets] = useState<DraftSet[]>([emptySet()]);
+  const [routines, setRoutines] = useState<RoutineTemplate[]>([]);
+  const [recent, setRecent] = useState<WorkoutWithSets[]>([]);
+  const [activeRoutineId, setActiveRoutineId] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    const [r, w] = await Promise.all([getRoutines(), getRecentWorkouts(10)]);
+    setRoutines(r);
+    setRecent(w);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      load().catch((e) => console.warn('Workouts load error', e));
+    }, [load])
+  );
+
+  /* ----------------------------- Formulaire ----------------------------- */
+
+  const updateSet = (key: string, field: DraftField, value: string) => {
+    setSets((prev) => prev.map((s) => (s.key === key ? { ...s, [field]: value } : s)));
+  };
+
+  const addExercise = () => setSets((prev) => [...prev, emptySet()]);
+
+  const addSeriesAfter = (key: string) => {
+    setSets((prev) => {
+      const idx = prev.findIndex((s) => s.key === key);
+      if (idx < 0) return prev;
+      const src = prev[idx];
+      const copy: DraftSet = { ...src, key: newKey() };
+      let insertAt = idx + 1;
+      while (insertAt < prev.length && normalize(prev[insertAt].exercise_name) === normalize(src.exercise_name)) {
+        insertAt++;
+      }
+      const next = [...prev];
+      next.splice(insertAt, 0, copy);
+      return next;
+    });
+  };
+
+  const removeSet = (key: string) => {
+    setSets((prev) => (prev.length <= 1 ? [emptySet()] : prev.filter((s) => s.key !== key)));
+  };
+
+  const resetForm = () => {
+    setTitle('');
+    setNotes('');
+    setCategory('Musculation');
+    setSets([emptySet()]);
+    setActiveRoutineId(null);
+  };
+
+  const buildSets = (): NewWorkoutSet[] => {
+    const valid = sets.filter((s) => s.exercise_name.trim() !== '');
+    const numbers = computeSetNumbers(valid);
+    return valid.map((s, i) => ({
+      exercise_name: s.exercise_name.trim(),
+      set_number: numbers[i],
+      reps: parseInteger(s.reps),
+      weight_kg: parseDecimal(s.weight),
+      distance_km: parseDecimal(s.dist),
+      duration_minutes: parseDecimal(s.min),
+    }));
+  };
+
+  const validate = (): NewWorkoutSet[] | null => {
+    if (!title.trim()) {
+      Alert.alert('Titre manquant', 'Donne un titre à ta séance.');
+      return null;
+    }
+    const built = buildSets();
+    if (built.length === 0) {
+      Alert.alert('Aucun exercice', 'Ajoute au moins un exercice avec un nom.');
+      return null;
+    }
+    return built;
+  };
+
+  const handleSaveWorkout = async () => {
+    const built = validate();
+    if (!built) return;
+    setSaving(true);
+    try {
+      await saveWorkout(
+        { title: title.trim(), category, date: todayISO(), notes: notes.trim() ? notes.trim() : null },
+        built
+      );
+      resetForm();
+      await load();
+      Alert.alert('Séance enregistrée ✅', `${built.length} série${built.length > 1 ? 's' : ''} sauvegardée${built.length > 1 ? 's' : ''}.`);
+    } catch (e) {
+      Alert.alert('Erreur', `Impossible d'enregistrer la séance.\n${String(e)}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveRoutine = async () => {
+    const built = validate();
+    if (!built) return;
+    try {
+      await addRoutine(title.trim(), category, built);
+      await load();
+      Alert.alert('Routine sauvegardée', `« ${title.trim()} » est disponible en 1 clic.`);
+    } catch (e) {
+      Alert.alert('Erreur', `Impossible de sauver la routine.\n${String(e)}`);
+    }
+  };
+
+  /* ------------------------------ Routines ------------------------------ */
+
+  const applyRoutine = (r: RoutineTemplate) => {
+    const parsed = parseRoutineSets(r);
+    setTitle(r.name);
+    setCategory(WORKOUT_CATEGORIES.includes(r.category) ? r.category : 'Musculation');
+    setSets(parsed.length ? parsed.map(toDraft) : [emptySet()]);
+    setActiveRoutineId(r.id);
+  };
+
+  const confirmDeleteRoutine = (r: RoutineTemplate) => {
+    Alert.alert('Supprimer la routine', `Supprimer « ${r.name} » ?`, [
+      { text: 'Annuler', style: 'cancel' },
+      {
+        text: 'Supprimer',
+        style: 'destructive',
+        onPress: async () => {
+          await deleteRoutine(r.id);
+          if (activeRoutineId === r.id) setActiveRoutineId(null);
+          await load();
+        },
+      },
+    ]);
+  };
+
+  const confirmDeleteWorkout = (w: WorkoutWithSets) => {
+    Alert.alert('Supprimer la séance', `Supprimer « ${w.title} » et toutes ses séries ?`, [
+      { text: 'Annuler', style: 'cancel' },
+      {
+        text: 'Supprimer',
+        style: 'destructive',
+        onPress: async () => {
+          await deleteWorkout(w.id);
+          await load();
+        },
+      },
+    ]);
+  };
+
+  const setNumbers = computeSetNumbers(sets);
+
+  return (
+    <Screen title="Entraînement" header={<RestTimer />}>
+      {/* Routines en 1 clic */}
+      <SectionTitle right={<Text style={styles.hint}>Appui long = supprimer</Text>}>Routines en 1 clic</SectionTitle>
+      {routines.length === 0 ? (
+        <EmptyText>Aucune routine. Crée une séance puis « Sauver comme routine ».</EmptyText>
+      ) : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.routineList}>
+          {routines.map((r) => {
+            const count = parseRoutineSets(r).length;
+            const active = activeRoutineId === r.id;
+            const c = CATEGORY_COLORS[r.category] ?? colors.accent;
+            return (
+              <Pressable
+                key={r.id}
+                onPress={() => applyRoutine(r)}
+                onLongPress={() => confirmDeleteRoutine(r)}
+                delayLongPress={400}
+                style={({ pressed }) => [
+                  styles.routineCard,
+                  { borderColor: active ? c : colors.border, opacity: pressed ? 0.8 : 1 },
+                ]}
+              >
+                <Text style={[styles.routineCategory, { color: c }]}>{r.category}</Text>
+                <Text style={styles.routineName} numberOfLines={2}>
+                  {r.name}
+                </Text>
+                <Text style={styles.routineMeta}>
+                  {count} série{count > 1 ? 's' : ''}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      )}
+
+      {/* Saisie de séance */}
+      <SectionTitle right={<Button label="Vider" variant="ghost" small onPress={resetForm} />}>
+        Nouvelle séance
+      </SectionTitle>
+      <Card>
+        <Field label="Titre" placeholder="Ex. Push day, Fractionné…" value={title} onChangeText={setTitle} />
+        <Text style={styles.fieldLabel}>Catégorie</Text>
+        <View style={styles.chips}>
+          {WORKOUT_CATEGORIES.map((c) => (
+            <Chip key={c} label={c} selected={category === c} onPress={() => setCategory(c)} />
+          ))}
+        </View>
+
+        {sets.map((s, i) => (
+          <View key={s.key} style={styles.setBox}>
+            <View style={styles.setHeader}>
+              <Text style={styles.setTitle}>
+                {s.exercise_name.trim() ? `Série ${setNumbers[i]}` : `Exercice ${i + 1}`}
+              </Text>
+              <View style={styles.setActions}>
+                <Button label="+ Série" small variant="secondary" onPress={() => addSeriesAfter(s.key)} />
+                <Button label="✕" small variant="danger" onPress={() => removeSet(s.key)} style={styles.removeBtn} />
+              </View>
+            </View>
+            <Field
+              placeholder="Nom de l'exercice"
+              value={s.exercise_name}
+              onChangeText={(v) => updateSet(s.key, 'exercise_name', v)}
+            />
+            <View style={styles.metrics}>
+              <Field
+                label="Reps"
+                containerStyle={styles.metric}
+                keyboardType="number-pad"
+                placeholder="—"
+                value={s.reps}
+                onChangeText={(v) => updateSet(s.key, 'reps', v)}
+              />
+              <Field
+                label="Poids (kg)"
+                containerStyle={styles.metric}
+                keyboardType="decimal-pad"
+                placeholder="—"
+                value={s.weight}
+                onChangeText={(v) => updateSet(s.key, 'weight', v)}
+              />
+              <Field
+                label="Dist (km)"
+                containerStyle={styles.metric}
+                keyboardType="decimal-pad"
+                placeholder="—"
+                value={s.dist}
+                onChangeText={(v) => updateSet(s.key, 'dist', v)}
+              />
+              <Field
+                label="Min"
+                containerStyle={[styles.metric, styles.metricLast]}
+                keyboardType="decimal-pad"
+                placeholder="—"
+                value={s.min}
+                onChangeText={(v) => updateSet(s.key, 'min', v)}
+              />
+            </View>
+          </View>
+        ))}
+
+        <Button label="+ Ajouter un exercice" variant="secondary" onPress={addExercise} style={styles.addBtn} />
+
+        <Field
+          label="Notes (optionnel)"
+          placeholder="Ressenti, RPE, météo…"
+          value={notes}
+          onChangeText={setNotes}
+          multiline
+          style={styles.notes}
+        />
+
+        <Button label="Enregistrer la séance" variant="success" onPress={handleSaveWorkout} loading={saving} />
+        <Button label="Sauver comme routine" variant="secondary" onPress={handleSaveRoutine} style={styles.routineBtn} />
+      </Card>
+
+      {/* Historique */}
+      <SectionTitle right={<Text style={styles.hint}>Appui long = supprimer</Text>}>Historique récent</SectionTitle>
+      {recent.length === 0 ? (
+        <Card>
+          <EmptyText>Aucune séance pour l'instant.</EmptyText>
+        </Card>
+      ) : (
+        recent.map((w) => <WorkoutCard key={w.id} workout={w} onLongPress={() => confirmDeleteWorkout(w)} />)
+      )}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  hint: { color: colors.textDim, fontSize: 11 },
+  routineList: { marginBottom: spacing.sm },
+  routineCard: {
+    width: 150,
+    minHeight: 96,
+    backgroundColor: colors.card,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    padding: spacing.md,
+    marginRight: spacing.sm,
+    justifyContent: 'space-between',
+  },
+  routineCategory: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase' },
+  routineName: { color: colors.text, fontSize: 15, fontWeight: '700', marginVertical: 4 },
+  routineMeta: { color: colors.textMuted, fontSize: 12 },
+  fieldLabel: { color: colors.textMuted, fontSize: 12, marginBottom: 6, fontWeight: '600' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: spacing.sm },
+  setBox: {
+    backgroundColor: colors.cardAlt,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  setHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.sm },
+  setTitle: { color: colors.accent, fontWeight: '700', fontSize: 14 },
+  setActions: { flexDirection: 'row' },
+  removeBtn: { marginLeft: 6, minWidth: 38 },
+  metrics: { flexDirection: 'row' },
+  metric: { flex: 1, marginRight: 6, marginBottom: 0 },
+  metricLast: { marginRight: 0 },
+  addBtn: { marginBottom: spacing.md },
+  notes: { minHeight: 60, textAlignVertical: 'top' },
+  routineBtn: { marginTop: spacing.sm },
+});

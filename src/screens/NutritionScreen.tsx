@@ -1,0 +1,313 @@
+import React, { useCallback, useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { addNutritionLog, deleteNutritionLog, getNutritionLogs } from '../db/database';
+import { Button, Card, Chip, EmptyText, Field, Screen, SectionTitle } from '../components/ui';
+import { colors, radius, spacing } from '../theme';
+import { MEAL_TYPES, MealType, NewNutritionLog, NutritionLog } from '../types';
+import { fmt, parseDecimal, todayISO } from '../utils/format';
+
+interface Favorite {
+  emoji: string;
+  food_name: string;
+  meal_type: MealType;
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fats_g: number;
+}
+
+const FAVORITES: Favorite[] = [
+  {
+    emoji: '🥣',
+    food_name: 'Skyr + Whey + Avoine',
+    meal_type: 'Petit-déj',
+    calories: 495,
+    protein_g: 57,
+    carbs_g: 48,
+    fats_g: 6,
+  },
+  {
+    emoji: '💊',
+    food_name: 'Créatine Monohydrate 5g',
+    meal_type: 'Collation',
+    calories: 0,
+    protein_g: 0,
+    carbs_g: 0,
+    fats_g: 0,
+  },
+  {
+    emoji: '🥜',
+    food_name: 'Noix de cajou 30g',
+    meal_type: 'Collation',
+    calories: 166,
+    protein_g: 5.5,
+    carbs_g: 9,
+    fats_g: 13,
+  },
+  {
+    emoji: '🍗',
+    food_name: 'Poulet 180g + Riz basmati',
+    meal_type: 'Déjeuner',
+    calories: 557,
+    protein_g: 61.5,
+    carbs_g: 56,
+    fats_g: 7,
+  },
+];
+
+const MEAL_EMOJI: Record<string, string> = {
+  'Petit-déj': '🌅',
+  Déjeuner: '☀️',
+  Dîner: '🌙',
+  Collation: '🍎',
+};
+
+export default function NutritionScreen() {
+  const [logs, setLogs] = useState<NutritionLog[]>([]);
+  const [mealType, setMealType] = useState<MealType>('Déjeuner');
+  const [foodName, setFoodName] = useState('');
+  const [kcal, setKcal] = useState('');
+  const [protein, setProtein] = useState('');
+  const [carbs, setCarbs] = useState('');
+  const [fats, setFats] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [lastAdded, setLastAdded] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLogs(await getNutritionLogs(todayISO()));
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      load().catch((e) => console.warn('Nutrition load error', e));
+    }, [load])
+  );
+
+  const add = async (entry: NewNutritionLog) => {
+    setBusy(true);
+    try {
+      await addNutritionLog(entry);
+      setLastAdded(entry.food_name);
+      await load();
+    } catch (e) {
+      Alert.alert('Erreur', `Impossible d'ajouter l'aliment.\n${String(e)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const addFavorite = (f: Favorite) =>
+    add({
+      date: todayISO(),
+      meal_type: f.meal_type,
+      food_name: f.food_name,
+      calories: f.calories,
+      protein_g: f.protein_g,
+      carbs_g: f.carbs_g,
+      fats_g: f.fats_g,
+    });
+
+  const addCustom = async () => {
+    if (!foodName.trim()) {
+      Alert.alert('Nom manquant', "Indique le nom de l'aliment.");
+      return;
+    }
+    const values = [kcal, protein, carbs, fats].map((v) => parseDecimal(v) ?? 0);
+    if (values.some((v) => v < 0)) {
+      Alert.alert('Valeurs invalides', 'Les valeurs ne peuvent pas être négatives.');
+      return;
+    }
+    await add({
+      date: todayISO(),
+      meal_type: mealType,
+      food_name: foodName.trim(),
+      calories: Math.round(values[0]),
+      protein_g: values[1],
+      carbs_g: values[2],
+      fats_g: values[3],
+    });
+    setFoodName('');
+    setKcal('');
+    setProtein('');
+    setCarbs('');
+    setFats('');
+  };
+
+  const remove = async (id: number) => {
+    try {
+      await deleteNutritionLog(id);
+      await load();
+    } catch (e) {
+      Alert.alert('Erreur', `Suppression impossible.\n${String(e)}`);
+    }
+  };
+
+  const totals = logs.reduce(
+    (acc, l) => ({
+      calories: acc.calories + l.calories,
+      protein_g: acc.protein_g + l.protein_g,
+      carbs_g: acc.carbs_g + l.carbs_g,
+      fats_g: acc.fats_g + l.fats_g,
+    }),
+    { calories: 0, protein_g: 0, carbs_g: 0, fats_g: 0 }
+  );
+
+  const sortedLogs = [...logs].sort(
+    (a, b) => MEAL_TYPES.indexOf(a.meal_type as MealType) - MEAL_TYPES.indexOf(b.meal_type as MealType) || a.id - b.id
+  );
+
+  return (
+    <Screen title="Nutrition" subtitle={lastAdded ? `✅ Ajouté : ${lastAdded}` : 'Journal alimentaire du jour'}>
+      <SectionTitle>Ajout rapide</SectionTitle>
+      <View style={styles.favGrid}>
+        {FAVORITES.map((f) => (
+          <Pressable
+            key={f.food_name}
+            disabled={busy}
+            onPress={() => addFavorite(f)}
+            style={({ pressed }) => [styles.fav, { opacity: pressed || busy ? 0.7 : 1 }]}
+          >
+            <Text style={styles.favEmoji}>{f.emoji}</Text>
+            <Text style={styles.favName} numberOfLines={2}>
+              {f.food_name}
+            </Text>
+            <Text style={styles.favMacros}>
+              {f.calories} kcal · {fmt(f.protein_g)}P
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+
+      <SectionTitle>Ajout personnalisé</SectionTitle>
+      <Card>
+        <View style={styles.chips}>
+          {MEAL_TYPES.map((m) => (
+            <Chip key={m} label={`${MEAL_EMOJI[m]} ${m}`} selected={mealType === m} onPress={() => setMealType(m)} />
+          ))}
+        </View>
+        <Field label="Aliment" placeholder="Ex. Omelette 3 œufs" value={foodName} onChangeText={setFoodName} />
+        <View style={styles.row}>
+          <Field
+            label="kcal"
+            containerStyle={styles.cell}
+            keyboardType="decimal-pad"
+            placeholder="0"
+            value={kcal}
+            onChangeText={setKcal}
+          />
+          <Field
+            label="Prot. (g)"
+            containerStyle={styles.cell}
+            keyboardType="decimal-pad"
+            placeholder="0"
+            value={protein}
+            onChangeText={setProtein}
+          />
+          <Field
+            label="Gluc. (g)"
+            containerStyle={styles.cell}
+            keyboardType="decimal-pad"
+            placeholder="0"
+            value={carbs}
+            onChangeText={setCarbs}
+          />
+          <Field
+            label="Lip. (g)"
+            containerStyle={[styles.cell, styles.cellLast]}
+            keyboardType="decimal-pad"
+            placeholder="0"
+            value={fats}
+            onChangeText={setFats}
+          />
+        </View>
+        <Button label="Ajouter au journal" onPress={addCustom} loading={busy} />
+      </Card>
+
+      <SectionTitle right={<Text style={styles.count}>{logs.length} entrée{logs.length > 1 ? 's' : ''}</Text>}>
+        Journal du jour
+      </SectionTitle>
+      <Card>
+        <View style={styles.totals}>
+          <Text style={[styles.total, { color: colors.calories }]}>{Math.round(totals.calories)} kcal</Text>
+          <Text style={[styles.total, { color: colors.protein }]}>{fmt(totals.protein_g)} P</Text>
+          <Text style={[styles.total, { color: colors.carbs }]}>{fmt(totals.carbs_g)} G</Text>
+          <Text style={[styles.total, { color: colors.fats }]}>{fmt(totals.fats_g)} L</Text>
+        </View>
+        {sortedLogs.length === 0 ? (
+          <EmptyText>Rien de noté aujourd'hui.</EmptyText>
+        ) : (
+          sortedLogs.map((l) => (
+            <View key={l.id} style={styles.logRow}>
+              <View style={styles.logInfo}>
+                <Text style={styles.logName} numberOfLines={1}>
+                  {MEAL_EMOJI[l.meal_type] ?? '🍽'} {l.food_name}
+                </Text>
+                <Text style={styles.logMacros}>
+                  {l.meal_type} · {l.calories} kcal · {fmt(l.protein_g)}P / {fmt(l.carbs_g)}G / {fmt(l.fats_g)}L
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => remove(l.id)}
+                hitSlop={8}
+                style={({ pressed }) => [styles.deleteBtn, { opacity: pressed ? 0.6 : 1 }]}
+              >
+                <Text style={styles.deleteText}>✕</Text>
+              </Pressable>
+            </View>
+          ))
+        )}
+      </Card>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  favGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  fav: {
+    width: '48.5%',
+    backgroundColor: colors.card,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  favEmoji: { fontSize: 22 },
+  favName: { color: colors.text, fontWeight: '700', fontSize: 14, marginTop: 4, minHeight: 36 },
+  favMacros: { color: colors.success, fontSize: 12, fontWeight: '600', marginTop: 2 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: spacing.xs },
+  row: { flexDirection: 'row' },
+  cell: { flex: 1, marginRight: 6 },
+  cellLast: { marginRight: 0 },
+  count: { color: colors.textMuted, fontSize: 13 },
+  totals: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingBottom: spacing.sm,
+    marginBottom: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  total: { fontWeight: '800', fontSize: 14 },
+  logRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  logInfo: { flex: 1, marginRight: spacing.sm },
+  logName: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  logMacros: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
+  deleteBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.danger,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deleteText: { color: colors.danger, fontWeight: '800', fontSize: 14 },
+});
