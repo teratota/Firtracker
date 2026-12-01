@@ -183,6 +183,14 @@ step('entrainement', s_entrainement)
 step('nutrition', s_nutrition)
 step('reglages', s_reglages)
 
+# Erreurs éventuelles de l'appli (plantage natif ou JS).
+crash = subprocess.run(['adb', 'logcat', '-d'], capture_output=True, text=True, errors='replace').stdout
+errors = [l for l in crash.splitlines() if re.search(r'FATAL EXCEPTION|AndroidRuntime|ReactNativeJS.*(Error|Exception)', l)]
+with open(os.path.join(OUT, 'crash-log.txt'), 'w') as f:
+    f.write('\n'.join(errors[:80]) + '\n')
+if errors:
+    LOG.append(f'ATTENTION : {len(errors)} lignes d\'erreur dans logcat (voir crash-log.txt)')
+
 with open(os.path.join(OUT, 'log.txt'), 'w') as f:
     f.write('\n'.join(LOG) + '\n')
 print('\n'.join(LOG))

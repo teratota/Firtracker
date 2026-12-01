@@ -94,7 +94,15 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: bash scripts/ci-screenshots.sh apk/app-release.apk shots
+          script: python3 scripts/screenshots.py apk/app-release.apk shots
+
+      - name: Upload screenshots artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FitTracker-captures
+          path: shots
+          retention-days: 30
 
       - name: Publish screenshots to the screenshots branch
         run: |
