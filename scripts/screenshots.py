@@ -43,31 +43,31 @@ def nodes():
     return out
 
 
+def set_gallery(path):
+    """Vide la galerie de l'émulateur puis n'y met que `path` (1 seule vignette dans le sélecteur)."""
+    adb('shell', 'rm', '-f', '/sdcard/Pictures/*.jpg', check=False)
+    adb('shell', 'content', 'delete', '--uri', 'content://media/external/images/media', check=False)
+    adb('push', path, '/sdcard/Pictures/test.jpg')
+    adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE',
+        '-d', 'file:///sdcard/Pictures/test.jpg', check=False)
+    adb('shell', 'content', 'call', '--method', 'scan_volume', '--uri', 'content://media',
+        '--arg', 'external_primary', check=False)
+    time.sleep(3)
+
+
 def find_all(pattern):
     rx = re.compile(pattern, re.I)
     hits = [n for n in nodes() if rx.search(n[0])]
     return sorted(hits, key=lambda n: (n[2] // 50, n[1]))
 
 
-def pick_photo(which):
-    """Touche une vignette du sélecteur Android : which = 'recent' (étiquette, photo 2026) ou 'oldest' (pizza, 2005).
-    Le choix se fait d'après l'année lue dans la description de la vignette, sinon d'après la position."""
+def pick_photo():
+    """Touche la (seule) vignette du sélecteur de photos Android."""
     thumbs = find_all(r'^(Photo|Image)\b')
-    LOG.append('vignettes : ' + ' | '.join(t[0] for t in thumbs))
+    LOG.append(f'vignettes : {len(thumbs)}')
     if not thumbs:
         raise RuntimeError('aucune photo dans le sélecteur')
-
-    def year(t):
-        m = re.findall(r'(19|20)\d\d', t[0])
-        ys = re.findall(r'(?:19|20)\d\d', t[0])
-        return int(ys[-1]) if ys else None
-
-    dated = [t for t in thumbs if year(t)]
-    if len(dated) >= 2 and len({year(t) for t in dated}) > 1:
-        t = max(dated, key=year) if which == 'recent' else min(dated, key=year)
-    else:
-        t = thumbs[0] if which == 'recent' else thumbs[-1]
-    adb('shell', 'input', 'tap', str(t[1]), str(t[2]))
+    adb('shell', 'input', 'tap', str(thumbs[0][1]), str(thumbs[0][2]))
     time.sleep(4)
 
 
@@ -207,22 +207,6 @@ adb('install', '-r', '-g', APK)
 adb('shell', 'settings', 'put', 'global', 'window_animation_scale', '0')
 adb('shell', 'settings', 'put', 'global', 'transition_animation_scale', '0')
 adb('shell', 'settings', 'put', 'global', 'animator_duration_scale', '0')
-if TEST_PHOTO and os.path.exists(TEST_PHOTO):
-    # Photo de plat de test dans la galerie de l'émulateur (indexée par le MediaStore).
-    adb('push', TEST_PHOTO, '/sdcard/Pictures/plat-test.jpg')
-    adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE',
-        '-d', 'file:///sdcard/Pictures/plat-test.jpg', check=False)
-    adb('shell', 'content', 'call', '--method', 'scan_volume', '--uri', 'content://media',
-        '--arg', 'external_primary', check=False)
-    time.sleep(2)
-if TEST_LABEL and os.path.exists(TEST_LABEL):
-    # Poussée en second : c'est la photo la plus récente (1re vignette du sélecteur).
-    adb('push', TEST_LABEL, '/sdcard/Pictures/etiquette-test.jpg')
-    adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE',
-        '-d', 'file:///sdcard/Pictures/etiquette-test.jpg', check=False)
-    adb('shell', 'content', 'call', '--method', 'scan_volume', '--uri', 'content://media',
-        '--arg', 'external_primary', check=False)
-    time.sleep(3)
 adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
 time.sleep(15)
 
@@ -283,6 +267,7 @@ def s_nutrition():
 def s_photo():
     if not TEST_PHOTO:
         return
+    set_gallery(TEST_PHOTO)
     reset()
     swipe_top()
     tab('Nutrition')
@@ -295,7 +280,7 @@ def s_photo():
             time.sleep(3)
     shot('15-galerie')
     # La photo du plat est la 2e vignette si l'étiquette de test a été ajoutée après elle.
-    pick_photo('oldest')
+    pick_photo()
     validate_crop()
     time.sleep(12)  # chargement du modèle + analyse
     shot('16-analyse-photo')
@@ -310,13 +295,14 @@ def s_photo():
 def s_label():
     if not TEST_LABEL:
         return
+    set_gallery(TEST_LABEL)
     reset()
     swipe_top()
     tab('Nutrition')
     tap('^Étiquette', wait=2.5)
     shot('18-etiquette-accueil')
     tap('Depuis la galerie', wait=4)
-    pick_photo('recent')
+    pick_photo()
     validate_crop()
     time.sleep(8)
     shot('19-etiquette-valeurs')
