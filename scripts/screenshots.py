@@ -80,6 +80,20 @@ def validate_crop():
     raise RuntimeError('bouton de recadrage introuvable')
 
 
+def dismiss_system_dialogs():
+    """Ferme les alertes de l'émulateur (« … isn't responding ») qui masquent l'appli."""
+    for _ in range(3):
+        ns = nodes()
+        if not any(re.search(r"isn.t responding|ne répond pas", n[0], re.I) for n in ns):
+            return
+        wait = [n for n in ns if re.match(r'^(Wait|Attendre)$', n[0], re.I)]
+        if wait:
+            adb('shell', 'input', 'tap', str(wait[0][1]), str(wait[0][2]))
+        else:
+            adb('shell', 'input', 'keyevent', '4')
+        time.sleep(2)
+
+
 def find(pattern, pick='first'):
     rx = re.compile(pattern, re.I)
     hits = [n for n in nodes() if rx.search(n[0])]
@@ -90,6 +104,7 @@ def find(pattern, pick='first'):
 
 
 def tap(pattern, pick='first', scroll=0, wait=1.5):
+    dismiss_system_dialogs()
     for i in range(scroll + 1):
         n = find(pattern, pick)
         if n:
@@ -167,6 +182,7 @@ def search(text):
 
 
 def shot(name):
+    dismiss_system_dialogs()
     data = subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True, timeout=60).stdout
     with open(os.path.join(OUT, f'{name}.png'), 'wb') as f:
         f.write(data)
