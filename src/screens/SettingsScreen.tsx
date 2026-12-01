@@ -39,6 +39,8 @@ export default function SettingsScreen() {
   const [carbs, setCarbs] = useState('');
   const [fats, setFats] = useState('');
   const [stepsTarget, setStepsTarget] = useState('');
+  const [weight, setWeight] = useState('');
+  const [rest, setRest] = useState('');
   const [stats, setStats] = useState<AppStats | null>(null);
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState<'db' | 'json' | null>(null);
@@ -50,6 +52,8 @@ export default function SettingsScreen() {
     setCarbs(numToInput(s.target_carbs));
     setFats(numToInput(s.target_fats));
     setStepsTarget(numToInput(s.target_steps));
+    setWeight(numToInput(s.body_weight_kg));
+    setRest(numToInput(s.rest_seconds));
     setStats(st);
   }, []);
 
@@ -60,12 +64,12 @@ export default function SettingsScreen() {
   );
 
   const save = async () => {
-    const values = [calories, protein, carbs, fats, stepsTarget].map(parseDecimal);
+    const values = [calories, protein, carbs, fats, stepsTarget, weight, rest].map(parseDecimal);
     if (values.some((v) => v === null || v <= 0)) {
       Alert.alert('Valeurs invalides', 'Tous les objectifs doivent être des nombres positifs.');
       return;
     }
-    const [c, p, g, l, st] = values as number[];
+    const [c, p, g, l, st, kg, rs] = values as number[];
     setSaving(true);
     try {
       await updateSettings({
@@ -74,6 +78,8 @@ export default function SettingsScreen() {
         target_carbs: g,
         target_fats: l,
         target_steps: Math.round(st),
+        body_weight_kg: kg,
+        rest_seconds: Math.round(rs),
       });
       await load();
       Alert.alert(
@@ -172,6 +178,23 @@ export default function SettingsScreen() {
             onChangeText={setFats}
           />
         </View>
+        <View style={styles.row}>
+          <Field
+            label="Poids (kg)"
+            containerStyle={styles.cell}
+            keyboardType="decimal-pad"
+            value={weight}
+            onChangeText={setWeight}
+          />
+          <Field
+            label="Repos entre séries (s)"
+            containerStyle={[styles.cell, styles.cellLast]}
+            keyboardType="number-pad"
+            value={rest}
+            onChangeText={setRest}
+          />
+        </View>
+        <Text style={styles.hintSmall}>Utilisés pour estimer les calories dépensées en musculation.</Text>
         <Field
           label="Pas par jour"
           keyboardType="number-pad"
@@ -239,7 +262,7 @@ export default function SettingsScreen() {
         />
       </Card>
 
-      <Text style={styles.footer}>FitTracker 1.2.0 · 100 % hors-ligne · SQLite (WAL)</Text>
+      <Text style={styles.footer}>FitTracker 1.3.0 · 100 % hors-ligne · SQLite (WAL)</Text>
     </Screen>
   );
 }
@@ -258,6 +281,7 @@ const styles = StyleSheet.create({
   text: { color: colors.textMuted, fontSize: 14, lineHeight: 20 },
   stats: { color: colors.accent, fontSize: 13, fontWeight: '600', marginVertical: spacing.md },
   exportBtn: { marginBottom: spacing.sm },
+  hintSmall: { color: colors.textDim, fontSize: 11, marginBottom: spacing.sm, marginTop: -2 },
   hcBtn: { marginTop: spacing.md, marginBottom: spacing.sm },
   footer: { color: colors.textDim, fontSize: 12, textAlign: 'center', marginTop: spacing.md },
 });

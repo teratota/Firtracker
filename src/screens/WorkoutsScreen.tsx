@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
 import {
   addRoutine,
   deleteRoutine,
@@ -8,10 +9,15 @@ import {
   getRecentHealthActivities,
   getRecentWorkouts,
   getRoutines,
+  getSettings,
+  DEFAULT_BODY_WEIGHT,
+  DEFAULT_REST_SECONDS,
   parseRoutineSets,
   saveWorkout,
 } from '../db/database';
 import RestTimer from '../components/RestTimer';
+import ExercisePicker from '../components/ExercisePicker';
+import { ExerciseDef, estimateSetKcal, estimateWorkoutKcal, findExercise } from '../data/exercises';
 import HealthActivityCard from '../components/HealthActivityCard';
 import { syncActivities } from '../health/activities';
 import { HealthStatus, installHealthConnect, requestStepsAccess } from '../health/steps';
@@ -87,9 +93,20 @@ export default function WorkoutsScreen() {
   const [healthActs, setHealthActs] = useState<HealthActivity[]>([]);
   const [hcStatus, setHcStatus] = useState<HealthStatus | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [weightKg, setWeightKg] = useState(DEFAULT_BODY_WEIGHT);
+  const [restSec, setRestSec] = useState(DEFAULT_REST_SECONDS);
+  /** null = fermé ; 'new' = ajoute un exercice ; sinon clé de la série à renommer. */
+  const [pickerTarget, setPickerTarget] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const [r, w, h] = await Promise.all([getRoutines(), getRecentWorkouts(10), getRecentHealthActivities(15)]);
+    const [r, w, h, st] = await Promise.all([
+      getRoutines(),
+      getRecentWorkouts(10),
+      getRecentHealthActivities(15),
+      getSettings(),
+    ]);
+    setWeightKg(st.body_weight_kg);
+    setRestSec(st.rest_seconds);
     setRoutines(r);
     setRecent(w);
     setHealthActs(h);
@@ -130,6 +147,34 @@ export default function WorkoutsScreen() {
   };
 
   const addExercise = () => setSets((prev) => [...prev, emptySet()]);
+
+  const pickExercise = (ex: ExerciseDef) => {
+    const target = pickerTarget;
+    setPickerTarget(null);
+    setSets((prev) => {
+      if (target && target !== 'new') {
+        return prev.map((s) => (s.key === target ? { ...s, exercise_name: ex.name } : s));
+      }
+      // Remplit la dernière ligne si elle est vide, sinon ajoute un exercice.
+      const last = prev[prev.length - 1];
+      if (last && !last.exercise_name.trim() && !last.reps && !last.weight && !last.dist && !last.min) {
+        return [...prev.slice(0, -1), { ...last, exercise_name: ex.name }];
+      }
+      return [...prev, emptySet(ex.name)];
+    });
+  };
+
+  const calorieParams = { weightKg, restSec };
+  const draftToSetLike = (s: DraftSet) => ({
+    exercise_name: s.exercise_name,
+    reps: parseInteger(s.reps),
+    distance_km: parseDecimal(s.dist),
+    duration_minutes: parseDecimal(s.min),
+  });
+  const draftKcal = estimateWorkoutKcal(
+    sets.filter((s) => s.exercise_name.trim()).map(draftToSetLike),
+    calorieParams
+  );
 
   const addSeriesAfter = (key: string) => {
     setSets((prev) => {
@@ -191,7 +236,13 @@ export default function WorkoutsScreen() {
     setSaving(true);
     try {
       await saveWorkout(
-        { title: title.trim(), category, date: todayISO(), notes: notes.trim() ? notes.trim() : null },
+        {
+          title: title.trim(),
+          category,
+          date: todayISO(),
+          notes: notes.trim() ? notes.trim() : null,
+          calories: Math.round(estimateWorkoutKcal(built, calorieParams)),
+        },
         built
       );
       resetForm();
@@ -317,11 +368,21 @@ export default function WorkoutsScreen() {
                 <Button label="✕" small variant="danger" onPress={() => removeSet(s.key)} style={styles.removeBtn} />
               </View>
             </View>
-            <Field
-              placeholder="Nom de l'exercice"
-              value={s.exercise_name}
-              onChangeText={(v) => updateSet(s.key, 'exercise_name', v)}
-            />
+            <View style={styles.nameRow}>
+              <Field
+                placeholder="Nom de l'exercice"
+                value={s.exercise_name}
+                onChangeText={(v) => updateSet(s.key, 'exercise_name', v)}
+                containerStyle={styles.nameField}
+              />
+              <Pressable
+                onPress={() => setPickerTarget(s.key)}
+                hitSlop={6}
+                style={({ pressed }) => [styles.libBtn, { opacity: pressed ? 0.6 : 1 }]}
+              >
+                <Ionicons name="list" size={20} color={colors.accent} />
+              </Pressable>
+            </View>
             <View style={styles.metrics}>
               <Field
                 label="Reps"
@@ -356,10 +417,31 @@ export default function WorkoutsScreen() {
                 onChangeText={(v) => updateSet(s.key, 'min', v)}
               />
             </View>
+            {s.exercise_name.trim() ? (
+              <Text style={styles.setKcal}>
+                {findExercise(s.exercise_name) ? '' : 'Hors bibliothèque · '}≈{' '}
+                {Math.round(estimateSetKcal(draftToSetLike(s), calorieParams))} kcal
+              </Text>
+            ) : null}
           </View>
         ))}
 
-        <Button label="+ Ajouter un exercice" variant="secondary" onPress={addExercise} style={styles.addBtn} />
+        <View style={styles.addRow}>
+          <Button
+            label="📚 Bibliothèque"
+            variant="primary"
+            onPress={() => setPickerTarget('new')}
+            style={styles.addHalf}
+          />
+          <Button label="+ Exercice libre" variant="secondary" onPress={addExercise} style={styles.addHalfLast} />
+        </View>
+
+        {draftKcal > 0 ? (
+          <View style={styles.totalKcal}>
+            <Text style={styles.totalKcalLabel}>Dépense estimée de la séance</Text>
+            <Text style={styles.totalKcalValue}>≈ {Math.round(draftKcal)} kcal</Text>
+          </View>
+        ) : null}
 
         <Field
           label="Notes (optionnel)"
@@ -405,6 +487,13 @@ export default function WorkoutsScreen() {
         healthActs.map((a) => <HealthActivityCard key={a.id} activity={a} />)
       )}
 
+      <ExercisePicker
+        visible={pickerTarget !== null}
+        weightKg={weightKg}
+        onClose={() => setPickerTarget(null)}
+        onPick={pickExercise}
+      />
+
       {/* Historique */}
       <SectionTitle right={<Text style={styles.hint}>Appui long = supprimer</Text>}>Historique récent</SectionTitle>
       {recent.length === 0 ? (
@@ -449,7 +538,34 @@ const styles = StyleSheet.create({
   metrics: { flexDirection: 'row' },
   metric: { flex: 1, marginRight: 6, marginBottom: 0 },
   metricLast: { marginRight: 0 },
-  addBtn: { marginBottom: spacing.md },
+  addRow: { flexDirection: 'row', marginBottom: spacing.md },
+  addHalf: { flex: 1, marginRight: 6 },
+  addHalfLast: { flex: 1 },
+  nameRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  nameField: { flex: 1 },
+  libBtn: {
+    marginLeft: 6,
+    width: 44,
+    height: 44,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.background,
+  },
+  setKcal: { color: colors.success, fontSize: 12, fontWeight: '600', marginTop: 6, textAlign: 'right' },
+  totalKcal: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: 'rgba(34,197,94,0.12)',
+    borderRadius: radius.md,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  totalKcalLabel: { color: colors.text, fontWeight: '600' },
+  totalKcalValue: { color: colors.success, fontWeight: '800', fontSize: 18 },
   notes: { minHeight: 60, textAlignVertical: 'top' },
   routineBtn: { marginTop: spacing.sm },
 });

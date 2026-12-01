@@ -74,6 +74,7 @@ export default function WorkoutCard({ workout, showDate = true, onLongPress }: P
           {tonnage > 0 ? <Text style={styles.stat}>Volume : {fmt(tonnage)} kg</Text> : null}
           {distance > 0 ? <Text style={styles.stat}>Distance : {fmt(distance)} km</Text> : null}
           {minutes > 0 ? <Text style={styles.stat}>Durée : {fmt(minutes)} min</Text> : null}
+          {workout.calories ? <Text style={styles.stat}>≈ {Math.round(workout.calories)} kcal</Text> : null}
         </View>
       </Card>
     </Pressable>

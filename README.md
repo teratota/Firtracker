@@ -8,7 +8,7 @@ React Native + Expo SDK 54 (TypeScript) · SQLite local (`expo-sqlite`, WAL + cl
 | Onglet | Contenu |
 | --- | --- |
 | 🏠 Aujourd'hui | Date du jour, **pas du jour + 7 derniers jours (Health Connect)**, barres de progression Calories / Protéines / Glucides / Lipides, séances du jour (rafraîchi à chaque changement d'onglet) |
-| 🏋️ Entraînement | Activités Samsung Health synchronisées (30 j), minuteur de repos 60/90/120 s, routines en 1 clic, saisie de séance (séries dynamiques Reps / Poids / Dist / Min), sauvegarde en routine, historique |
+| 🏋️ Entraînement | Bibliothèque de 60 exercices avec dépense calorique estimée, activités Samsung Health synchronisées (30 j), minuteur de repos 60/90/120 s, routines en 1 clic, saisie de séance (séries dynamiques Reps / Poids / Dist / Min), sauvegarde en routine, historique |
 | 🥗 Nutrition | Favoris en 1 clic, ajout personnalisé par repas, journal du jour avec suppression |
 | ⚙️ Réglages | Objectifs journaliers (dont pas), accès Health Connect, export du fichier brut `fittracker.db` et export JSON complet |
 
@@ -67,6 +67,12 @@ les pas de la montre et du téléphone, donc le total de la journée est disponi
 Les séances (course, marche, vélo, musculation…) des 30 derniers jours sont importées avec durée, distance,
 calories, FC moyenne/max et allure. Elles apparaissent dans l'accueil (jour) et l'onglet Entraînement.
 Les valeurs lues sont gardées dans les tables `daily_steps` et `health_activities` (incluses dans les exports).
+
+## Calories dépensées (musculation)
+Estimation : `kcal = MET × poids (kg) × durée (h)`, MET du **2024 Adult Compendium of Physical Activities**
+(https://pacompendium.com). Durée d'une série = reps × tempo de l'exercice + repos entre séries (réglable, 90 s par
+défaut), car les MET du Compendium incluent la récupération. Course/marche/vélo hors bibliothèque : ≈ 1 / 0,5 / 0,3
+kcal par kg et par km. Ce sont des estimations (±20-30 %), pas des mesures.
 
 ## Sauvegarde des données
 Réglages → **Exporter fittracker.db** (copie exacte de la base, après checkpoint WAL) ou **Exporter en JSON**.

@@ -12,11 +12,13 @@
     "icons": "node scripts/generate-icons.js --force"
   },
   "dependencies": {
+    "@expo/vector-icons": "^15.0.3",
     "@react-navigation/bottom-tabs": "^7.4.0",
     "@react-navigation/native": "^7.1.8",
     "expo": "~54.0.38",
     "expo-build-properties": "~1.0.10",
     "expo-file-system": "~19.0.24",
+    "expo-font": "~14.0.12",
     "expo-sharing": "~14.0.8",
     "expo-sqlite": "~16.0.10",
     "expo-status-bar": "~3.0.9",

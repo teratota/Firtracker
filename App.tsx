@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { DarkTheme, NavigationContainer, Theme } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { initDatabase } from './src/db/database';
 import DashboardScreen from './src/screens/DashboardScreen';
 import WorkoutsScreen from './src/screens/WorkoutsScreen';
@@ -34,11 +35,14 @@ const navTheme: Theme = {
   },
 };
 
-const TAB_ICONS: Record<keyof TabParamList, string> = {
-  Dashboard: '🏠',
-  Workouts: '🏋️',
-  Nutrition: '🥗',
-  Settings: '⚙️',
+type IconName = React.ComponentProps<typeof Ionicons>['name'];
+
+/** Pictos Ionicons : contour au repos, plein quand l'onglet est actif. */
+const TAB_ICONS: Record<keyof TabParamList, { on: IconName; off: IconName }> = {
+  Dashboard: { on: 'home', off: 'home-outline' },
+  Workouts: { on: 'barbell', off: 'barbell-outline' },
+  Nutrition: { on: 'nutrition', off: 'nutrition-outline' },
+  Settings: { on: 'settings', off: 'settings-outline' },
 };
 
 export default function App() {
@@ -93,8 +97,12 @@ export default function App() {
               borderTopColor: colors.border,
             },
             tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
-            tabBarIcon: ({ focused }) => (
-              <Text style={{ fontSize: 20, opacity: focused ? 1 : 0.5 }}>{TAB_ICONS[route.name]}</Text>
+            tabBarIcon: ({ focused, color, size }) => (
+              <Ionicons
+                name={focused ? TAB_ICONS[route.name].on : TAB_ICONS[route.name].off}
+                size={size ?? 24}
+                color={color}
+              />
             ),
           })}
         >

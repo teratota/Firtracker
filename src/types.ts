@@ -12,6 +12,8 @@ export interface Workout {
   category: WorkoutCategory;
   date: string;
   notes: string | null;
+  /** Dépense estimée (kcal) au moment de l'enregistrement. */
+  calories: number | null;
 }
 
 export interface WorkoutSet {
@@ -34,6 +36,7 @@ export interface NewWorkout {
   category: WorkoutCategory;
   date: string;
   notes: string | null;
+  calories?: number | null;
 }
 
 export interface NewWorkoutSet {
@@ -78,6 +81,8 @@ export interface UserSettings {
   target_carbs: number;
   target_fats: number;
   target_steps: number;
+  body_weight_kg: number;
+  rest_seconds: number;
 }
 
 export interface HealthActivity {

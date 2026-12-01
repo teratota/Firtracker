@@ -16,8 +16,10 @@ import type {
 } from '../types';
 
 export const DB_NAME = 'fittracker.db';
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 export const DEFAULT_TARGET_STEPS = 8000;
+export const DEFAULT_BODY_WEIGHT = 75;
+export const DEFAULT_REST_SECONDS = 90;
 
 const SCHEMA_SQL = `
 PRAGMA journal_mode = WAL;
@@ -152,6 +154,20 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
       `ALTER TABLE user_settings ADD COLUMN target_steps INTEGER NOT NULL DEFAULT ${DEFAULT_TARGET_STEPS};`
     );
   }
+  if (!cols.some((c) => c.name === 'body_weight_kg')) {
+    await db.execAsync(
+      `ALTER TABLE user_settings ADD COLUMN body_weight_kg REAL NOT NULL DEFAULT ${DEFAULT_BODY_WEIGHT};`
+    );
+  }
+  if (!cols.some((c) => c.name === 'rest_seconds')) {
+    await db.execAsync(
+      `ALTER TABLE user_settings ADD COLUMN rest_seconds INTEGER NOT NULL DEFAULT ${DEFAULT_REST_SECONDS};`
+    );
+  }
+  const wcols = await db.getAllAsync<{ name: string }>('PRAGMA table_info(workouts)');
+  if (!wcols.some((c) => c.name === 'calories')) {
+    await db.execAsync('ALTER TABLE workouts ADD COLUMN calories REAL;');
+  }
 }
 
 async function seedRoutines(db: SQLite.SQLiteDatabase): Promise<void> {
@@ -187,7 +203,8 @@ export const initDatabase = getDb;
 export async function getSettings(): Promise<UserSettings> {
   const db = await getDb();
   const row = await db.getFirstAsync<UserSettings>(
-    'SELECT target_calories, target_protein, target_carbs, target_fats, target_steps FROM user_settings WHERE id = 1'
+    `SELECT target_calories, target_protein, target_carbs, target_fats, target_steps, body_weight_kg, rest_seconds
+     FROM user_settings WHERE id = 1`
   );
   return (
     row ?? {
@@ -196,6 +213,8 @@ export async function getSettings(): Promise<UserSettings> {
       target_carbs: 270,
       target_fats: 75,
       target_steps: DEFAULT_TARGET_STEPS,
+      body_weight_kg: DEFAULT_BODY_WEIGHT,
+      rest_seconds: DEFAULT_REST_SECONDS,
     }
   );
 }
@@ -203,15 +222,26 @@ export async function getSettings(): Promise<UserSettings> {
 export async function updateSettings(s: UserSettings): Promise<void> {
   const db = await getDb();
   await db.runAsync(
-    `INSERT INTO user_settings (id, target_calories, target_protein, target_carbs, target_fats, target_steps)
-     VALUES (1, ?, ?, ?, ?, ?)
+    `INSERT INTO user_settings
+       (id, target_calories, target_protein, target_carbs, target_fats, target_steps, body_weight_kg, rest_seconds)
+     VALUES (1, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        target_calories = excluded.target_calories,
        target_protein = excluded.target_protein,
        target_carbs = excluded.target_carbs,
        target_fats = excluded.target_fats,
-       target_steps = excluded.target_steps`,
-    [Math.round(s.target_calories), s.target_protein, s.target_carbs, s.target_fats, Math.round(s.target_steps)]
+       target_steps = excluded.target_steps,
+       body_weight_kg = excluded.body_weight_kg,
+       rest_seconds = excluded.rest_seconds`,
+    [
+      Math.round(s.target_calories),
+      s.target_protein,
+      s.target_carbs,
+      s.target_fats,
+      Math.round(s.target_steps),
+      s.body_weight_kg,
+      Math.round(s.rest_seconds),
+    ]
   );
 }
 
@@ -392,12 +422,10 @@ export async function saveWorkout(workout: NewWorkout, sets: NewWorkoutSet[]): P
   const db = await getDb();
   let workoutId = 0;
   await db.withTransactionAsync(async () => {
-    const res = await db.runAsync('INSERT INTO workouts (title, category, date, notes) VALUES (?, ?, ?, ?)', [
-      workout.title,
-      workout.category,
-      workout.date,
-      workout.notes,
-    ]);
+    const res = await db.runAsync(
+      'INSERT INTO workouts (title, category, date, notes, calories) VALUES (?, ?, ?, ?, ?)',
+      [workout.title, workout.category, workout.date, workout.notes, workout.calories ?? null]
+    );
     workoutId = res.lastInsertRowId;
     for (const s of sets) {
       await db.runAsync(

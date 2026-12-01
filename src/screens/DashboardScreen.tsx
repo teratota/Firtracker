@@ -59,6 +59,9 @@ export default function DashboardScreen() {
   const totalSets = workouts.reduce((acc, w) => acc + w.sets.length, 0);
   const sessionsCount = workouts.length + activities.length;
   const activeMinutes = Math.round(activities.reduce((acc, a) => acc + a.duration_min, 0));
+  const burned = Math.round(
+    workouts.reduce((acc, w) => acc + (w.calories ?? 0), 0) + activities.reduce((acc, a) => acc + (a.calories ?? 0), 0)
+  );
 
   return (
     <Screen title="Aujourd'hui" subtitle={formatLongDate(date)} refreshing={refreshing} onRefresh={onRefresh}>
@@ -125,6 +128,7 @@ export default function DashboardScreen() {
               {sessionsCount} séance{sessionsCount > 1 ? 's' : ''}
               {totalSets > 0 ? ` · ${totalSets} série${totalSets > 1 ? 's' : ''}` : ''}
               {activeMinutes > 0 ? ` · ${activeMinutes} min` : ''}
+              {burned > 0 ? ` · ${burned} kcal` : ''}
             </Text>
           ) : null
         }
