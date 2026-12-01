@@ -22,5 +22,21 @@ for (const deg of [0, -3, -1.5, 1.5, 3]) {
   }
   if (r.portionG !== 25) failures++;
 }
+// Cas réel ML Kit : « g » lus comme « 9 » et en-tête « 100 g » illisible.
+{
+  const words = base.map((w: { text: string }) => ({
+    ...w,
+    text: w.text === '100' ? '1OO9' : w.text.replace(/^(<?\d+(?:,\d+)?)g$/, '$19'),
+  }));
+  const r = parseNutritionLabel(words, 0);
+  for (const [k, v] of Object.entries(expected)) {
+    const got = (r.per100 as Record<string, number>)[k];
+    if (got !== v) {
+      failures++;
+      console.log(`g→9 ${k}: ${got} ≠ ${v}`);
+    }
+  }
+  console.log('g→9 :', JSON.stringify(r.per100), r.warnings);
+}
 console.log(failures ? `ÉCHEC (${failures})` : 'OK');
 process.exit(failures ? 1 : 0);

@@ -94,15 +94,25 @@ interface NumTok {
 
 const UNIT_RX = /^(kcal|kj|mg|µg|ug|mcg|g|ml|%)/;
 
-/** Extrait les nombres d'une ligne avec leur unité et leur position. */
-function numbers(row: W[]): NumTok[] {
+/** Valeur numérique « brute » d'un mot (sans unité ni symbole), ou null. */
+function bareNumber(text: string): string | null {
+  const m = norm(text).match(/^[<≤(]?(\d+(?:[.,]\d+)?)\)?$/);
+  return m ? m[1] : null;
+}
+
+/**
+ * Extrait les nombres d'une ligne avec leur unité et leur position.
+ * `g9` : l'OCR a lu les « g » collés aux nombres comme des « 9 » (« 4,5g » → « 459 ») ; on les reconvertit.
+ */
+function numbers(row: W[], g9 = false): NumTok[] {
   const out: NumTok[] = [];
   let parens = 0;
   for (let i = 0; i < row.length; i++) {
     // Confusions OCR courantes dans les nombres : O → 0, l/I → 1 (entre chiffres).
-    const raw = row[i].text
+    let raw = row[i].text
       .replace(/(?<=[\d,.])[oO]|[oO](?=[\d,.])/g, '0')
       .replace(/(?<=\d)[lI]|[lI](?=[,.]\d)/g, '1');
+    if (g9 && bareNumber(raw) !== null && /\d9\)?$/.test(raw)) raw = raw.replace(/9(\)?)$/, 'g$1');
     const t = norm(raw);
     const opens = (t.match(/\(/g) ?? []).length;
     const closes = (t.match(/\)/g) ?? []).length;
@@ -166,18 +176,51 @@ export function parseNutritionLabel(words: OcrWord[], angleDeg = 0): ParsedLabel
   const rowNorm = rowText.map(norm);
   const warnings: string[] = [];
 
+  // Détection du défaut OCR « g » → « 9 » : dans les lignes de nutriments, la plupart des nombres sans
+  // unité se terminent par 9 (« 0,39 », « 459 », « 169 »…).
+  const nutrientRowIdx = rowNorm
+    .map((t, i) => (RULES.some((r) => r.rx.test(t)) ? i : -1))
+    .filter((i) => i >= 0);
+  let unitless = 0;
+  let ending9 = 0;
+  for (const i of nutrientRowIdx) {
+    for (const w of rows[i]) {
+      const b = bareNumber(w.text);
+      if (b === null) continue;
+      unitless++;
+      if (/\d9$/.test(b)) ending9++;
+    }
+  }
+  const g9 = unitless >= 4 && ending9 / unitless >= 0.6;
+  if (g9) warnings.push('Unités « g » mal lues (prises pour des 9) : corrigées automatiquement, vérifie les valeurs.');
+
   // Colonne « pour 100 g » : mot « 100 » suivi de g/ml (ou « 100g »), hors lignes de nutriments.
   let x100: number | null = null;
   for (const row of rows) {
     for (let i = 0; i < row.length; i++) {
       const t = norm(row[i].text);
       const next = row[i + 1] ? norm(row[i + 1].text) : '';
-      if (/^(pour)?100(g|ml)?$/.test(t.replace(/\s/g, '')) && (/(g|ml)$/.test(t) || /^(g|ml)\b/.test(next))) {
+      const compact = t.replace(/\s/g, '');
+      if (
+        (/^(pour)?100(g|ml)$/.test(compact) || (compact === '1009' && g9) || (compact === '100' && /^(g|ml)\b/.test(next)))
+      ) {
         x100 = row[i].cx;
         break;
       }
     }
     if (x100 !== null) break;
+  }
+
+  const found100Header = x100 !== null;
+
+  // Sans en-tête lisible : la colonne « 100 g » est la plus à gauche des valeurs des lignes de nutriments.
+  if (x100 === null) {
+    const lefts = nutrientRowIdx
+      .map((i) => numbers(rows[i], g9).filter((n) => n.unit !== '%' && !n.inParens))
+      .filter((ns) => ns.length >= 2)
+      .map((ns) => Math.min(...ns.map((n) => n.cx)))
+      .sort((a, b) => a - b);
+    if (lefts.length >= 2) x100 = lefts[Math.floor(lefts.length / 2)];
   }
 
   // Portion : « portion de 25 g », « par portion (30 g) », « 1 portion = 40 g ».
@@ -195,7 +238,7 @@ export function parseNutritionLabel(words: OcrWord[], angleDeg = 0): ParsedLabel
   rows.forEach((row, i) => {
     const near = energyIdx >= 0 && Math.abs(i - energyIdx) <= 1;
     if (!near && !/kcal|kj/.test(rowNorm[i])) return;
-    for (const n of numbers(row)) {
+    for (const n of numbers(row, g9)) {
       if (n.unit === 'kcal') kcalCands.push(n);
       else if (n.unit === 'kj') kjCands.push(n);
     }
@@ -213,10 +256,10 @@ export function parseNutritionLabel(words: OcrWord[], angleDeg = 0): ParsedLabel
     for (const rule of RULES) {
       if (per100[rule.key] !== undefined) continue;
       if (!rule.rx.test(t) || (rule.not && rule.not.test(t))) continue;
-      let cands = numbers(row).filter((n) => rule.units.includes(n.unit));
+      let cands = numbers(row, g9).filter((n) => rule.units.includes(n.unit));
       // Libellé sur une ligne et valeurs décalées juste en dessous (tableaux à 2 lignes).
       if (cands.length === 0 && rows[i + 1] && !RULES.some((r) => r.rx.test(rowNorm[i + 1]))) {
-        cands = numbers(rows[i + 1]).filter((n) => rule.units.includes(n.unit));
+        cands = numbers(rows[i + 1], g9).filter((n) => rule.units.includes(n.unit));
       }
       const v = pick(cands, x100);
       if (v) per100[rule.key] = v.lessThan ? 0 : v.value;
@@ -225,7 +268,8 @@ export function parseNutritionLabel(words: OcrWord[], angleDeg = 0): ParsedLabel
   });
 
   // Contrôles de cohérence.
-  if (x100 === null) warnings.push('Colonne « 100 g » non repérée : vérifie que les valeurs sont bien pour 100 g.');
+  if (!found100Header && x100 === null)
+    warnings.push('Colonne « 100 g » non repérée : vérifie que les valeurs sont bien pour 100 g.');
   if (per100.sucres !== undefined && per100.gluc !== undefined && per100.sucres > per100.gluc + 0.05)
     warnings.push('Sucres supérieurs aux glucides : à vérifier.');
   if (per100.ags !== undefined && per100.lip !== undefined && per100.ags > per100.lip + 0.05)
@@ -238,5 +282,5 @@ export function parseNutritionLabel(words: OcrWord[], angleDeg = 0): ParsedLabel
   const found = Object.keys(per100).length;
   if (found < 3) warnings.push('Peu de valeurs lues : reprends la photo bien à plat, nette et sans reflet.');
 
-  return { per100, portionG, found100Column: x100 !== null, warnings, rows: rowText };
+  return { per100, portionG, found100Column: found100Header || x100 !== null, warnings, rows: rowText };
 }

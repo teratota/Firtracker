@@ -310,6 +310,12 @@ def s_label():
     shot('20-etiquette-valeurs-suite')
     swipe_up(0.6)
     shot('21-etiquette-quantite')
+    try:
+        tap('Voir le texte lu', scroll=2, wait=1.5)
+        swipe_up(0.6)
+        shot('22-etiquette-texte-lu')
+    except Exception as e:
+        LOG.append(f'(texte lu non affiché : {e})')
     if find('Lecture impossible'):
         LOG.append('ERREUR : la fenêtre « Lecture impossible » est apparue')
     adb('shell', 'input', 'keyevent', '4')
