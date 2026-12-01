@@ -1,0 +1,36 @@
+name: Probe food model download
+on:
+  push:
+    branches: [probe-model]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Try URLs
+        run: |
+          set -x
+          mkdir -p m && cd m
+          curl -sSL -o kaggle.tgz -w "kaggle %{http_code} %{size_download}\n" "https://www.kaggle.com/api/v1/models/google/aiy/tfLite/vision-classifier-food-v1/1/download" || true
+          file kaggle.tgz; tar tzf kaggle.tgz 2>/dev/null | head
+          curl -sSL -o tfhub.tflite -w "tfhub %{http_code} %{size_download}\n" "https://tfhub.dev/google/lite-model/aiy/vision/classifier/food_V1/1?lite-format=tflite" || true
+          file tfhub.tflite
+          curl -sSL -o labelmap.csv -w "labels %{http_code} %{size_download}\n" "https://www.gstatic.com/aihub/tfhub/labelmaps/aiy_food_V1_labelmap.csv" || true
+          head -5 labelmap.csv; wc -l labelmap.csv
+          tar xzf kaggle.tgz 2>/dev/null; ls -la
+          pip install -q tflite-runtime 2>/dev/null || pip install -q tensorflow-cpu
+          python3 - <<'PY'
+          import glob
+          try:
+              import tflite_runtime.interpreter as tfl
+              Interp = tfl.Interpreter
+          except Exception:
+              import tensorflow as tf
+              Interp = tf.lite.Interpreter
+          for f in glob.glob('*.tflite'):
+              try:
+                  i = Interp(model_path=f); i.allocate_tensors()
+                  print(f, 'IN', i.get_input_details()[0]['shape'], i.get_input_details()[0]['dtype'], i.get_input_details()[0]['quantization'])
+                  print(f, 'OUT', i.get_output_details()[0]['shape'], i.get_output_details()[0]['dtype'], i.get_output_details()[0]['quantization'])
+              except Exception as e:
+                  print(f, 'ERR', e)
+          PY
