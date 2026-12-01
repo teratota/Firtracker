@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { addNutritionLog, saveDish } from '../db/database';
@@ -93,6 +93,7 @@ export default function DishComposer({ visible, initial, startWithPhoto, default
       return [...prev, { code: f.code, grams: defaultGrams(f) }];
     });
     setQuery('');
+    Keyboard.dismiss();
   };
 
   const setGrams = (code: number, text: string) => {

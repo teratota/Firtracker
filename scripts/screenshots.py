@@ -99,12 +99,32 @@ def type_text(t):
     time.sleep(1.5)
 
 
-def hide_keyboard(anchor=r'^Analyse du plat$'):
-    # Toucher un titre ferme le clavier sans fermer la fenêtre (ESC/BACK fermeraient la modale).
-    n = find(anchor)
+def keyboard_shown():
+    return 'mInputShown=true' in adb('shell', 'dumpsys', 'input_method', check=False)
+
+
+def hide_keyboard():
+    # BACK ferme d'abord le clavier ; on ne l'envoie que si le clavier est affiché (sinon il fermerait la fenêtre).
+    if keyboard_shown():
+        adb('shell', 'input', 'keyevent', '4')
+    time.sleep(1)
+
+
+def search(text):
+    """Tape une recherche dans le champ « Ajouter un aliment »."""
+    n = find('Rechercher') or find('riz cuit, poulet')
     if n:
         adb('shell', 'input', 'tap', str(n[1]), str(n[2]))
-    time.sleep(1)
+        time.sleep(1)
+    else:
+        # Champ sans texte d'aide visible : on vise la zone située sous son libellé.
+        lab = find('Ajouter un aliment')
+        if not lab:
+            raise RuntimeError('champ de recherche introuvable')
+        adb('shell', 'input', 'tap', str(lab[1]), str(lab[2] + 90))
+        time.sleep(1)
+    type_text(text)
+    hide_keyboard()
 
 
 def shot(name):
@@ -168,18 +188,12 @@ def s_nutrition():
     tab('Nutrition')
     shot('08-nutrition')
     tap("Base d'aliments", wait=2.5)
-    tap('Rechercher', wait=1)
-    type_text('poulet filet')
-    hide_keyboard()
+    search('poulet filet')
     shot('09-recherche-aliments')
-    tap(r'^Poulet, filet', wait=1.5)
-    tap('Rechercher', wait=1)
-    type_text('riz basmati')
-    hide_keyboard()
+    tap(r'^Poulet, filet sans peau grill', wait=1.5)
+    search('riz basmati')
     tap(r'^Riz basmati', wait=1.5)
-    tap('Rechercher', wait=1)
-    type_text('brocoli vapeur')
-    hide_keyboard()
+    search('brocoli vapeur')
     tap(r'^Brocoli, cuit', wait=1.5)
     swipe_up(0.5)
     shot('10-plat-composition')
