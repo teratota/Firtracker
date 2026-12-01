@@ -12,11 +12,11 @@ OK  10-plat-composition
 OK  11-plat-nutriments
 OK  12-plat-micronutriments
 OK  15-galerie
-vignettes : Photo taken on Dec 1, 2026, 8:20:09 PM | Photo taken on Dec 1, 2026, 8:20:06 PM
+vignettes : 1
 OK  16-analyse-photo
 OK  17-analyse-suggestions
 OK  18-etiquette-accueil
-vignettes : Photo taken on Dec 1, 2026, 8:20:09 PM | Photo taken on Dec 1, 2026, 8:20:06 PM
+vignettes : 1
 OK  19-etiquette-valeurs
 OK  20-etiquette-valeurs-suite
 OK  21-etiquette-quantite
