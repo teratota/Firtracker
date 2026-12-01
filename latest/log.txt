@@ -20,5 +20,6 @@ vignettes : 1
 OK  19-etiquette-valeurs
 OK  20-etiquette-valeurs-suite
 OK  21-etiquette-quantite
+OK  22-etiquette-texte-lu
 OK  13-reglages
 OK  14-reglages-suite
