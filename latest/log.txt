@@ -7,6 +7,9 @@ OK  06-bibliotheque-jambes
 OK  07-activites-historique
 OK  08-nutrition
 OK  09-recherche-aliments
-ERR nutrition: introuvable : ^Brocoli, cuit
+(brocoli non ajouté : introuvable : ^Brocoli, cuit)
+OK  10-plat-composition
+OK  11-plat-nutriments
+OK  12-plat-micronutriments
 OK  13-reglages
 OK  14-reglages-suite
