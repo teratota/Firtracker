@@ -79,6 +79,10 @@ jobs:
           name: FitTracker-APK
           path: apk
 
+      - name: Download test dish photo (Wikimedia Commons, CC BY-SA)
+        continue-on-error: true
+        run: curl -fsSL --retry 3 -A "FitTracker-CI" -o test-photo.jpg "https://upload.wikimedia.org/wikipedia/commons/a/a3/Eq_it-na_pizza-margherita_sep2005_sml.jpg"
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -94,7 +98,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: python3 scripts/screenshots.py apk/app-release.apk shots
+          script: python3 scripts/screenshots.py apk/app-release.apk shots test-photo.jpg
 
       - name: Upload screenshots artifact
         if: always()

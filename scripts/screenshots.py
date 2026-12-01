@@ -12,6 +12,7 @@ import time
 import xml.etree.ElementTree as ET
 
 APK, OUT = sys.argv[1], sys.argv[2]
+TEST_PHOTO = sys.argv[3] if len(sys.argv) > 3 else None
 PKG = 'com.fittracker.app'
 os.makedirs(OUT, exist_ok=True)
 LOG = []
@@ -152,6 +153,14 @@ adb('install', '-r', '-g', APK)
 adb('shell', 'settings', 'put', 'global', 'window_animation_scale', '0')
 adb('shell', 'settings', 'put', 'global', 'transition_animation_scale', '0')
 adb('shell', 'settings', 'put', 'global', 'animator_duration_scale', '0')
+if TEST_PHOTO and os.path.exists(TEST_PHOTO):
+    # Photo de plat de test dans la galerie de l'émulateur (indexée par le MediaStore).
+    adb('push', TEST_PHOTO, '/sdcard/Pictures/plat-test.jpg')
+    adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE',
+        '-d', 'file:///sdcard/Pictures/plat-test.jpg', check=False)
+    adb('shell', 'content', 'call', '--method', 'scan_volume', '--uri', 'content://media',
+        '--arg', 'external_primary', check=False)
+    time.sleep(3)
 adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
 time.sleep(15)
 
@@ -209,6 +218,42 @@ def s_nutrition():
     time.sleep(1.5)
 
 
+def s_photo():
+    if not TEST_PHOTO:
+        return
+    reset()
+    swipe_top()
+    tab('Nutrition')
+    tap("Base d'aliments", wait=2.5)
+    tap('Depuis la galerie', wait=4)
+    for label in (r'^(Allow|Autoriser)( all| tout)?', r'Allow access to all|Autoriser l.acc'):
+        n = find(label)
+        if n:
+            adb('shell', 'input', 'tap', str(n[1]), str(n[2]))
+            time.sleep(3)
+    shot('15-galerie')
+    # Première vignette du sélecteur de photos Android.
+    thumb = find(r'^(Photo|Image)\b') or find(r'plat-test|Photo taken|Photo prise')
+    if not thumb:
+        raise RuntimeError('aucune photo dans le sélecteur')
+    adb('shell', 'input', 'tap', str(thumb[1]), str(thumb[2]))
+    time.sleep(4)
+    # Écran de recadrage : valider.
+    for label in (r'^(Crop|Recadrer|Done|OK|Terminé|Valider)$', r'crop|recadr'):
+        n = find(label, 'last')
+        if n:
+            adb('shell', 'input', 'tap', str(n[1]), str(n[2]))
+            break
+    time.sleep(12)  # chargement du modèle + analyse
+    shot('16-analyse-photo')
+    swipe_up(0.5)
+    shot('17-analyse-suggestions')
+    if find('Analyse impossible'):
+        LOG.append('ERREUR : la fenêtre « Analyse impossible » est apparue')
+    adb('shell', 'input', 'keyevent', '4')
+    time.sleep(1.5)
+
+
 def s_reglages():
     reset()
     swipe_top()
@@ -221,6 +266,7 @@ def s_reglages():
 step('accueil', s_accueil)
 step('entrainement', s_entrainement)
 step('nutrition', s_nutrition)
+step('photo', s_photo)
 step('reglages', s_reglages)
 
 # Erreurs éventuelles de l'appli (plantage natif ou JS).

@@ -1,3 +1,4 @@
+import { Asset } from 'expo-asset';
 import * as ImagePicker from 'expo-image-picker';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { decode as decodeJpeg } from 'jpeg-js';
@@ -23,7 +24,16 @@ let modelPromise: Promise<TensorflowModel> | null = null;
 
 function getModel(): Promise<TensorflowModel> {
   if (!modelPromise) {
-    modelPromise = loadTensorflowModel(MODEL_ASSET, []).catch((e) => {
+    // En APK de production, require() donne un nom de ressource Android sans schéma que
+    // react-native-fast-tflite 3.0.1 ne sait pas ouvrir : expo-asset copie le modèle dans un
+    // fichier local et on passe son URI file://.
+    modelPromise = (async () => {
+      const asset = Asset.fromModule(MODEL_ASSET);
+      await asset.downloadAsync();
+      const uri = asset.localUri ?? asset.uri;
+      if (!uri) throw new Error('Modèle de reconnaissance introuvable.');
+      return loadTensorflowModel({ url: uri }, []);
+    })().catch((e) => {
       modelPromise = null;
       throw e;
     });
