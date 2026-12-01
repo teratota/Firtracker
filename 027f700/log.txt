@@ -1,0 +1,7 @@
+OK  01-accueil
+OK  02-accueil-suite
+ERR entrainement: introuvable : ^Entraînement(\s|,|$)
+ERR nutrition: introuvable : ^Nutrition(\s|,|$)
+ERR photo: introuvable : ^Nutrition(\s|,|$)
+ERR etiquette: introuvable : ^Nutrition(\s|,|$)
+ERR reglages: introuvable : ^Réglages(\s|,|$)
