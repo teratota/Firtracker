@@ -1,0 +1,137 @@
+import { Linking, Platform } from 'react-native';
+import {
+  aggregateRecord,
+  getGrantedPermissions,
+  getSdkStatus,
+  initialize,
+  openHealthConnectSettings,
+  requestPermission,
+  SdkAvailabilityStatus,
+} from 'react-native-health-connect';
+import { saveSteps } from '../db/database';
+import { todayISO } from '../utils/format';
+
+/**
+ * Pas lus dans Health Connect (Android).
+ * Samsung Health, Fitbit, Mi Fitness, Garmin… y synchronisent les pas de la montre et du téléphone :
+ * on obtient le total de la journée, même quand FitTracker est fermé.
+ */
+
+export type HealthStatus =
+  | 'ok' // accès autorisé
+  | 'no_permission' // Health Connect présent mais accès aux pas non accordé
+  | 'unavailable' // Health Connect absent (Android 13 et moins : appli à installer)
+  | 'update_required' // Health Connect à mettre à jour
+  | 'error';
+
+const HEALTH_CONNECT_PACKAGE = 'com.google.android.apps.healthdata';
+
+let initialized = false;
+
+async function ensureClient(): Promise<HealthStatus> {
+  if (Platform.OS !== 'android') return 'unavailable';
+  const sdk = await getSdkStatus();
+  if (sdk === SdkAvailabilityStatus.SDK_UNAVAILABLE) return 'unavailable';
+  if (sdk === SdkAvailabilityStatus.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED) return 'update_required';
+  if (!initialized) initialized = await initialize();
+  return initialized ? 'ok' : 'unavailable';
+}
+
+function hasStepsRead(perms: unknown[]): boolean {
+  return perms.some((p) => {
+    const perm = p as { recordType?: string; accessType?: string };
+    return perm.recordType === 'Steps' && perm.accessType === 'read';
+  });
+}
+
+/** Statut courant (sans ouvrir de fenêtre de permission). */
+export async function getHealthStatus(): Promise<HealthStatus> {
+  try {
+    const client = await ensureClient();
+    if (client !== 'ok') return client;
+    return hasStepsRead(await getGrantedPermissions()) ? 'ok' : 'no_permission';
+  } catch (e) {
+    console.warn('Health Connect status error', e);
+    return 'error';
+  }
+}
+
+/** Ouvre la fenêtre Health Connect pour autoriser la lecture des pas. */
+export async function requestStepsAccess(): Promise<HealthStatus> {
+  try {
+    const client = await ensureClient();
+    if (client !== 'ok') return client;
+    const granted = await requestPermission([{ accessType: 'read', recordType: 'Steps' }]);
+    return hasStepsRead(granted) ? 'ok' : 'no_permission';
+  } catch (e) {
+    console.warn('Health Connect permission error', e);
+    return 'error';
+  }
+}
+
+function dayRange(iso: string): { startTime: string; endTime: string } {
+  const [y, m, d] = iso.split('-').map((v) => parseInt(v, 10));
+  const start = new Date(y, m - 1, d, 0, 0, 0, 0);
+  const end = new Date(y, m - 1, d + 1, 0, 0, 0, 0);
+  const now = new Date();
+  return {
+    startTime: start.toISOString(),
+    endTime: (end > now ? now : end).toISOString(),
+  };
+}
+
+/** Total de pas d'un jour (YYYY-MM-DD, heure locale) depuis Health Connect. */
+export async function readStepsForDate(iso: string): Promise<number> {
+  const { startTime, endTime } = dayRange(iso);
+  const res = await aggregateRecord({
+    recordType: 'Steps',
+    timeRangeFilter: { operator: 'between', startTime, endTime },
+  });
+  return Math.round(res.COUNT_TOTAL ?? 0);
+}
+
+function isoDaysAgo(n: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  const pad = (v: number) => (v < 10 ? `0${v}` : String(v));
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export interface StepsSync {
+  status: HealthStatus;
+  today: number | null;
+  week: { date: string; steps: number }[];
+}
+
+/**
+ * Lit les pas des `days` derniers jours (aujourd'hui inclus), les enregistre dans la base locale
+ * et renvoie le résultat. En cas d'accès refusé ou d'erreur, `today` vaut null.
+ */
+export async function syncSteps(days = 7): Promise<StepsSync> {
+  const status = await getHealthStatus();
+  if (status !== 'ok') return { status, today: null, week: [] };
+  try {
+    const dates = Array.from({ length: days }, (_, i) => isoDaysAgo(i));
+    const values = await Promise.all(dates.map((d) => readStepsForDate(d)));
+    await Promise.all(dates.map((d, i) => saveSteps(d, values[i])));
+    const week = dates.map((date, i) => ({ date, steps: values[i] })).reverse();
+    return { status, today: values[dates.indexOf(todayISO())] ?? values[0], week };
+  } catch (e) {
+    console.warn('Health Connect read error', e);
+    return { status: 'error', today: null, week: [] };
+  }
+}
+
+export function openHealthConnect(): void {
+  try {
+    openHealthConnectSettings();
+  } catch {
+    Linking.openURL(`market://details?id=${HEALTH_CONNECT_PACKAGE}`).catch(() => undefined);
+  }
+}
+
+export function installHealthConnect(): void {
+  Linking.openURL(`market://details?id=${HEALTH_CONNECT_PACKAGE}`).catch(() =>
+    Linking.openURL(`https://play.google.com/store/apps/details?id=${HEALTH_CONNECT_PACKAGE}`)
+  );
+}

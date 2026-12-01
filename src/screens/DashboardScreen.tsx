@@ -4,6 +4,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import { getNutritionTotals, getSettings, getWorkoutsByDate } from '../db/database';
 import { Card, EmptyText, ProgressBar, Screen, SectionTitle } from '../components/ui';
 import WorkoutCard from '../components/WorkoutCard';
+import StepsCard from '../components/StepsCard';
+import { DEFAULT_TARGET_STEPS } from '../db/database';
 import { colors, spacing } from '../theme';
 import type { NutritionTotals, UserSettings, WorkoutWithSets } from '../types';
 import { fmt, formatLongDate, todayISO } from '../utils/format';
@@ -16,6 +18,7 @@ export default function DashboardScreen() {
   const [totals, setTotals] = useState<NutritionTotals>(EMPTY_TOTALS);
   const [workouts, setWorkouts] = useState<WorkoutWithSets[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [stepsRefresh, setStepsRefresh] = useState(0);
 
   const load = useCallback(async () => {
     const today = todayISO();
@@ -34,6 +37,7 @@ export default function DashboardScreen() {
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
+    setStepsRefresh((n) => n + 1);
     try {
       await load();
     } finally {
@@ -60,6 +64,9 @@ export default function DashboardScreen() {
           </View>
         </View>
       </Card>
+
+      <SectionTitle>Pas</SectionTitle>
+      <StepsCard target={settings?.target_steps ?? DEFAULT_TARGET_STEPS} refreshToken={stepsRefresh} />
 
       <SectionTitle>Objectifs nutritionnels</SectionTitle>
       <Card>

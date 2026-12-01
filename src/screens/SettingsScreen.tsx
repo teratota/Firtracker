@@ -15,6 +15,7 @@ import { Button, Card, Field, Screen, SectionTitle } from '../components/ui';
 import { colors, spacing } from '../theme';
 import type { AppStats } from '../types';
 import { numToInput, parseDecimal, todayISO } from '../utils/format';
+import { openHealthConnect, requestStepsAccess } from '../health/steps';
 
 function cacheDir(): string {
   const dir = FileSystem.cacheDirectory;
@@ -37,6 +38,7 @@ export default function SettingsScreen() {
   const [protein, setProtein] = useState('');
   const [carbs, setCarbs] = useState('');
   const [fats, setFats] = useState('');
+  const [stepsTarget, setStepsTarget] = useState('');
   const [stats, setStats] = useState<AppStats | null>(null);
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState<'db' | 'json' | null>(null);
@@ -47,6 +49,7 @@ export default function SettingsScreen() {
     setProtein(numToInput(s.target_protein));
     setCarbs(numToInput(s.target_carbs));
     setFats(numToInput(s.target_fats));
+    setStepsTarget(numToInput(s.target_steps));
     setStats(st);
   }, []);
 
@@ -57,17 +60,26 @@ export default function SettingsScreen() {
   );
 
   const save = async () => {
-    const values = [calories, protein, carbs, fats].map(parseDecimal);
+    const values = [calories, protein, carbs, fats, stepsTarget].map(parseDecimal);
     if (values.some((v) => v === null || v <= 0)) {
       Alert.alert('Valeurs invalides', 'Tous les objectifs doivent être des nombres positifs.');
       return;
     }
-    const [c, p, g, l] = values as number[];
+    const [c, p, g, l, st] = values as number[];
     setSaving(true);
     try {
-      await updateSettings({ target_calories: Math.round(c), target_protein: p, target_carbs: g, target_fats: l });
+      await updateSettings({
+        target_calories: Math.round(c),
+        target_protein: p,
+        target_carbs: g,
+        target_fats: l,
+        target_steps: Math.round(st),
+      });
       await load();
-      Alert.alert('Objectifs enregistrés ✅', `${Math.round(c)} kcal · ${p} g P · ${g} g G · ${l} g L`);
+      Alert.alert(
+        'Objectifs enregistrés ✅',
+        `${Math.round(c)} kcal · ${p} g P · ${g} g G · ${l} g L · ${Math.round(st)} pas`
+      );
     } catch (e) {
       Alert.alert('Erreur', `Sauvegarde impossible.\n${String(e)}`);
     } finally {
@@ -160,11 +172,43 @@ export default function SettingsScreen() {
             onChangeText={setFats}
           />
         </View>
+        <Field
+          label="Pas par jour"
+          keyboardType="number-pad"
+          value={stepsTarget}
+          onChangeText={setStepsTarget}
+        />
         <View style={styles.macroInfo}>
           <Text style={styles.muted}>Macros ≈ {macroKcal} kcal (4/4/9)</Text>
           <Button label="Utiliser" variant="ghost" small onPress={applyMacroCalories} />
         </View>
         <Button label="Enregistrer les objectifs" variant="success" onPress={save} loading={saving} />
+      </Card>
+
+      <SectionTitle>Pas (Health Connect)</SectionTitle>
+      <Card>
+        <Text style={styles.text}>
+          Les pas viennent de Health Connect. Pour ceux de ta Galaxy Watch : Samsung Health → Paramètres → Health
+          Connect → autorise Samsung Health à y écrire les pas.
+        </Text>
+        <Button
+          label="Autoriser FitTracker à lire les pas"
+          onPress={async () => {
+            const s = await requestStepsAccess();
+            Alert.alert(
+              'Health Connect',
+              s === 'ok'
+                ? 'Accès aux pas autorisé ✅'
+                : s === 'unavailable'
+                  ? "Health Connect n'est pas installé sur ce téléphone."
+                  : s === 'update_required'
+                    ? 'Health Connect doit être mis à jour.'
+                    : "Accès non accordé. Tu peux l'activer dans Health Connect → Autorisations des applis."
+            );
+          }}
+          style={styles.hcBtn}
+        />
+        <Button label="Ouvrir Health Connect" variant="secondary" onPress={openHealthConnect} />
       </Card>
 
       <SectionTitle>Export / Sauvegarde</SectionTitle>
@@ -175,7 +219,7 @@ export default function SettingsScreen() {
         </Text>
         {stats ? (
           <Text style={styles.stats}>
-            {stats.workouts} séances · {stats.sets} séries · {stats.nutrition_logs} aliments · {stats.routines} routines
+            {stats.workouts} séances · {stats.sets} séries · {stats.nutrition_logs} aliments · {stats.routines} routines · {stats.step_days} jours de pas
           </Text>
         ) : null}
         <Button
@@ -194,7 +238,7 @@ export default function SettingsScreen() {
         />
       </Card>
 
-      <Text style={styles.footer}>FitTracker 1.0.0 · 100 % hors-ligne · SQLite (WAL)</Text>
+      <Text style={styles.footer}>FitTracker 1.1.0 · 100 % hors-ligne · SQLite (WAL)</Text>
     </Screen>
   );
 }
@@ -213,5 +257,6 @@ const styles = StyleSheet.create({
   text: { color: colors.textMuted, fontSize: 14, lineHeight: 20 },
   stats: { color: colors.accent, fontSize: 13, fontWeight: '600', marginVertical: spacing.md },
   exportBtn: { marginBottom: spacing.sm },
+  hcBtn: { marginTop: spacing.md, marginBottom: spacing.sm },
   footer: { color: colors.textDim, fontSize: 12, textAlign: 'center', marginTop: spacing.md },
 });

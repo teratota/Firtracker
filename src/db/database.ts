@@ -15,7 +15,8 @@ import type {
 } from '../types';
 
 export const DB_NAME = 'fittracker.db';
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
+export const DEFAULT_TARGET_STEPS = 8000;
 
 const SCHEMA_SQL = `
 PRAGMA journal_mode = WAL;
@@ -69,6 +70,11 @@ CREATE TABLE IF NOT EXISTS user_settings (
   target_fats REAL NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS daily_steps (
+  date TEXT PRIMARY KEY,
+  steps INTEGER NOT NULL DEFAULT 0
+);
+
 INSERT OR IGNORE INTO user_settings (id, target_calories, target_protein, target_carbs, target_fats)
 VALUES (1, 2500, 160, 270, 75);
 `;
@@ -114,9 +120,20 @@ let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 async function openAndInitialize(): Promise<SQLite.SQLiteDatabase> {
   const db = await SQLite.openDatabaseAsync(DB_NAME);
   await db.execAsync(SCHEMA_SQL);
+  await migrate(db);
   await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
   await seedRoutines(db);
   return db;
+}
+
+/** Migrations incrémentales (les tables nouvelles sont créées par SCHEMA_SQL). */
+async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
+  const cols = await db.getAllAsync<{ name: string }>('PRAGMA table_info(user_settings)');
+  if (!cols.some((c) => c.name === 'target_steps')) {
+    await db.execAsync(
+      `ALTER TABLE user_settings ADD COLUMN target_steps INTEGER NOT NULL DEFAULT ${DEFAULT_TARGET_STEPS};`
+    );
+  }
 }
 
 async function seedRoutines(db: SQLite.SQLiteDatabase): Promise<void> {
@@ -152,22 +169,31 @@ export const initDatabase = getDb;
 export async function getSettings(): Promise<UserSettings> {
   const db = await getDb();
   const row = await db.getFirstAsync<UserSettings>(
-    'SELECT target_calories, target_protein, target_carbs, target_fats FROM user_settings WHERE id = 1'
+    'SELECT target_calories, target_protein, target_carbs, target_fats, target_steps FROM user_settings WHERE id = 1'
   );
-  return row ?? { target_calories: 2500, target_protein: 160, target_carbs: 270, target_fats: 75 };
+  return (
+    row ?? {
+      target_calories: 2500,
+      target_protein: 160,
+      target_carbs: 270,
+      target_fats: 75,
+      target_steps: DEFAULT_TARGET_STEPS,
+    }
+  );
 }
 
 export async function updateSettings(s: UserSettings): Promise<void> {
   const db = await getDb();
   await db.runAsync(
-    `INSERT INTO user_settings (id, target_calories, target_protein, target_carbs, target_fats)
-     VALUES (1, ?, ?, ?, ?)
+    `INSERT INTO user_settings (id, target_calories, target_protein, target_carbs, target_fats, target_steps)
+     VALUES (1, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        target_calories = excluded.target_calories,
        target_protein = excluded.target_protein,
        target_carbs = excluded.target_carbs,
-       target_fats = excluded.target_fats`,
-    [Math.round(s.target_calories), s.target_protein, s.target_carbs, s.target_fats]
+       target_fats = excluded.target_fats,
+       target_steps = excluded.target_steps`,
+    [Math.round(s.target_calories), s.target_protein, s.target_carbs, s.target_fats, Math.round(s.target_steps)]
   );
 }
 
@@ -207,6 +233,34 @@ export async function addNutritionLog(log: NewNutritionLog): Promise<number> {
 export async function deleteNutritionLog(id: number): Promise<void> {
   const db = await getDb();
   await db.runAsync('DELETE FROM nutrition_logs WHERE id = ?', [id]);
+}
+
+/* ------------------------------------------------------------------ */
+/* Pas                                                                 */
+/* ------------------------------------------------------------------ */
+
+export async function getSteps(date: string): Promise<number> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ steps: number }>('SELECT steps FROM daily_steps WHERE date = ?', [date]);
+  return row?.steps ?? 0;
+}
+
+/** Enregistre le total de pas d'un jour (cache local des valeurs lues dans Health Connect). */
+export async function saveSteps(date: string, steps: number): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    `INSERT INTO daily_steps (date, steps) VALUES (?, ?)
+     ON CONFLICT(date) DO UPDATE SET steps = excluded.steps`,
+    [date, Math.max(0, Math.round(steps))]
+  );
+}
+
+export async function getRecentSteps(limit = 7): Promise<{ date: string; steps: number }[]> {
+  const db = await getDb();
+  return db.getAllAsync<{ date: string; steps: number }>(
+    'SELECT date, steps FROM daily_steps ORDER BY date DESC LIMIT ?',
+    [limit]
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -327,9 +381,10 @@ export async function getStats(): Promise<AppStats> {
        (SELECT COUNT(*) FROM workouts) AS workouts,
        (SELECT COUNT(*) FROM workout_sets) AS sets,
        (SELECT COUNT(*) FROM nutrition_logs) AS nutrition_logs,
-       (SELECT COUNT(*) FROM routine_templates) AS routines`
+       (SELECT COUNT(*) FROM routine_templates) AS routines,
+       (SELECT COUNT(*) FROM daily_steps) AS step_days`
   );
-  return row ?? { workouts: 0, sets: 0, nutrition_logs: 0, routines: 0 };
+  return row ?? { workouts: 0, sets: 0, nutrition_logs: 0, routines: 0, step_days: 0 };
 }
 
 /**
@@ -345,17 +400,18 @@ export async function prepareDatabaseFileForExport(): Promise<string> {
 
 export async function exportAllAsJson(): Promise<Record<string, unknown>> {
   const db = await getDb();
-  const [settings, workouts, workout_sets, nutrition_logs, routine_templates] = await Promise.all([
+  const [settings, workouts, workout_sets, nutrition_logs, routine_templates, daily_steps] = await Promise.all([
     db.getAllAsync('SELECT * FROM user_settings'),
     db.getAllAsync('SELECT * FROM workouts ORDER BY date ASC, id ASC'),
     db.getAllAsync('SELECT * FROM workout_sets ORDER BY workout_id ASC, id ASC'),
     db.getAllAsync('SELECT * FROM nutrition_logs ORDER BY date ASC, id ASC'),
     db.getAllAsync('SELECT * FROM routine_templates ORDER BY id ASC'),
+    db.getAllAsync('SELECT * FROM daily_steps ORDER BY date ASC'),
   ]);
   return {
     app: 'FitTracker',
     schema_version: SCHEMA_VERSION,
     exported_at: new Date().toISOString(),
-    tables: { user_settings: settings, workouts, workout_sets, nutrition_logs, routine_templates },
+    tables: { user_settings: settings, workouts, workout_sets, nutrition_logs, routine_templates, daily_steps },
   };
 }

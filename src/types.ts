@@ -77,6 +77,7 @@ export interface UserSettings {
   target_protein: number;
   target_carbs: number;
   target_fats: number;
+  target_steps: number;
 }
 
 export interface AppStats {
@@ -84,4 +85,5 @@ export interface AppStats {
   sets: number;
   nutrition_logs: number;
   routines: number;
+  step_days: number;
 }
