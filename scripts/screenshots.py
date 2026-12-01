@@ -99,8 +99,11 @@ def type_text(t):
     time.sleep(1.5)
 
 
-def hide_keyboard():
-    adb('shell', 'input', 'keyevent', '111')  # ESC : ferme le clavier sans quitter l'écran
+def hide_keyboard(anchor=r'^Analyse du plat$'):
+    # Toucher un titre ferme le clavier sans fermer la fenêtre (ESC/BACK fermeraient la modale).
+    n = find(anchor)
+    if n:
+        adb('shell', 'input', 'tap', str(n[1]), str(n[2]))
     time.sleep(1)
 
 
@@ -166,18 +169,18 @@ def s_nutrition():
     shot('08-nutrition')
     tap("Base d'aliments", wait=2.5)
     tap('Rechercher', wait=1)
-    type_text('poulet roti')
+    type_text('poulet filet')
     hide_keyboard()
     shot('09-recherche-aliments')
-    tap(r'^Poulet.*r[oô]ti', wait=1.5)
+    tap(r'^Poulet, filet', wait=1.5)
     tap('Rechercher', wait=1)
-    type_text('riz basmati cuit')
+    type_text('riz basmati')
     hide_keyboard()
-    tap(r'^Riz', wait=1.5)
+    tap(r'^Riz basmati', wait=1.5)
     tap('Rechercher', wait=1)
-    type_text('brocoli cuit')
+    type_text('brocoli vapeur')
     hide_keyboard()
-    tap(r'^Brocoli', wait=1.5)
+    tap(r'^Brocoli, cuit', wait=1.5)
     swipe_up(0.5)
     shot('10-plat-composition')
     swipe_up(0.5)
