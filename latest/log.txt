@@ -11,5 +11,8 @@ OK  09-recherche-aliments
 OK  10-plat-composition
 OK  11-plat-nutriments
 OK  12-plat-micronutriments
+OK  15-galerie
+OK  16-analyse-photo
+OK  17-analyse-suggestions
 OK  13-reglages
 OK  14-reglages-suite
