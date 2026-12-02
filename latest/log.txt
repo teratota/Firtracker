@@ -36,9 +36,22 @@ OK  37-produit-details
 OK  38-produit-actions
 OK  39a-reaction-eau
 OK  39-produit-eau
-ERR codebarre: introuvable : Scanner un autre produit
-ERR planning: introuvable : ^Repas(\s|,|$)
-ERR courses: introuvable : ^Repas(\s|,|$)
-ERR reglages: introuvable : ^Réglages(\s|,|$)
-ERR mascottes: introuvable : ^Réglages(\s|,|$)
-ERR theme: introuvable : ^Réglages(\s|,|$)
+OK  40-produit-3
+OK  41-historique-scans
+OK  23-planning-vide
+ERR planning: introuvable : Repas libre
+OK  26-courses-vide
+OK  27-courses-liste
+OK  28-courses-coche
+OK  13-reglages
+OK  14-reglages-suite
+OK  29-mascottes-choix
+OK  29-mascotte-lapin
+OK  29-mascotte-panda-roux
+OK  29-mascotte-grenouille
+OK  29-mascotte-shiba
+OK  30-theme-apercu
+OK  31-theme-demarrage
+OK  32-theme-clair-accueil
+OK  33-theme-clair-repas
+OK  34-theme-clair-nutrition
