@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { DarkTheme, NavigationContainer, Theme } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, NavigationContainer, Theme } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,7 +12,8 @@ import NutritionScreen from './src/screens/NutritionScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import MealsScreen from './src/screens/MealsScreen';
 import { Button } from './src/components/ui';
-import { colors } from './src/theme';
+import { colors, isLight, readSplashEnabled } from './src/theme';
+import StartupSplash from './src/components/StartupSplash';
 
 type TabParamList = {
   Dashboard: undefined;
@@ -24,10 +25,12 @@ type TabParamList = {
 
 const Tab = createBottomTabNavigator<TabParamList>();
 
+const baseNav = isLight ? DefaultTheme : DarkTheme;
 const navTheme: Theme = {
-  ...DarkTheme,
+  ...baseNav,
+  dark: !isLight,
   colors: {
-    ...DarkTheme.colors,
+    ...baseNav.colors,
     primary: colors.accent,
     background: colors.background,
     card: colors.card,
@@ -51,6 +54,8 @@ const TAB_ICONS: Record<keyof TabParamList, { on: IconName; off: IconName }> = {
 export default function App() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [splashDone, setSplashDone] = useState(() => !readSplashEnabled());
+  const endSplash = useCallback(() => setSplashDone(true), []);
 
   const boot = useCallback(() => {
     setError(null);
@@ -63,11 +68,11 @@ export default function App() {
     boot();
   }, [boot]);
 
-  if (!ready) {
+  if (error || (!ready && splashDone)) {
     return (
       <SafeAreaProvider>
         <View style={styles.center}>
-          <StatusBar style="light" />
+          <StatusBar style={isLight ? 'dark' : 'light'} />
           {error ? (
             <>
               <Text style={styles.errorTitle}>Erreur d'initialisation</Text>
@@ -87,7 +92,8 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="light" />
+      <StatusBar style={isLight ? 'dark' : 'light'} />
+      {ready ? (
       <NavigationContainer theme={navTheme}>
         <Tab.Navigator
           initialRouteName="Dashboard"
@@ -116,11 +122,16 @@ export default function App() {
           <Tab.Screen name="Settings" component={SettingsScreen} options={{ title: 'Réglages' }} />
         </Tab.Navigator>
       </NavigationContainer>
+      ) : (
+        <View style={styles.fill} />
+      )}
+      {!splashDone ? <StartupSplash ready={ready} onDone={endSplash} /> : null}
     </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1, backgroundColor: colors.background },
   center: {
     flex: 1,
     backgroundColor: colors.background,

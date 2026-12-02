@@ -214,7 +214,15 @@ adb('shell', 'settings', 'put', 'global', 'window_animation_scale', '0')
 adb('shell', 'settings', 'put', 'global', 'transition_animation_scale', '0')
 adb('shell', 'settings', 'put', 'global', 'animator_duration_scale', '0')
 adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
-time.sleep(15)
+# Animation de démarrage (mascotte) : deux images pendant les ~3 premières secondes.
+time.sleep(1.6)
+try:
+    shot('00-demarrage-a')
+    time.sleep(0.45)
+    shot('00-demarrage-b')
+except Exception as e:
+    LOG.append(f'(démarrage non capturé : {e})')
+time.sleep(12)
 
 
 def s_accueil():
@@ -399,6 +407,24 @@ def s_reglages():
     shot('14-reglages-suite')
 
 
+def s_theme():
+    """Passe en thème Clair + Émeraude, vérifie le redémarrage et le rendu."""
+    reset()
+    swipe_top()
+    tab('Réglages')
+    tap('^Clair$', wait=1)
+    tap('Émeraude', wait=1)
+    shot('30-theme-apercu')
+    tap('Appliquer le thème', scroll=3, wait=2.2)
+    shot('31-theme-demarrage')
+    time.sleep(10)
+    shot('32-theme-clair-accueil')
+    tab('Repas')
+    shot('33-theme-clair-repas')
+    tab('Nutrition')
+    shot('34-theme-clair-nutrition')
+
+
 step('accueil', s_accueil)
 step('entrainement', s_entrainement)
 step('nutrition', s_nutrition)
@@ -407,6 +433,7 @@ step('etiquette', s_label)
 step('planning', s_planning)
 step('courses', s_courses)
 step('reglages', s_reglages)
+step('theme', s_theme)
 
 # Erreurs éventuelles de l'appli (plantage natif ou JS).
 crash = subprocess.run(['adb', 'logcat', '-d'], capture_output=True, text=True, errors='replace').stdout

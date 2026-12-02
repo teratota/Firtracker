@@ -204,7 +204,7 @@ export default function ShoppingScreen({ header }: { header?: React.ReactNode })
             onSubmitEditing={() => add()}
           />
           <Pressable onPress={() => add()} style={({ pressed }) => [styles.addBtn, { opacity: pressed ? 0.7 : 1 }]}>
-            <Ionicons name="add" size={26} color="#0b1220" />
+            <Ionicons name="add" size={26} color={colors.onAccent} />
           </Pressable>
         </View>
         {suggestions.length > 0 ? (
@@ -408,7 +408,7 @@ const styles = StyleSheet.create({
   itemQty: { color: colors.textMuted, fontSize: 14, marginLeft: spacing.sm },
   itemDone: { color: colors.textDim, textDecorationLine: 'line-through' },
   hint: { color: colors.textDim, fontSize: 11, textAlign: 'center', marginTop: spacing.md },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
+  backdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
   sheet: {
     backgroundColor: colors.background,
     borderTopLeftRadius: radius.lg,

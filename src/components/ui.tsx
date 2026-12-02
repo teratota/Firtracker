@@ -93,8 +93,8 @@ interface ButtonProps {
 }
 
 const variantStyles: Record<Variant, { bg: string; fg: string; border: string }> = {
-  primary: { bg: colors.accent, fg: '#0b1220', border: colors.accent },
-  success: { bg: colors.success, fg: '#052e16', border: colors.success },
+  primary: { bg: colors.accent, fg: colors.onAccent, border: colors.accent },
+  success: { bg: colors.success, fg: colors.onSuccess, border: colors.success },
   secondary: { bg: colors.cardAlt, fg: colors.text, border: colors.border },
   danger: { bg: 'transparent', fg: colors.danger, border: colors.danger },
   ghost: { bg: 'transparent', fg: colors.accent, border: 'transparent' },
@@ -251,7 +251,7 @@ export const styles = StyleSheet.create({
     marginRight: spacing.sm,
     marginBottom: spacing.sm,
   },
-  chipSelected: { backgroundColor: 'rgba(56,189,248,0.15)', borderColor: colors.accent },
+  chipSelected: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
   chipText: { color: colors.textMuted, fontWeight: '600', fontSize: 14 },
   chipTextSelected: { color: colors.accent },
   field: { marginBottom: spacing.sm },

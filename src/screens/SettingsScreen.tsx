@@ -12,6 +12,7 @@ import {
   updateSettings,
 } from '../db/database';
 import { Button, Card, Field, Screen, SectionTitle } from '../components/ui';
+import AppearanceSettings from '../components/AppearanceSettings';
 import { colors, spacing } from '../theme';
 import type { AppStats } from '../types';
 import { numToInput, parseDecimal, todayISO } from '../utils/format';
@@ -152,6 +153,8 @@ export default function SettingsScreen() {
 
   return (
     <Screen title="Réglages" subtitle="Objectifs & sauvegarde">
+      <AppearanceSettings />
+
       <SectionTitle>Objectifs journaliers</SectionTitle>
       <Card>
         <Field label="Calories (kcal)" keyboardType="number-pad" value={calories} onChangeText={setCalories} />
@@ -262,7 +265,7 @@ export default function SettingsScreen() {
         />
       </Card>
 
-      <Text style={styles.footer}>FitTracker 1.3.0 · 100 % hors-ligne · SQLite (WAL)</Text>
+      <Text style={styles.footer}>FitTracker 1.8.0 · 100 % hors-ligne · SQLite (WAL)</Text>
     </Screen>
   );
 }

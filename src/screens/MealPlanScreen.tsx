@@ -371,7 +371,7 @@ function AddMealSheet({
               onPress={() => free.trim() && onAdd({ dish_id: null, food_id: null, label: free.trim(), servings: 1 })}
               style={styles.freeBtn}
             >
-              <Ionicons name="add" size={24} color="#0b1220" />
+              <Ionicons name="add" size={24} color={colors.onAccent} />
             </Pressable>
           </View>
 
@@ -537,8 +537,8 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   addSlotText: { color: colors.accent, fontSize: 12, marginLeft: 2 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
-  backdropCenter: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', padding: spacing.lg },
+  backdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
+  backdropCenter: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'center', padding: spacing.lg },
   sheet: {
     backgroundColor: colors.background,
     borderTopLeftRadius: radius.lg,

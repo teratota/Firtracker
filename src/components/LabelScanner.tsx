@@ -329,7 +329,7 @@ const styles = StyleSheet.create({
   warn: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: 'rgba(245,158,11,0.12)',
+    backgroundColor: colors.warningSoft,
     borderRadius: radius.sm,
     padding: spacing.sm,
     marginBottom: 6,
@@ -371,7 +371,7 @@ const styles = StyleSheet.create({
   qtyRow: { flexDirection: 'row' },
   chips: { flexDirection: 'row', flexWrap: 'wrap' },
   totalCard: {
-    backgroundColor: 'rgba(34,197,94,0.12)',
+    backgroundColor: colors.successSoft,
     borderRadius: radius.md,
     padding: spacing.md,
     marginTop: spacing.xs,

@@ -559,7 +559,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: 'rgba(34,197,94,0.12)',
+    backgroundColor: colors.successSoft,
     borderRadius: radius.md,
     padding: spacing.md,
     marginBottom: spacing.md,

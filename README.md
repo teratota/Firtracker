@@ -11,7 +11,7 @@ React Native + Expo SDK 54 (TypeScript) · SQLite local (`expo-sqlite`, WAL + cl
 | 🏋️ Entraînement | Bibliothèque de 60 exercices avec dépense calorique estimée, activités Samsung Health synchronisées (30 j), minuteur de repos 60/90/120 s, routines en 1 clic, saisie de séance (séries dynamiques Reps / Poids / Dist / Min), sauvegarde en routine, historique |
 | 🥗 Nutrition | **Analyse de plat par photo** (reconnaissance sur le téléphone), **scan d'étiquette nutritionnelle**, « Mes aliments », **base Ciqual 2025 (3 484 aliments)**, composition de plats avec détail des nutriments, plats enregistrés, favoris en 1 clic, ajout personnalisé par repas, journal du jour avec suppression |
 | 🍽 Repas | **Planning de la semaine** (plats enregistrés, aliments, repas libres, portions, kcal/jour), **partage du menu**, copie de la semaine précédente, génération de la liste de courses ; liste de courses classée par rayon (via Ciqual), ajout des ingrédients d'un plat, cases à cocher, **partage** (WhatsApp, SMS, mail…) |
-| ⚙️ Réglages | Objectifs journaliers (dont pas), accès Health Connect, export du fichier brut `fittracker.db` et export JSON complet |
+| ⚙️ Réglages | **Apparence** : mode Sombre / Noir AMOLED / Clair, 9 couleurs d'accent avec aperçu, animation de démarrage (mascotte Hali) ; Objectifs journaliers (dont pas), accès Health Connect, export du fichier brut `fittracker.db` et export JSON complet |
 
 Astuces : appui long sur une routine ou une séance de l'historique pour la supprimer.
 
@@ -93,6 +93,13 @@ Estimation : `kcal = MET × poids (kg) × durée (h)`, MET du **2024 Adult Compe
 (https://pacompendium.com). Durée d'une série = reps × tempo de l'exercice + repos entre séries (réglable, 90 s par
 défaut), car les MET du Compendium incluent la récupération. Course/marche/vélo hors bibliothèque : ≈ 1 / 0,5 / 0,3
 kcal par kg et par km. Ce sont des estimations (±20-30 %), pas des mesures.
+
+## Mascotte et thème
+- **Hali**, la mascotte, est dessinée en vectoriel (`react-native-svg`) et animée (`Animated`, pilote natif) :
+  `src/components/Mascot.tsx`. Elle soulève son haltère à l'ouverture (`StartupSplash.tsx`) et prend la couleur
+  d'accent du thème.
+- Le thème est lu de façon synchrone au démarrage (`expo-sqlite/kv-store`) dans `src/theme.ts`, avant la création
+  des styles ; l'appliquer recharge l'appli (`reloadAppAsync`).
 
 ## Sauvegarde des données
 Réglages → **Exporter fittracker.db** (copie exacte de la base, après checkpoint WAL) ou **Exporter en JSON**.

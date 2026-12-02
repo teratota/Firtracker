@@ -216,7 +216,7 @@ export default function NutritionScreen() {
           onPress={() => setComposer({ draft: null, photo: 'camera' })}
           style={({ pressed }) => [styles.analyzeBtn, styles.analyzeMain, { opacity: pressed ? 0.8 : 1 }]}
         >
-          <Ionicons name="camera" size={26} color="#0b1220" />
+          <Ionicons name="camera" size={26} color={colors.onAccent} />
           <Text style={styles.analyzeMainText}>Photo du plat</Text>
           <Text style={styles.analyzeSub}>reconnaissance</Text>
         </Pressable>
@@ -429,8 +429,8 @@ const styles = StyleSheet.create({
   },
   analyzeMain: { backgroundColor: colors.accent, borderColor: colors.accent, marginRight: spacing.sm },
   analyzeMid: { marginRight: spacing.sm },
-  analyzeMainText: { color: '#0b1220', fontWeight: '800', fontSize: 15, marginTop: 6 },
-  analyzeSub: { color: '#0b1220', fontSize: 11, opacity: 0.75 },
+  analyzeMainText: { color: colors.onAccent, fontWeight: '800', fontSize: 15, marginTop: 6 },
+  analyzeSub: { color: colors.onAccent, fontSize: 11, opacity: 0.75 },
   analyzeText: { color: colors.text, fontWeight: '700', fontSize: 15, marginTop: 6 },
   analyzeSubDim: { color: colors.textMuted, fontSize: 11 },
   dishRow: {

@@ -19,7 +19,7 @@ export default function MealsScreen() {
         ] as const
       ).map(([key, icon, label]) => (
         <Pressable key={key} onPress={() => setTab(key)} style={[styles.seg, tab === key && styles.segOn]}>
-          <Ionicons name={icon} size={16} color={tab === key ? '#0b1220' : colors.textMuted} />
+          <Ionicons name={icon} size={16} color={tab === key ? colors.onAccent : colors.textMuted} />
           <Text style={[styles.segText, tab === key && styles.segTextOn]}>{label}</Text>
         </Pressable>
       ))}
@@ -47,5 +47,5 @@ const styles = StyleSheet.create({
   },
   segOn: { backgroundColor: colors.accent },
   segText: { color: colors.textMuted, fontWeight: '700', marginLeft: 6 },
-  segTextOn: { color: '#0b1220' },
+  segTextOn: { color: colors.onAccent },
 });
