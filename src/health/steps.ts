@@ -124,6 +124,53 @@ export interface StepsSync {
   status: HealthStatus;
   today: number | null;
   week: { date: string; steps: number }[];
+  /** Calories dépensées aujourd'hui (actives de préférence), distance en km. */
+  energy?: DayEnergy;
+}
+
+export interface DayEnergy {
+  kcal: number | null;
+  source: 'active' | 'total' | null;
+  km: number | null;
+}
+
+/** Calories dépensées et distance d'une journée (Samsung Health / montre via Health Connect). */
+export async function readEnergyForDate(iso: string): Promise<DayEnergy> {
+  const { startTime, endTime } = dayRange(iso);
+  const timeRangeFilter = { operator: 'between' as const, startTime, endTime };
+  const granted = await getGrantedReadTypes();
+  const safe = async <T,>(fn: () => Promise<T>): Promise<T | null> => {
+    try {
+      return await fn();
+    } catch {
+      return null;
+    }
+  };
+  let kcal: number | null = null;
+  let source: DayEnergy['source'] = null;
+  if (granted.has('ActiveCaloriesBurned')) {
+    const a = await safe(() => aggregateRecord({ recordType: 'ActiveCaloriesBurned', timeRangeFilter }));
+    const v = a?.ACTIVE_CALORIES_TOTAL?.inKilocalories ?? 0;
+    if (v > 0) {
+      kcal = Math.round(v);
+      source = 'active';
+    }
+  }
+  if (kcal === null && granted.has('TotalCaloriesBurned')) {
+    const t = await safe(() => aggregateRecord({ recordType: 'TotalCaloriesBurned', timeRangeFilter }));
+    const v = t?.ENERGY_TOTAL?.inKilocalories ?? 0;
+    if (v > 0) {
+      kcal = Math.round(v);
+      source = 'total';
+    }
+  }
+  let km: number | null = null;
+  if (granted.has('Distance')) {
+    const d = await safe(() => aggregateRecord({ recordType: 'Distance', timeRangeFilter }));
+    const v = d?.DISTANCE?.inKilometers ?? 0;
+    if (v > 0) km = Math.round(v * 100) / 100;
+  }
+  return { kcal, source, km };
 }
 
 /**
@@ -138,7 +185,8 @@ export async function syncSteps(days = 7): Promise<StepsSync> {
     const values = await Promise.all(dates.map((d) => readStepsForDate(d)));
     await Promise.all(dates.map((d, i) => saveSteps(d, values[i])));
     const week = dates.map((date, i) => ({ date, steps: values[i] })).reverse();
-    return { status, today: values[dates.indexOf(todayISO())] ?? values[0], week };
+    const energy = await readEnergyForDate(todayISO()).catch(() => undefined);
+    return { status, today: values[dates.indexOf(todayISO())] ?? values[0], week, energy };
   } catch (e) {
     console.warn('Health Connect read error', e);
     return { status: 'error', today: null, week: [] };

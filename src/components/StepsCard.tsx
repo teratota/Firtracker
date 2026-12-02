@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { getRecentSteps } from '../db/database';
 import {
+  DayEnergy,
   HealthStatus,
   installHealthConnect,
   openHealthConnect,
@@ -17,6 +19,8 @@ interface Props {
   target: number;
   /** Incrémenté par l'écran parent (tirer pour rafraîchir) pour forcer une relecture. */
   refreshToken?: number;
+  /** Poids (kg) pour estimer les calories si la montre n'en fournit pas. */
+  weightKg?: number;
 }
 
 const formatThousands = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
@@ -28,12 +32,13 @@ function dayLetter(iso: string): string {
   return DAY_LETTERS[new Date(y, m - 1, d).getDay()];
 }
 
-export default function StepsCard({ target, refreshToken = 0 }: Props) {
+export default function StepsCard({ target, refreshToken = 0, weightKg = 75 }: Props) {
   const [status, setStatus] = useState<HealthStatus | null>(null);
   const [today, setToday] = useState<number>(0);
   const [week, setWeek] = useState<{ date: string; steps: number }[]>([]);
   const [busy, setBusy] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const [energy, setEnergy] = useState<DayEnergy | null>(null);
 
   const load = useCallback(async () => {
     const res = await syncSteps(7);
@@ -41,6 +46,7 @@ export default function StepsCard({ target, refreshToken = 0 }: Props) {
     if (res.status === 'ok' && res.today !== null) {
       setToday(res.today);
       setWeek(res.week);
+      setEnergy(res.energy ?? null);
       setUpdatedAt(new Date());
     } else {
       // Pas d'accès : on affiche les dernières valeurs enregistrées localement.
@@ -81,6 +87,11 @@ export default function StepsCard({ target, refreshToken = 0 }: Props) {
   };
 
   const max = Math.max(target, ...week.map((w) => w.steps), 1);
+  // Calories : celles de la montre (Health Connect), sinon estimation depuis les pas (~0,5 kcal/kg/1000 pas).
+  const measured = energy?.kcal ?? null;
+  const kcal = measured ?? Math.round(today * 0.0005 * weightKg);
+  const kcalNote = measured === null ? 'estimées' : energy?.source === 'total' ? 'total brûlé' : 'kcal actives';
+  const km = energy?.km ?? Math.round(today * 0.00075 * 100) / 100;
 
   return (
     <Card>
@@ -90,6 +101,33 @@ export default function StepsCard({ target, refreshToken = 0 }: Props) {
           <Text style={styles.label}>pas aujourd'hui</Text>
         </View>
         <Text style={styles.icon}>👟</Text>
+      </View>
+
+      <View style={styles.stats}>
+        <View style={styles.stat}>
+          <View style={[styles.statIcon, { backgroundColor: '#8B3FE0' }]}>
+            <Ionicons name="flame" size={18} color="#fff" />
+          </View>
+          <View>
+            <Text style={styles.statValue}>
+              {measured === null && kcal > 0 ? '≈ ' : ''}
+              {formatThousands(kcal)} <Text style={styles.statUnit}>kcal</Text>
+            </Text>
+            <Text style={styles.statNote}>{kcalNote}</Text>
+          </View>
+        </View>
+        <View style={styles.stat}>
+          <View style={[styles.statIcon, { backgroundColor: '#1F9BD8' }]}>
+            <Ionicons name="navigate" size={17} color="#fff" />
+          </View>
+          <View>
+            <Text style={styles.statValue}>
+              {energy?.km == null && km > 0 ? '≈ ' : ''}
+              {String(km).replace('.', ',')} <Text style={styles.statUnit}>km</Text>
+            </Text>
+            <Text style={styles.statNote}>{energy?.km == null ? 'estimés' : 'distance'}</Text>
+          </View>
+        </View>
       </View>
 
       <ProgressBar label="Objectif" current={today} target={target} unit="pas" color={colors.success} />
@@ -172,6 +210,12 @@ const styles = StyleSheet.create({
   big: { color: colors.text, fontSize: 36, fontWeight: '800' },
   label: { color: colors.textMuted, fontSize: 13 },
   icon: { fontSize: 34 },
+  stats: { flexDirection: 'row', marginBottom: spacing.md },
+  stat: { flex: 1, flexDirection: 'row', alignItems: 'center' },
+  statIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
+  statValue: { color: colors.text, fontSize: 22, fontWeight: '700' },
+  statUnit: { color: colors.textMuted, fontSize: 14, fontWeight: '500' },
+  statNote: { color: colors.textDim, fontSize: 11 },
   week: {
     flexDirection: 'row',
     justifyContent: 'space-between',

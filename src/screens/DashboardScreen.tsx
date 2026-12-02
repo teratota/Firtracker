@@ -100,7 +100,11 @@ export default function DashboardScreen() {
       </Card>
 
       <SectionTitle>Pas</SectionTitle>
-      <StepsCard target={settings?.target_steps ?? DEFAULT_TARGET_STEPS} refreshToken={stepsRefresh} />
+      <StepsCard
+        target={settings?.target_steps ?? DEFAULT_TARGET_STEPS}
+        refreshToken={stepsRefresh}
+        weightKg={settings?.body_weight_kg}
+      />
 
       <SectionTitle>Objectifs nutritionnels</SectionTitle>
       <Card>
