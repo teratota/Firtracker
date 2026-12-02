@@ -4,7 +4,7 @@ import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { colors } from '../theme';
 
 /** Halo d'ambiance en haut de l'écran (doré + couleur d'accent), à la Samsung Health. */
-export default function AmbientGlow({ height = 520 }: { height?: number }) {
+export default function AmbientGlow({ height = 640 }: { height?: number }) {
   const { width } = useWindowDimensions();
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { height }]}>
@@ -19,8 +19,8 @@ export default function AmbientGlow({ height = 520 }: { height?: number }) {
             <Stop offset="0" stopColor={colors.glowAccent} stopOpacity={0.22} />
             <Stop offset="1" stopColor={colors.glowAccent} stopOpacity={0} />
           </RadialGradient>
-          <RadialGradient id="base" cx="10%" cy="100%" rx="80%" ry="60%" fx="10%" fy="100%">
-            <Stop offset="0" stopColor={colors.glowBase} stopOpacity={0.5} />
+          <RadialGradient id="base" cx="20%" cy="45%" rx="70%" ry="45%" fx="20%" fy="45%">
+            <Stop offset="0" stopColor={colors.glowBase} stopOpacity={0.45} />
             <Stop offset="1" stopColor={colors.glowBase} stopOpacity={0} />
           </RadialGradient>
         </Defs>

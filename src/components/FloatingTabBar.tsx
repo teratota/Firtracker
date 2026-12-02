@@ -51,7 +51,7 @@ export default function FloatingTabBar({ state, navigation }: BottomTabBarProps)
       </View>
       <Pressable
         accessibilityLabel="Scanner un code-barres"
-        onPress={() => navigation.navigate('Nutrition' as never, { scan: Date.now() } as never)}
+        onPress={() => (navigation as any).navigate('Nutrition', { scan: Date.now() })}
         style={({ pressed }) => [styles.fab, shadow, { opacity: pressed ? 0.8 : 1 }]}
       >
         <Ionicons name="scan-outline" size={28} color={colors.text} />
