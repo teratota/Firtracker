@@ -18,13 +18,15 @@ export interface OffProduct {
   additives: string[]; // ['e250', 'e330'…]
   labels: string[];
   categories: string[];
+  /** Dernière catégorie lisible (ex. « Pâtes à tartiner aux noisettes »). */
+  categoryName: string | null;
   isBeverage: boolean;
   fruitsPct: number | null;
   ingredients: string | null;
   allergens: string[];
 }
 
-const FIELDS = [
+export const FIELDS = [
   'code',
   'product_name',
   'product_name_fr',
@@ -40,6 +42,7 @@ const FIELDS = [
   'additives_tags',
   'labels_tags',
   'categories_tags',
+  'categories',
   'serving_quantity',
   'ingredients_text_fr',
   'ingredients_text',
@@ -121,6 +124,12 @@ export function parseOffProduct(code: string, p: any): OffProduct {
       .filter((t: string) => /^e\d/.test(t)),
     labels: Array.isArray(p?.labels_tags) ? p.labels_tags : [],
     categories,
+    categoryName:
+      String(p?.categories || '')
+        .split(',')
+        .map((c: string) => c.trim().replace(/^[a-z]{2}:/, ''))
+        .filter(Boolean)
+        .pop() || null,
     isBeverage,
     fruitsPct: num(n['fruits-vegetables-nuts-estimate-from-ingredients_100g']) ?? num(n['fruits-vegetables-nuts_100g']),
     ingredients: String(p?.ingredients_text_fr || p?.ingredients_text || '').trim() || null,

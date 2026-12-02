@@ -102,6 +102,9 @@ kcal par kg et par km. Ce sont des estimations (±20-30 %), pas des mesures.
 - **Note santé /100** (`src/nutrition/healthScore.ts`) : 60 pts nutrition (points du Nutri-Score, recalculés si
   absents), 30 pts additifs (liste des additifs controversés, un additif « à éviter » plafonne à 49), 10 pts bio.
   Défauts / qualités selon les seuils « feux tricolores ». Test : `node --experimental-strip-types scripts/test-health-score.ts`.
+- **Alternatives** (`src/nutrition/alternatives.ts`) : pour une note < 50, recherche Open Food Facts des produits
+  populaires en France de la même catégorie (la plus précise, puis la parente), notés avec le même calcul ;
+  on garde ceux qui font au moins +15 points (et ≥ 50). Un appui ouvre leur fiche.
 - Depuis la fiche : ajout au journal (quantité, repas), à Mes aliments ou à la liste de courses ; produit inconnu →
   photo de l'étiquette.
 

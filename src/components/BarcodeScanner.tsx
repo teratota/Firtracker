@@ -18,6 +18,7 @@ import { MEAL_TYPES, MealType } from '../types';
 import { todayISO } from '../utils/format';
 import { Button, Chip, Field } from './ui';
 import MascotBubble from './MascotBubble';
+import AlternativesSection from './AlternativesSection';
 import MascotView from './MascotView';
 import { currentMascot } from '../mascots';
 import { scanReaction } from '../mascots/reactions';
@@ -202,10 +203,12 @@ export default function BarcodeScanner({ visible, initialCode, onClose, onChange
           </View>
         ) : (
           <ProductSheet
+            key={phase.product.code}
             product={phase.product}
             score={phase.score}
             cachedAt={phase.cachedAt}
             onRefresh={() => lookup(phase.product.code, true)}
+            onOpen={(code) => lookup(code)}
             onChanged={onChanged}
           />
         )}
@@ -221,12 +224,14 @@ function ProductSheet({
   score: s,
   cachedAt,
   onRefresh,
+  onOpen,
   onChanged,
 }: {
   product: OffProduct;
   score: HealthScore;
   cachedAt?: string;
   onRefresh: () => void;
+  onOpen: (code: string) => void;
   onChanged: () => void;
 }) {
   const [grams, setGrams] = useState(String(p.servingG ? Math.round(p.servingG) : 100));
@@ -317,11 +322,13 @@ function ProductSheet({
         key={p.code}
         mood={reaction.mood}
         title={`${s.label} · ${s.score}/100`}
-        text={reaction.text}
+        text={s.score < 50 ? `${reaction.text} Je t’ai trouvé mieux juste en dessous 👇` : reaction.text}
         tint={s.color}
         size={104}
         style={styles.reaction}
       />
+
+      {s.score < 50 ? <AlternativesSection product={p} score={s} onOpen={onOpen} /> : null}
 
       {/* Jauge */}
       <View style={styles.gauge}>

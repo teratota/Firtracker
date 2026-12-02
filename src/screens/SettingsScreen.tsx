@@ -265,7 +265,7 @@ export default function SettingsScreen() {
         />
       </Card>
 
-      <Text style={styles.footer}>FitTracker 1.10.0 · 100 % hors-ligne · SQLite (WAL)</Text>
+      <Text style={styles.footer}>FitTracker 1.11.0 · 100 % hors-ligne · SQLite (WAL)</Text>
     </Screen>
   );
 }

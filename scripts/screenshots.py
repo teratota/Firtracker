@@ -397,7 +397,7 @@ def s_codebarre():
     shot('35-scan-camera')
     enter_barcode('3017624010701')  # Nutella
     raw_shot('36a-reaction-nutella')
-    time.sleep(1)
+    time.sleep(8)  # recherche des alternatives
     shot('36-produit-nutella')
     swipe_up(0.6)
     shot('37-produit-details')
@@ -411,7 +411,13 @@ def s_codebarre():
     shot('39-produit-eau')
     tap('Scanner un autre produit', wait=2)
     enter_barcode('5449000000996')  # soda
+    time.sleep(8)
     shot('40-produit-3')
+    try:
+        tap('^Alternative ', wait=8)
+        shot('40c-alternative-ouverte')
+    except Exception as e:
+        LOG.append(f'(alternative non ouverte : {e})')
     reset()
     swipe_top()
     swipe_up(0.35)
