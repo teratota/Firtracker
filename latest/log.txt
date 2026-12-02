@@ -51,4 +51,7 @@ OK  29-mascotte-panda-roux
 OK  29-mascotte-grenouille
 OK  29-mascotte-shiba
 OK  30-theme-apercu
-ERR theme: introuvable : Appliquer le thème
+OK  31-theme-demarrage
+OK  32-theme-clair-accueil
+OK  33-theme-clair-repas
+OK  34-theme-clair-nutrition
