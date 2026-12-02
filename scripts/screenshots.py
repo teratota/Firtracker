@@ -44,16 +44,21 @@ def nodes():
     return out
 
 
+GALLERY_N = [0]
+
+
 def set_gallery(path):
-    """Vide la galerie de l'émulateur puis n'y met que `path` (1 seule vignette dans le sélecteur)."""
+    """Vide la galerie de l'émulateur puis n'y met que `path`, sous un nom unique (évite le cache du MediaStore)."""
+    GALLERY_N[0] += 1
+    name = f'test-{GALLERY_N[0]}-{int(time.time())}.jpg'
     adb('shell', 'rm', '-f', '/sdcard/Pictures/*.jpg', check=False)
     adb('shell', 'content', 'delete', '--uri', 'content://media/external/images/media', check=False)
-    adb('push', path, '/sdcard/Pictures/test.jpg')
+    adb('push', path, f'/sdcard/Pictures/{name}')
     adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE',
-        '-d', 'file:///sdcard/Pictures/test.jpg', check=False)
+        '-d', f'file:///sdcard/Pictures/{name}', check=False)
     adb('shell', 'content', 'call', '--method', 'scan_volume', '--uri', 'content://media',
         '--arg', 'external_primary', check=False)
-    time.sleep(3)
+    time.sleep(4)
 
 
 def find_all(pattern):
