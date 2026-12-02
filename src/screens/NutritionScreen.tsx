@@ -11,7 +11,12 @@ import {
   getNutritionLogs,
   getSavedDishes,
   SavedDish,
+  deleteScannedProduct,
+  getScannedProducts,
+  ScannedRow,
 } from '../db/database';
+import BarcodeScanner from '../components/BarcodeScanner';
+import { SCORE_COLORS } from '../nutrition/healthScore';
 import LabelScanner from '../components/LabelScanner';
 import DishComposer, { DishDraft } from '../components/DishComposer';
 import { dishTotals } from '../nutrition/foods';
@@ -89,13 +94,21 @@ export default function NutritionScreen() {
   const [lastAdded, setLastAdded] = useState<string | null>(null);
   const [dishes, setDishes] = useState<SavedDish[]>([]);
   const [customFoods, setCustomFoods] = useState<CustomFood[]>([]);
+  const [scanned, setScanned] = useState<ScannedRow[]>([]);
+  const [barcode, setBarcode] = useState<{ code: string | null } | null>(null);
   const [scanner, setScanner] = useState<{ food: CustomFood | null; start: 'camera' | null } | null>(null);
   const [composer, setComposer] = useState<{ draft: DishDraft | null; photo: 'camera' | 'library' | null } | null>(
     null
   );
 
   const load = useCallback(async () => {
-    const [l, d, c] = await Promise.all([getNutritionLogs(todayISO()), getSavedDishes(), getCustomFoods()]);
+    const [l, d, c, sc] = await Promise.all([
+      getNutritionLogs(todayISO()),
+      getSavedDishes(),
+      getCustomFoods(),
+      getScannedProducts(8),
+    ]);
+    setScanned(sc);
     setLogs(l);
     setDishes(d);
     setCustomFoods(c);
@@ -210,7 +223,19 @@ export default function NutritionScreen() {
 
   return (
     <Screen title="Nutrition" subtitle={lastAdded ? `✅ Ajouté : ${lastAdded}` : 'Journal alimentaire du jour'}>
-      <SectionTitle>Analyser un plat</SectionTitle>
+      <SectionTitle>Analyser un aliment</SectionTitle>
+      <Pressable
+        onPress={() => setBarcode({ code: null })}
+        accessibilityLabel="Scanner un code-barres"
+        style={({ pressed }) => [styles.barcodeBtn, { opacity: pressed ? 0.85 : 1 }]}
+      >
+        <Ionicons name="barcode-outline" size={34} color={colors.onSuccess} />
+        <View style={styles.flex}>
+          <Text style={styles.barcodeTitle}>Scanner un code-barres</Text>
+          <Text style={styles.barcodeSub}>Infos produit + note santé /100 · Open Food Facts</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={22} color={colors.onSuccess} />
+      </Pressable>
       <View style={styles.analyzeRow}>
         <Pressable
           onPress={() => setComposer({ draft: null, photo: 'camera' })}
@@ -237,6 +262,62 @@ export default function NutritionScreen() {
           <Text style={styles.analyzeSubDim}>3 484 Ciqual</Text>
         </Pressable>
       </View>
+
+      {scanned.length > 0 ? (
+        <>
+          <SectionTitle right={<Text style={styles.count}>Appui long = supprimer</Text>}>Produits scannés</SectionTitle>
+          {scanned.map((sp) => {
+            const lab = sp.score === null ? null : sp.score >= 75 ? 'Excellent' : sp.score >= 50 ? 'Bon' : sp.score >= 25 ? 'Médiocre' : 'Mauvais';
+            const col = lab ? SCORE_COLORS[lab] : colors.textDim;
+            return (
+              <Pressable
+                key={sp.barcode}
+                onPress={() => setBarcode({ code: sp.barcode })}
+                onLongPress={() =>
+                  Alert.alert('Retirer de l’historique', `Retirer « ${sp.name} » ?`, [
+                    { text: 'Annuler', style: 'cancel' },
+                    {
+                      text: 'Retirer',
+                      style: 'destructive',
+                      onPress: async () => {
+                        await deleteScannedProduct(sp.barcode);
+                        await load();
+                      },
+                    },
+                  ])
+                }
+                delayLongPress={400}
+                style={({ pressed }) => [styles.dishRow, { opacity: pressed ? 0.75 : 1 }]}
+              >
+                <View style={[styles.scoreDot, { backgroundColor: col }]} />
+                <View style={styles.logInfo}>
+                  <Text style={styles.logName} numberOfLines={1}>
+                    {sp.name}
+                  </Text>
+                  <Text style={styles.logMacros} numberOfLines={1}>
+                    {sp.brand ? `${sp.brand} · ` : ''}
+                    {lab ? `${sp.score}/100 · ${lab}` : 'non noté'}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.textDim} />
+              </Pressable>
+            );
+          })}
+        </>
+      ) : null}
+
+      <BarcodeScanner
+        visible={barcode !== null}
+        initialCode={barcode?.code ?? null}
+        onClose={() => setBarcode(null)}
+        onChanged={() => {
+          load().catch(() => undefined);
+        }}
+        onLabelFallback={() => {
+          setBarcode(null);
+          setTimeout(() => setScanner({ food: null, start: 'camera' }), 350);
+        }}
+      />
 
       {dishes.length > 0 ? (
         <>
@@ -417,6 +498,19 @@ export default function NutritionScreen() {
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  barcodeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.success,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  barcodeTitle: { color: colors.onSuccess, fontSize: 16, fontWeight: '800' },
+  barcodeSub: { color: colors.onSuccess, fontSize: 12, opacity: 0.85, marginTop: 2 },
+  scoreDot: { width: 14, height: 14, borderRadius: 7, marginRight: spacing.md },
   analyzeRow: { flexDirection: 'row', marginBottom: spacing.sm },
   analyzeBtn: {
     flex: 1,

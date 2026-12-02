@@ -16,7 +16,7 @@ import type {
 } from '../types';
 
 export const DB_NAME = 'fittracker.db';
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 export const DEFAULT_TARGET_STEPS = 8000;
 export const DEFAULT_BODY_WEIGHT = 75;
 export const DEFAULT_REST_SECONDS = 90;
@@ -129,6 +129,15 @@ CREATE TABLE IF NOT EXISTS meal_plan (
   servings REAL NOT NULL DEFAULT 1
 );
 CREATE INDEX IF NOT EXISTS idx_meal_plan_date ON meal_plan(date);
+
+CREATE TABLE IF NOT EXISTS scanned_products (
+  barcode TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  brand TEXT,
+  score INTEGER,
+  product_json TEXT NOT NULL,
+  scanned_at TEXT NOT NULL
+);
 
 INSERT OR IGNORE INTO user_settings (id, target_calories, target_protein, target_carbs, target_fats)
 VALUES (1, 2500, 160, 270, 75);
@@ -784,7 +793,7 @@ export async function prepareDatabaseFileForExport(): Promise<string> {
 
 export async function exportAllAsJson(): Promise<Record<string, unknown>> {
   const db = await getDb();
-  const [settings, workouts, workout_sets, nutrition_logs, routine_templates, daily_steps, health_activities, saved_dishes, custom_foods, shopping_items, meal_plan] =
+  const [settings, workouts, workout_sets, nutrition_logs, routine_templates, daily_steps, health_activities, saved_dishes, custom_foods, shopping_items, meal_plan, scanned_products] =
     await Promise.all([
     db.getAllAsync('SELECT * FROM user_settings'),
     db.getAllAsync('SELECT * FROM workouts ORDER BY date ASC, id ASC'),
@@ -797,11 +806,48 @@ export async function exportAllAsJson(): Promise<Record<string, unknown>> {
     db.getAllAsync('SELECT * FROM custom_foods ORDER BY id ASC'),
     db.getAllAsync('SELECT * FROM shopping_items ORDER BY id ASC'),
     db.getAllAsync('SELECT * FROM meal_plan ORDER BY date ASC, id ASC'),
+    db.getAllAsync('SELECT barcode, name, brand, score, scanned_at FROM scanned_products ORDER BY scanned_at ASC'),
   ]);
   return {
     app: 'FitTracker',
     schema_version: SCHEMA_VERSION,
     exported_at: new Date().toISOString(),
-    tables: { user_settings: settings, workouts, workout_sets, nutrition_logs, routine_templates, daily_steps, health_activities, saved_dishes, custom_foods, shopping_items, meal_plan },
+    tables: { user_settings: settings, workouts, workout_sets, nutrition_logs, routine_templates, daily_steps, health_activities, saved_dishes, custom_foods, shopping_items, meal_plan, scanned_products },
   };
+}
+
+// --- Produits scannés (code-barres, Open Food Facts) -------------------------
+
+export interface ScannedRow {
+  barcode: string;
+  name: string;
+  brand: string | null;
+  score: number | null;
+  product_json: string;
+  scanned_at: string;
+}
+
+export async function saveScannedProduct(barcode: string, name: string, brand: string | null, score: number | null, productJson: string) {
+  const db = await getDb();
+  await db.runAsync(
+    `INSERT INTO scanned_products (barcode, name, brand, score, product_json, scanned_at) VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(barcode) DO UPDATE SET name = excluded.name, brand = excluded.brand, score = excluded.score,
+       product_json = excluded.product_json, scanned_at = excluded.scanned_at`,
+    [barcode, name, brand, score, productJson, new Date().toISOString()]
+  );
+}
+
+export async function getScannedProduct(barcode: string): Promise<ScannedRow | null> {
+  const db = await getDb();
+  return (await db.getFirstAsync<ScannedRow>('SELECT * FROM scanned_products WHERE barcode = ?', [barcode])) ?? null;
+}
+
+export async function getScannedProducts(limit = 30): Promise<ScannedRow[]> {
+  const db = await getDb();
+  return db.getAllAsync<ScannedRow>('SELECT * FROM scanned_products ORDER BY scanned_at DESC LIMIT ?', [limit]);
+}
+
+export async function deleteScannedProduct(barcode: string) {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM scanned_products WHERE barcode = ?', [barcode]);
 }

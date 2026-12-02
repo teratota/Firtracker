@@ -94,6 +94,17 @@ Estimation : `kcal = MET × poids (kg) × durée (h)`, MET du **2024 Adult Compe
 défaut), car les MET du Compendium incluent la récupération. Course/marche/vélo hors bibliothèque : ≈ 1 / 0,5 / 0,3
 kcal par kg et par km. Ce sont des estimations (±20-30 %), pas des mesures.
 
+## Scanner de codes-barres
+- Lecture des EAN-13 / EAN-8 / UPC avec `expo-camera` (ML Kit sur Android), clé de contrôle vérifiée ;
+  saisie manuelle possible.
+- Fiche produit via **Open Food Facts** (`src/nutrition/openFoodFacts.ts`) : seule fonction qui nécessite Internet ;
+  chaque produit scanné est gardé en base (`scanned_products`) et reste consultable hors-ligne.
+- **Note santé /100** (`src/nutrition/healthScore.ts`) : 60 pts nutrition (points du Nutri-Score, recalculés si
+  absents), 30 pts additifs (liste des additifs controversés, un additif « à éviter » plafonne à 49), 10 pts bio.
+  Défauts / qualités selon les seuils « feux tricolores ». Test : `node --experimental-strip-types scripts/test-health-score.ts`.
+- Depuis la fiche : ajout au journal (quantité, repas), à Mes aliments ou à la liste de courses ; produit inconnu →
+  photo de l'étiquette.
+
 ## Mascotte et thème
 - **20 mascottes** (tigre, panda, koala, chat, rhinocéros, crocodile, requin, panda roux, loup, raton laveur, ours, singe,
   lapin, lion, shiba, renard, pingouin, hibou, écureuil, grenouille) vectorisées en SVG

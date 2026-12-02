@@ -1,0 +1,8 @@
+import { computeHealthScore } from '../src/nutrition/healthScore.ts';
+import { parseOffProduct, isValidBarcode } from '../src/nutrition/openFoodFacts.ts';
+const nutella = parseOffProduct('3017624010701', { product_name_fr: 'Nutella', brands: 'Ferrero', nutriments: { 'energy-kcal_100g': 539, sugars_100g: 56.3, 'saturated-fat_100g': 10.6, salt_100g: 0.107, proteins_100g: 6.3, fat_100g: 30.9, carbohydrates_100g: 57.5 }, nutriscore_grade: 'e', nutriscore_score: 26, nova_group: 4, additives_tags: ['en:e322'], categories_tags: ['en:spreads'] });
+const water = parseOffProduct('3274080005003', { product_name: 'Cristaline', nutriments: { 'energy-kcal_100g': 0, salt_100g: 0.01, sugars_100g: 0, 'saturated-fat_100g': 0 }, nutriscore_grade: 'a', nutriscore_score: 0, nova_group: 1, categories_tags: ['en:beverages', 'en:waters', 'en:spring-waters'] });
+const ham = parseOffProduct('1', { product_name: 'Jambon', nutriments: { 'energy-kcal_100g': 115, sugars_100g: 0.5, 'saturated-fat_100g': 1.2, salt_100g: 1.9, proteins_100g: 20 }, nutriscore_grade: 'd', nutriscore_score: 12, nova_group: 3, additives_tags: ['en:e250', 'en:e301'] });
+const oats = parseOffProduct('2', { product_name: 'Flocons d’avoine bio', nutriments: { 'energy-kcal_100g': 372, sugars_100g: 1, 'saturated-fat_100g': 1.3, salt_100g: 0.01, proteins_100g: 13, fiber_100g: 10 }, nova_group: 1, labels_tags: ['en:organic'] });
+for (const p of [nutella, water, ham, oats]) { const s = computeHealthScore(p); console.log(p.name, s.score, s.label, s.nutrition, s.additivesScore, s.negatives.map(x=>x.label).join('|'), '/', s.positives.map(x=>x.label).join('|')); }
+console.log(isValidBarcode('3017624010701'), isValidBarcode('3017624010702'), isValidBarcode('3274080005003'));

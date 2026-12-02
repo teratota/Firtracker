@@ -2,14 +2,14 @@
   "expo": {
     "name": "FitTracker",
     "slug": "fittracker",
-    "version": "1.8.0",
+    "version": "1.9.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "backgroundColor": "#0f172a",
     "newArchEnabled": true,
     "android": {
       "package": "com.fittracker.app",
-      "versionCode": 10,
+      "versionCode": 11,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0f172a"
@@ -33,6 +33,14 @@
         {
           "photosPermission": "FitTracker utilise tes photos pour reconnaître les plats et calculer leurs nutriments.",
           "cameraPermission": "FitTracker utilise l'appareil photo pour reconnaître les plats et calculer leurs nutriments."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "FitTracker utilise l’appareil photo pour scanner les codes-barres des produits.",
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
         }
       ],
       "react-native-fast-tflite",

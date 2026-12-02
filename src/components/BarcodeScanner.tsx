@@ -1,0 +1,572 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import {
+  addNutritionLog,
+  addShoppingItem,
+  getScannedProduct,
+  saveCustomFood,
+  saveScannedProduct,
+} from '../db/database';
+import { computeHealthScore, HealthScore, NUTRISCORE_COLORS } from '../nutrition/healthScore';
+import { fetchOffProduct, isValidBarcode, OffError, OffProduct } from '../nutrition/openFoodFacts';
+import { aisleFor } from '../shopping/aisles';
+import { alpha, colors, radius, spacing } from '../theme';
+import { MEAL_TYPES, MealType } from '../types';
+import { todayISO } from '../utils/format';
+import { Button, Chip, Field } from './ui';
+
+interface Props {
+  visible: boolean;
+  /** Ouvre directement la fiche d'un produit déjà scanné. */
+  initialCode?: string | null;
+  onClose: () => void;
+  onChanged: () => void;
+  /** Produit introuvable : bascule vers la photo du tableau nutritionnel. */
+  onLabelFallback?: () => void;
+}
+
+type Phase =
+  | { kind: 'scan' }
+  | { kind: 'loading'; code: string }
+  | { kind: 'product'; product: OffProduct; score: HealthScore; cachedAt?: string }
+  | { kind: 'error'; code: string; notFound: boolean; message: string };
+
+const mealForNow = (): MealType => {
+  const h = new Date().getHours();
+  return h < 10 ? 'Petit-déj' : h < 15 ? 'Déjeuner' : h < 18 ? 'Collation' : 'Dîner';
+};
+const f1 = (n: number) => (Math.round(n * 10) / 10).toString().replace('.', ',');
+
+export default function BarcodeScanner({ visible, initialCode, onClose, onChanged, onLabelFallback }: Props) {
+  const [permission, requestPermission] = useCameraPermissions();
+  const [phase, setPhase] = useState<Phase>({ kind: 'scan' });
+  const [torch, setTorch] = useState(false);
+  const [manual, setManual] = useState('');
+  const handled = useRef(false);
+
+  const lookup = useCallback(async (code: string, forceNetwork = false) => {
+    handled.current = true;
+    setPhase({ kind: 'loading', code });
+    const cached = await getScannedProduct(code).catch(() => null);
+    if (cached && !forceNetwork) {
+      try {
+        const product: OffProduct = JSON.parse(cached.product_json);
+        setPhase({ kind: 'product', product, score: computeHealthScore(product), cachedAt: cached.scanned_at });
+        await saveScannedProduct(code, product.name, product.brand, cached.score, cached.product_json);
+        return;
+      } catch {
+        // cache illisible : on retente en ligne
+      }
+    }
+    try {
+      const product = await fetchOffProduct(code);
+      const score = computeHealthScore(product);
+      await saveScannedProduct(code, product.name, product.brand, score.score, JSON.stringify(product));
+      setPhase({ kind: 'product', product, score });
+    } catch (e) {
+      const notFound = e instanceof OffError && e.kind === 'notfound';
+      setPhase({
+        kind: 'error',
+        code,
+        notFound,
+        message: notFound
+          ? 'Ce produit n’est pas encore dans Open Food Facts.'
+          : 'Impossible de joindre Open Food Facts. Vérifie ta connexion (les produits déjà scannés restent disponibles hors-ligne).',
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!visible) return;
+    handled.current = false;
+    setTorch(false);
+    setManual('');
+    if (initialCode) lookup(initialCode);
+    else setPhase({ kind: 'scan' });
+  }, [visible, initialCode, lookup]);
+
+  useEffect(() => {
+    if (visible && !initialCode && permission && !permission.granted && permission.canAskAgain) requestPermission();
+  }, [visible, initialCode, permission, requestPermission]);
+
+  const onScanned = ({ data }: { data: string }) => {
+    if (handled.current) return;
+    const code = data.replace(/\D/g, '');
+    if (!isValidBarcode(code)) return; // lecture partielle : on attend la suivante
+    lookup(code);
+  };
+
+  const submitManual = () => {
+    const code = manual.replace(/\D/g, '');
+    if (!isValidBarcode(code)) {
+      Alert.alert('Code invalide', 'Saisis les 8 ou 13 chiffres sous le code-barres.');
+      return;
+    }
+    lookup(code);
+  };
+
+  const rescan = () => {
+    handled.current = false;
+    setPhase({ kind: 'scan' });
+  };
+
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+      <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+        <View style={styles.header}>
+          <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="Fermer">
+            <Ionicons name="close" size={26} color={colors.text} />
+          </Pressable>
+          <Text style={styles.title}>Scanner un produit</Text>
+          {phase.kind === 'scan' ? (
+            <Pressable onPress={() => setTorch((t) => !t)} hitSlop={12} accessibilityLabel="Lampe">
+              <Ionicons name={torch ? 'flashlight' : 'flashlight-outline'} size={24} color={colors.text} />
+            </Pressable>
+          ) : (
+            <Pressable onPress={rescan} hitSlop={12} accessibilityLabel="Scanner un autre produit">
+              <Ionicons name="barcode-outline" size={26} color={colors.accent} />
+            </Pressable>
+          )}
+        </View>
+
+        {phase.kind === 'scan' ? (
+          <ScrollView contentContainerStyle={styles.scanBody} keyboardShouldPersistTaps="handled">
+            <View style={styles.cameraBox}>
+              {permission?.granted ? (
+                <CameraView
+                  style={StyleSheet.absoluteFill}
+                  facing="back"
+                  enableTorch={torch}
+                  barcodeScannerSettings={{ barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e'] }}
+                  onBarcodeScanned={onScanned}
+                />
+              ) : (
+                <View style={styles.noCam}>
+                  <Ionicons name="camera-outline" size={40} color={colors.textDim} />
+                  <Text style={styles.noCamText}>Autorise l’appareil photo pour scanner les codes-barres.</Text>
+                  <Button label="Autoriser" small onPress={requestPermission} style={{ marginTop: spacing.sm }} />
+                </View>
+              )}
+              <View pointerEvents="none" style={styles.frame}>
+                <View style={[styles.corner, styles.tl]} />
+                <View style={[styles.corner, styles.tr]} />
+                <View style={[styles.corner, styles.bl]} />
+                <View style={[styles.corner, styles.br]} />
+                <View style={styles.laser} />
+              </View>
+            </View>
+            <Text style={styles.hint}>Vise le code-barres de l’emballage : la fiche s’ouvre toute seule.</Text>
+            <View style={styles.manualRow}>
+              <Field
+                label="Ou saisis le code"
+                value={manual}
+                onChangeText={setManual}
+                keyboardType="number-pad"
+                placeholder="3017624010701"
+                containerStyle={styles.flex}
+                onSubmitEditing={submitManual}
+              />
+              <Button label="Chercher" onPress={submitManual} style={styles.manualBtn} />
+            </View>
+            <Text style={styles.source}>Données : Open Food Facts (base ouverte, licence ODbL)</Text>
+          </ScrollView>
+        ) : phase.kind === 'loading' ? (
+          <View style={styles.center}>
+            <ActivityIndicator size="large" color={colors.accent} />
+            <Text style={styles.hint}>Recherche du produit {phase.code}…</Text>
+          </View>
+        ) : phase.kind === 'error' ? (
+          <View style={styles.center}>
+            <Ionicons name={phase.notFound ? 'help-circle-outline' : 'cloud-offline-outline'} size={56} color={colors.textDim} />
+            <Text style={styles.errTitle}>{phase.notFound ? 'Produit inconnu' : 'Hors connexion'}</Text>
+            <Text style={styles.errText}>{phase.message}</Text>
+            <Text style={styles.errCode}>Code {phase.code}</Text>
+            {phase.notFound && onLabelFallback ? (
+              <Button label="📷 Photographier l’étiquette" onPress={onLabelFallback} style={styles.errBtn} />
+            ) : null}
+            {!phase.notFound ? <Button label="Réessayer" onPress={() => lookup(phase.code, true)} style={styles.errBtn} /> : null}
+            <Button label="Scanner un autre produit" variant="secondary" onPress={rescan} style={styles.errBtn} />
+          </View>
+        ) : (
+          <ProductSheet
+            product={phase.product}
+            score={phase.score}
+            cachedAt={phase.cachedAt}
+            onRefresh={() => lookup(phase.product.code, true)}
+            onChanged={onChanged}
+          />
+        )}
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+/* ------------------------------ Fiche produit ------------------------------ */
+
+function ProductSheet({
+  product: p,
+  score: s,
+  cachedAt,
+  onRefresh,
+  onChanged,
+}: {
+  product: OffProduct;
+  score: HealthScore;
+  cachedAt?: string;
+  onRefresh: () => void;
+  onChanged: () => void;
+}) {
+  const [grams, setGrams] = useState(String(p.servingG ? Math.round(p.servingG) : 100));
+  const [meal, setMeal] = useState<MealType>(mealForNow());
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const v = p.per100;
+  const unit = p.isBeverage ? 'ml' : 'g';
+  const g = Number(grams.replace(',', '.'));
+  const k = Number.isFinite(g) && g > 0 ? g / 100 : 0;
+  const shortName = p.brand && !p.name.toLowerCase().includes(p.brand.toLowerCase()) ? `${p.name} (${p.brand})` : p.name;
+  const hasNutrition = v.kcal !== undefined;
+
+  const run = async (what: string, fn: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await fn();
+      setDone(what);
+      onChanged();
+    } catch (e) {
+      Alert.alert('Erreur', String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const logIt = () => {
+    if (!k) {
+      Alert.alert('Quantité', 'Indique une quantité en grammes.');
+      return;
+    }
+    run(`✅ ${Math.round(g)} ${unit} ajoutés au ${meal.toLowerCase()}`, async () => {
+      await addNutritionLog({
+        date: todayISO(),
+        meal_type: meal,
+        food_name: `${shortName} · ${Math.round(g)} ${unit}`,
+        calories: Math.round((v.kcal ?? 0) * k),
+        protein_g: Math.round((v.prot ?? 0) * k * 10) / 10,
+        carbs_g: Math.round((v.gluc ?? 0) * k * 10) / 10,
+        fats_g: Math.round((v.lip ?? 0) * k * 10) / 10,
+      });
+    });
+  };
+
+  const nutriRows: [string, string, number | undefined, number][] = [
+    ['Énergie', 'kcal', v.kcal, 0],
+    ['Matières grasses', 'g', v.lip, 1],
+    ['dont saturées', 'g', v.ags, 1],
+    ['Glucides', 'g', v.gluc, 1],
+    ['dont sucres', 'g', v.sucres, 1],
+    ['Fibres', 'g', v.fibres, 1],
+    ['Protéines', 'g', v.prot, 1],
+    ['Sel', 'g', v.sel, 2],
+  ];
+
+  const riskColor = { eleve: '#E0443E', modere: '#F0932B', faible: '#7CC242' } as const;
+  const riskLabel = { eleve: 'À éviter', modere: 'À limiter', faible: 'Sans risque connu' } as const;
+
+  return (
+    <ScrollView contentContainerStyle={styles.sheet} keyboardShouldPersistTaps="handled">
+      <View style={styles.topRow}>
+        {p.imageUrl ? (
+          <Image source={{ uri: p.imageUrl }} style={styles.photo} resizeMode="contain" />
+        ) : (
+          <View style={[styles.photo, styles.photoEmpty]}>
+            <Ionicons name="image-outline" size={30} color={colors.textDim} />
+          </View>
+        )}
+        <View style={styles.flex}>
+          <Text style={styles.pName} numberOfLines={3}>
+            {p.name}
+          </Text>
+          <Text style={styles.pBrand} numberOfLines={1}>
+            {[p.brand, p.quantity].filter(Boolean).join(' · ') || p.code}
+          </Text>
+          <View style={styles.scoreRow}>
+            <View style={[styles.scoreDot, { backgroundColor: s.color }]} />
+            <Text style={styles.scoreNum}>{s.score}/100</Text>
+          </View>
+          <Text style={[styles.scoreLabel, { color: s.color }]}>{s.label}</Text>
+        </View>
+      </View>
+
+      {/* Jauge */}
+      <View style={styles.gauge}>
+        <View style={[styles.gaugeFill, { width: `${Math.max(3, s.score)}%`, backgroundColor: s.color }]} />
+      </View>
+      <View style={styles.badges}>
+        {p.nutriscoreGrade ? (
+          <View style={styles.nsRow} accessibilityLabel={`Nutri-Score ${p.nutriscoreGrade.toUpperCase()}`}>
+            {['a', 'b', 'c', 'd', 'e'].map((l) => (
+              <View
+                key={l}
+                style={[
+                  styles.nsCell,
+                  { backgroundColor: NUTRISCORE_COLORS[l], opacity: l === p.nutriscoreGrade ? 1 : 0.35 },
+                  l === p.nutriscoreGrade && styles.nsOn,
+                ]}
+              >
+                <Text style={styles.nsText}>{l.toUpperCase()}</Text>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <Text style={styles.badgeMuted}>Nutri-Score non calculé</Text>
+        )}
+        {p.nova ? (
+          <View style={[styles.nova, { backgroundColor: ['#038141', '#FECB02', '#EE8100', '#E63E11'][p.nova - 1] }]}>
+            <Text style={styles.novaText}>NOVA {p.nova}</Text>
+          </View>
+        ) : null}
+      </View>
+      <Text style={styles.breakdown}>
+        Nutrition {s.nutrition}/60 · Additifs {s.additivesScore}/30 · Bio {s.organic ? 10 : 0}/10
+        {s.capped ? ' · plafonnée à 49 (additif à éviter)' : ''}
+        {s.partial ? ' · données incomplètes' : ''}
+      </Text>
+
+      {s.negatives.length ? (
+        <>
+          <Text style={styles.h}>Défauts</Text>
+          {s.negatives.map((pt) => (
+            <View key={pt.label} style={styles.pointRow}>
+              <Ionicons name={pt.icon as any} size={20} color={colors.danger} />
+              <Text style={styles.pointLabel}>{pt.label}</Text>
+              <Text style={styles.pointDetail}>{pt.detail}</Text>
+              <View style={[styles.pointDot, { backgroundColor: colors.danger }]} />
+            </View>
+          ))}
+        </>
+      ) : null}
+      {s.positives.length ? (
+        <>
+          <Text style={styles.h}>Qualités</Text>
+          {s.positives.map((pt) => (
+            <View key={pt.label} style={styles.pointRow}>
+              <Ionicons name={pt.icon as any} size={20} color={colors.success} />
+              <Text style={styles.pointLabel}>{pt.label}</Text>
+              <Text style={styles.pointDetail}>{pt.detail}</Text>
+              <View style={[styles.pointDot, { backgroundColor: colors.success }]} />
+            </View>
+          ))}
+        </>
+      ) : null}
+
+      {s.additives.length ? (
+        <>
+          <Text style={styles.h}>Additifs ({s.additives.length})</Text>
+          {s.additives.map((a) => (
+            <View key={a.code} style={styles.addRow}>
+              <View style={[styles.riskDot, { backgroundColor: riskColor[a.risk] }]} />
+              <Text style={styles.addCode}>{a.code}</Text>
+              <Text style={styles.addName} numberOfLines={1}>
+                {a.name}
+              </Text>
+              <Text style={[styles.addRisk, { color: riskColor[a.risk] }]}>{riskLabel[a.risk]}</Text>
+            </View>
+          ))}
+        </>
+      ) : null}
+
+      {hasNutrition ? (
+        <>
+          <Text style={styles.h}>Pour 100 {unit}</Text>
+          <View style={styles.table}>
+            {nutriRows
+              .filter((r) => r[2] !== undefined)
+              .map(([label, u, val, dec]) => (
+                <View key={label} style={styles.tRow}>
+                  <Text style={[styles.tLabel, label.startsWith('dont') && styles.tSub]}>{label}</Text>
+                  <Text style={styles.tVal}>
+                    {dec === 0 ? Math.round(val!) : (Math.round(val! * 10 ** dec) / 10 ** dec).toString().replace('.', ',')} {u}
+                  </Text>
+                </View>
+              ))}
+          </View>
+        </>
+      ) : (
+        <Text style={styles.breakdown}>Valeurs nutritionnelles absentes de la base pour ce produit.</Text>
+      )}
+
+      {p.ingredients ? (
+        <Pressable onPress={() => setShowAll((x) => !x)}>
+          <Text style={styles.h}>Ingrédients</Text>
+          <Text style={styles.ingr} numberOfLines={showAll ? undefined : 3}>
+            {p.ingredients}
+          </Text>
+          {p.allergens.length ? <Text style={styles.allerg}>Allergènes : {p.allergens.join(', ')}</Text> : null}
+        </Pressable>
+      ) : null}
+
+      {/* Actions */}
+      <View style={styles.actions}>
+        <Text style={styles.h}>Ajouter au journal</Text>
+        <View style={styles.chips}>
+          {MEAL_TYPES.map((m) => (
+            <Chip key={m} label={m} selected={meal === m} onPress={() => setMeal(m)} />
+          ))}
+        </View>
+        <View style={styles.qtyRow}>
+          <Field
+            label={`Quantité (${unit})`}
+            value={grams}
+            onChangeText={setGrams}
+            keyboardType="decimal-pad"
+            containerStyle={styles.qtyField}
+          />
+          <Text style={styles.qtyKcal}>
+            {hasNutrition ? `${Math.round((v.kcal ?? 0) * k)} kcal\n${f1((v.prot ?? 0) * k)}P · ${f1((v.gluc ?? 0) * k)}G · ${f1((v.lip ?? 0) * k)}L` : '—'}
+          </Text>
+        </View>
+        <Button label="Ajouter au journal" onPress={logIt} loading={busy} disabled={!hasNutrition} />
+        <View style={styles.twoBtns}>
+          <Button
+            label="🏷️ Mes aliments"
+            variant="secondary"
+            small
+            style={styles.flex}
+            disabled={!hasNutrition || busy}
+            onPress={() =>
+              run('🏷️ Enregistré dans Mes aliments', async () => {
+                await saveCustomFood(shortName, v, p.servingG ? Math.round(p.servingG) : null);
+              })
+            }
+          />
+          <Button
+            label="🛒 Courses"
+            variant="secondary"
+            small
+            style={styles.flex}
+            disabled={busy}
+            onPress={() =>
+              run('🛒 Ajouté à la liste de courses', async () => {
+                await addShoppingItem(shortName, p.quantity, aisleFor(`${p.name} ${p.categories.join(' ')}`));
+              })
+            }
+          />
+        </View>
+        {done ? <Text style={styles.done}>{done}</Text> : null}
+      </View>
+
+      <Text style={styles.source}>
+        Données Open Food Facts · code {p.code}
+        {cachedAt ? ` · enregistré le ${new Date(cachedAt).toLocaleDateString('fr-FR')}` : ''}
+      </Text>
+      {cachedAt ? <Button label="Actualiser depuis Open Food Facts" variant="ghost" small onPress={onRefresh} /> : null}
+      <Text style={styles.disclaimer}>
+        Note indicative calculée par FitTracker (Nutri-Score, additifs, bio) : utile pour comparer des produits, ce n’est
+        pas un avis médical.
+      </Text>
+    </ScrollView>
+  );
+}
+
+const C = 26;
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.background },
+  flex: { flex: 1 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
+  title: { color: colors.text, fontSize: 18, fontWeight: '800' },
+  scanBody: { padding: spacing.lg, paddingTop: 0 },
+  cameraBox: {
+    height: 320,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    backgroundColor: '#000',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  noCam: { alignItems: 'center', padding: spacing.lg },
+  noCamText: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.sm },
+  frame: { position: 'absolute', width: '78%', height: 150 },
+  corner: { position: 'absolute', width: C, height: C, borderColor: colors.accent },
+  tl: { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4, borderTopLeftRadius: 10 },
+  tr: { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: 10 },
+  bl: { bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4, borderBottomLeftRadius: 10 },
+  br: { bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4, borderBottomRightRadius: 10 },
+  laser: { position: 'absolute', left: 12, right: 12, top: '50%', height: 2, backgroundColor: alpha('#FF3B30', 0.85) },
+  hint: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.md },
+  manualRow: { flexDirection: 'row', alignItems: 'flex-end', marginTop: spacing.lg },
+  manualBtn: { marginLeft: spacing.sm, marginBottom: 2 },
+  source: { color: colors.textDim, fontSize: 11, textAlign: 'center', marginTop: spacing.md },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
+  errTitle: { color: colors.text, fontSize: 20, fontWeight: '800', marginTop: spacing.md },
+  errText: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.sm },
+  errCode: { color: colors.textDim, marginTop: spacing.sm, fontVariant: ['tabular-nums'] },
+  errBtn: { alignSelf: 'stretch', marginTop: spacing.md },
+  sheet: { padding: spacing.lg, paddingTop: 0, paddingBottom: spacing.xl * 2 },
+  topRow: { flexDirection: 'row', alignItems: 'center' },
+  photo: { width: 96, height: 96, borderRadius: radius.md, backgroundColor: '#fff', marginRight: spacing.md },
+  photoEmpty: { backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' },
+  pName: { color: colors.text, fontSize: 18, fontWeight: '800' },
+  pBrand: { color: colors.textMuted, fontSize: 13, marginTop: 2 },
+  scoreRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
+  scoreDot: { width: 16, height: 16, borderRadius: 8, marginRight: 8 },
+  scoreNum: { color: colors.text, fontSize: 22, fontWeight: '900' },
+  scoreLabel: { fontSize: 14, fontWeight: '800', marginTop: 1 },
+  gauge: { height: 8, borderRadius: 4, backgroundColor: colors.cardAlt, marginTop: spacing.md, overflow: 'hidden' },
+  gaugeFill: { height: '100%', borderRadius: 4 },
+  badges: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.md },
+  nsRow: { flexDirection: 'row', alignItems: 'center', marginRight: spacing.md },
+  nsCell: { width: 24, height: 28, alignItems: 'center', justifyContent: 'center' },
+  nsOn: { width: 32, height: 38, borderRadius: 6, borderWidth: 2, borderColor: '#fff' },
+  nsText: { color: '#fff', fontWeight: '900', fontSize: 15 },
+  badgeMuted: { color: colors.textDim, fontSize: 12, marginRight: spacing.md },
+  nova: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 6 },
+  novaText: { color: '#fff', fontWeight: '900', fontSize: 13 },
+  breakdown: { color: colors.textDim, fontSize: 11, marginTop: spacing.sm },
+  h: { color: colors.text, fontSize: 16, fontWeight: '800', marginTop: spacing.lg, marginBottom: spacing.sm },
+  pointRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  pointLabel: { color: colors.text, fontSize: 15, flex: 1, marginLeft: spacing.sm },
+  pointDetail: { color: colors.textMuted, fontSize: 13, marginRight: spacing.sm },
+  pointDot: { width: 10, height: 10, borderRadius: 5 },
+  addRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 7 },
+  riskDot: { width: 10, height: 10, borderRadius: 5, marginRight: 8 },
+  addCode: { color: colors.text, fontWeight: '800', width: 58 },
+  addName: { color: colors.textMuted, flex: 1 },
+  addRisk: { fontSize: 12, fontWeight: '700', marginLeft: 6 },
+  table: { backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, paddingHorizontal: spacing.md },
+  tRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  tLabel: { color: colors.text },
+  tSub: { color: colors.textMuted, paddingLeft: spacing.md },
+  tVal: { color: colors.text, fontWeight: '700' },
+  ingr: { color: colors.textMuted, fontSize: 13, lineHeight: 18 },
+  allerg: { color: colors.warning, fontSize: 12, marginTop: 6, fontWeight: '700' },
+  actions: { marginTop: spacing.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: spacing.sm },
+  qtyRow: { flexDirection: 'row', alignItems: 'flex-end', marginBottom: spacing.sm },
+  qtyField: { width: 130, marginRight: spacing.md },
+  qtyKcal: { color: colors.textMuted, fontSize: 13, flex: 1, marginBottom: 6 },
+  twoBtns: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
+  done: { color: colors.success, fontWeight: '700', marginTop: spacing.sm, textAlign: 'center' },
+  disclaimer: { color: colors.textDim, fontSize: 11, textAlign: 'center', marginTop: spacing.sm, lineHeight: 15 },
+});

@@ -377,6 +377,43 @@ def s_label():
             LOG.append(f'ERR etiquette {n}: {e}')
 
 
+def enter_barcode(code):
+    n = find('3017624010701') or find('Ou saisis le code')
+    if not n:
+        raise RuntimeError('champ code-barres introuvable')
+    dy = 0 if n[0].startswith('3017') else 90
+    adb('shell', 'input', 'tap', str(n[1]), str(n[2] + dy))
+    time.sleep(1)
+    type_text(code)
+    hide_keyboard()
+    tap('^Chercher$', wait=7)
+
+
+def s_codebarre():
+    reset()
+    swipe_top()
+    tab('Nutrition')
+    tap('Scanner un code-barres', wait=3)
+    shot('35-scan-camera')
+    enter_barcode('3017624010701')  # Nutella
+    shot('36-produit-nutella')
+    swipe_up(0.6)
+    shot('37-produit-details')
+    swipe_up(0.8)
+    shot('38-produit-actions')
+    tap('^Ajouter au journal$', pick='last', wait=2)
+    tap('Scanner un autre produit', wait=2)
+    enter_barcode('3274080005003')  # eau Cristaline
+    shot('39-produit-eau')
+    tap('Scanner un autre produit', wait=2)
+    enter_barcode('3175680011480')  # flocons d'avoine
+    shot('40-produit-3')
+    reset()
+    swipe_top()
+    swipe_up(0.35)
+    shot('41-historique-scans')
+
+
 def s_planning():
     reset()
     swipe_top()
@@ -464,6 +501,7 @@ step('entrainement', s_entrainement)
 step('nutrition', s_nutrition)
 step('photo', s_photo)
 step('etiquette', s_label)
+step('codebarre', s_codebarre)
 step('planning', s_planning)
 step('courses', s_courses)
 step('reglages', s_reglages)
