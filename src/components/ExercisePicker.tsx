@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: 'transparent',
     padding: spacing.md,
     marginBottom: spacing.sm,
   },

@@ -14,12 +14,13 @@ import MealsScreen from './src/screens/MealsScreen';
 import { Button } from './src/components/ui';
 import { colors, isLight, readSplashEnabled } from './src/theme';
 import StartupSplash from './src/components/StartupSplash';
+import FloatingTabBar from './src/components/FloatingTabBar';
 import { MascotCelebrationHost } from './src/components/MascotCelebration';
 
 type TabParamList = {
   Dashboard: undefined;
   Workouts: undefined;
-  Nutrition: undefined;
+  Nutrition: { scan?: number } | undefined;
   Shopping: undefined;
   Settings: undefined;
 };
@@ -98,6 +99,7 @@ export default function App() {
       <NavigationContainer theme={navTheme}>
         <Tab.Navigator
           initialRouteName="Dashboard"
+          tabBar={(props) => <FloatingTabBar {...props} />}
           screenOptions={({ route }) => ({
             headerShown: false,
             tabBarActiveTintColor: colors.accent,
@@ -116,7 +118,7 @@ export default function App() {
             ),
           })}
         >
-          <Tab.Screen name="Dashboard" component={DashboardScreen} options={{ title: "Aujourd'hui" }} />
+          <Tab.Screen name="Dashboard" component={DashboardScreen} options={{ title: 'Accueil' }} />
           <Tab.Screen name="Workouts" component={WorkoutsScreen} options={{ title: 'Séances' }} />
           <Tab.Screen name="Nutrition" component={NutritionScreen} options={{ title: 'Nutrition' }} />
           <Tab.Screen name="Shopping" component={MealsScreen} options={{ title: 'Repas' }} />

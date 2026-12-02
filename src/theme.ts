@@ -34,13 +34,13 @@ export const ACCENTS: { key: string; name: string; dark: string; light: string }
 
 const BASES: Record<ThemeMode, Record<string, string>> = {
   dark: {
-    background: '#0f172a',
-    card: '#1e293b',
-    cardAlt: '#273449',
-    border: '#334155',
-    text: '#f1f5f9',
-    textMuted: '#94a3b8',
-    textDim: '#64748b',
+    background: '#101416',
+    card: '#1b1d21',
+    cardAlt: '#2a2c31',
+    border: '#2e3136',
+    text: '#f5f5f7',
+    textMuted: '#b4b7bd',
+    textDim: '#7d8188',
     success: '#22c55e',
     warning: '#f59e0b',
     danger: '#ef4444',
@@ -49,9 +49,9 @@ const BASES: Record<ThemeMode, Record<string, string>> = {
   },
   amoled: {
     background: '#000000',
-    card: '#0e0e11',
-    cardAlt: '#1b1b20',
-    border: '#2a2a31',
+    card: '#141416',
+    cardAlt: '#232327',
+    border: '#26262b',
     text: '#f5f5f5',
     textMuted: '#a1a1aa',
     textDim: '#71717a',
@@ -62,13 +62,13 @@ const BASES: Record<ThemeMode, Record<string, string>> = {
     fats: '#a78bfa',
   },
   light: {
-    background: '#f1f5f9',
+    background: '#f4f4f6',
     card: '#ffffff',
-    cardAlt: '#e2e8f0',
-    border: '#cbd5e1',
-    text: '#0f172a',
-    textMuted: '#475569',
-    textDim: '#94a3b8',
+    cardAlt: '#ebebef',
+    border: '#e1e1e6',
+    text: '#111114',
+    textMuted: '#55575e',
+    textDim: '#8e9097',
     success: '#16a34a',
     warning: '#d97706',
     danger: '#dc2626',
@@ -122,6 +122,14 @@ export function buildColors(p: ThemePrefs) {
     successSoft: alpha(base.success, 0.12),
     warningSoft: alpha(base.warning, 0.12),
     overlay: p.mode === 'light' ? 'rgba(15,23,42,0.45)' : 'rgba(0,0,0,0.6)',
+    /** Halo d'ambiance en haut des écrans (façon Samsung Health) : doré + accent. */
+    glowWarm: p.mode === 'light' ? '#E8B04A' : '#B8861F',
+    glowWarmOpacity: p.mode === 'light' ? 0.35 : p.mode === 'amoled' ? 0.4 : 0.55,
+    glowAccent: accent,
+    glowBase: p.mode === 'light' ? '#cfe3dc' : '#1d3a33',
+    /** Barre d'onglets flottante. */
+    tabBar: p.mode === 'light' ? 'rgba(255,255,255,0.94)' : p.mode === 'amoled' ? 'rgba(28,28,31,0.95)' : 'rgba(38,40,44,0.95)',
+    tabActive: p.mode === 'light' ? 'rgba(17,17,20,0.08)' : 'rgba(255,255,255,0.13)',
   };
 }
 
@@ -158,9 +166,9 @@ export const spacing = {
 };
 
 export const radius = {
-  sm: 8,
-  md: 12,
-  lg: 16,
+  sm: 12,
+  md: 18,
+  lg: 28,
   pill: 999,
 };
 

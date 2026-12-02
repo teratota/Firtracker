@@ -84,6 +84,7 @@ export default function DashboardScreen() {
         style={styles.coach}
       />
       <Card>
+        <Text style={styles.cardTitle}>Nourriture</Text>
         <View style={styles.kcalRow}>
           <View>
             <Text style={styles.kcalBig}>{Math.round(totals.calories)}</Text>
@@ -179,11 +180,12 @@ export default function DashboardScreen() {
 
 const styles = StyleSheet.create({
   coach: { marginBottom: spacing.md },
+  cardTitle: { color: colors.text, fontSize: 17, fontWeight: '500', marginBottom: spacing.lg },
   kcalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
-  kcalBig: { color: colors.text, fontSize: 40, fontWeight: '800' },
-  kcalLabel: { color: colors.textMuted, fontSize: 13 },
+  kcalBig: { color: colors.text, fontSize: 60, fontWeight: '700', letterSpacing: -1 },
+  kcalLabel: { color: colors.textMuted, fontSize: 16 },
   kcalRight: { alignItems: 'flex-end' },
-  kcalRemaining: { fontSize: 26, fontWeight: '800' },
+  kcalRemaining: { fontSize: 34, fontWeight: '700' },
   summary: { color: colors.textMuted, fontSize: 13 },
   footer: { color: colors.textDim, fontSize: 12, textAlign: 'center', marginTop: spacing.md },
 });

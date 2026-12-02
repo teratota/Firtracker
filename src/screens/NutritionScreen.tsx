@@ -1,6 +1,6 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useRoute } from '@react-navigation/native';
 import {
   addNutritionLog,
   deleteNutritionLog,
@@ -96,6 +96,12 @@ export default function NutritionScreen() {
   const [customFoods, setCustomFoods] = useState<CustomFood[]>([]);
   const [scanned, setScanned] = useState<ScannedRow[]>([]);
   const [barcode, setBarcode] = useState<{ code: string | null } | null>(null);
+  const route = useRoute<any>();
+  // Bouton rond de la barre d'onglets : ouvre directement le scanner.
+  const scanRequest: number | undefined = route.params?.scan;
+  useEffect(() => {
+    if (scanRequest) setBarcode({ code: null });
+  }, [scanRequest]);
   const [scanner, setScanner] = useState<{ food: CustomFood | null; start: 'camera' | null } | null>(null);
   const [composer, setComposer] = useState<{ draft: DishDraft | null; photo: 'camera' | 'library' | null } | null>(
     null
@@ -517,7 +523,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: 'transparent',
     padding: spacing.md,
     alignItems: 'flex-start',
   },
@@ -533,7 +539,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: 'transparent',
     padding: spacing.md,
     marginBottom: spacing.sm,
   },
@@ -543,7 +549,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: 'transparent',
     padding: spacing.md,
     marginBottom: spacing.sm,
   },

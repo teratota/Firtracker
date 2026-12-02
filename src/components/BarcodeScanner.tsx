@@ -571,7 +571,7 @@ const styles = StyleSheet.create({
   addCode: { color: colors.text, fontWeight: '800', width: 58 },
   addName: { color: colors.textMuted, flex: 1 },
   addRisk: { fontSize: 12, fontWeight: '700', marginLeft: 6 },
-  table: { backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, paddingHorizontal: spacing.md },
+  table: { backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: 'transparent', paddingHorizontal: spacing.md },
   tRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

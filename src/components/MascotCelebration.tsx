@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: 'transparent',
     padding: spacing.lg,
   },
   title: { color: colors.text, fontSize: 20, fontWeight: '900', textAlign: 'center', marginTop: spacing.sm },

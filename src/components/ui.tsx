@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -14,6 +15,10 @@ import {
   DimensionValue,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
+import AmbientGlow from './AmbientGlow';
+import { currentMascot } from '../mascots';
 import { colors, radius, spacing } from '../theme';
 import { fmt } from '../utils/format';
 
@@ -28,33 +33,63 @@ interface ScreenProps {
   onRefresh?: () => void;
 }
 
+/** Hauteur réservée en bas pour la barre d'onglets flottante. */
+export const TAB_BAR_SPACE = 120;
+
+/** Avatar en haut à droite (mascotte) : ouvre les Réglages, comme le profil de Samsung Health. */
+function HeaderAvatar() {
+  const nav = useNavigation<any>();
+  const m = currentMascot();
+  return (
+    <Pressable
+      onPress={() => nav.navigate('Settings')}
+      accessibilityLabel="Réglages"
+      hitSlop={8}
+      style={({ pressed }) => [styles.avatar, { opacity: pressed ? 0.7 : 1 }]}
+    >
+      {m.thumb ? (
+        <Image source={m.thumb} style={styles.avatarImg} />
+      ) : (
+        <Ionicons name="person" size={22} color={colors.onAccent} />
+      )}
+    </Pressable>
+  );
+}
+
 export function Screen({ title, subtitle, header, children, refreshing, onRefresh }: ScreenProps) {
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
-      <View style={styles.screenHeader}>
-        <Text style={styles.h1}>{title}</Text>
-        {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-      </View>
-      {header ? <View style={styles.fixedHeader}>{header}</View> : null}
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={
-          onRefresh ? (
-            <RefreshControl
-              refreshing={!!refreshing}
-              onRefresh={onRefresh}
-              tintColor={colors.accent}
-              colors={[colors.accent]}
-              progressBackgroundColor={colors.card}
-            />
-          ) : undefined
-        }
-      >
-        {children}
-      </ScrollView>
-    </SafeAreaView>
+    <View style={styles.screen}>
+      <AmbientGlow />
+      <SafeAreaView edges={['top', 'left', 'right']} style={styles.flex}>
+        <View style={styles.topBar}>
+          <Text style={styles.brand}>FitTracker</Text>
+          <HeaderAvatar />
+        </View>
+        {header ? <View style={styles.fixedHeader}>{header}</View> : null}
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={
+            onRefresh ? (
+              <RefreshControl
+                refreshing={!!refreshing}
+                onRefresh={onRefresh}
+                tintColor={colors.accent}
+                colors={[colors.accent]}
+                progressBackgroundColor={colors.card}
+              />
+            ) : undefined
+          }
+        >
+          <View style={styles.screenHeader}>
+            <Text style={styles.h1}>{title}</Text>
+            {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+          </View>
+          {children}
+        </ScrollView>
+      </SafeAreaView>
+    </View>
   );
 }
 
@@ -95,7 +130,7 @@ interface ButtonProps {
 const variantStyles: Record<Variant, { bg: string; fg: string; border: string }> = {
   primary: { bg: colors.accent, fg: colors.onAccent, border: colors.accent },
   success: { bg: colors.success, fg: colors.onSuccess, border: colors.success },
-  secondary: { bg: colors.cardAlt, fg: colors.text, border: colors.border },
+  secondary: { bg: colors.cardAlt, fg: colors.text, border: colors.cardAlt },
   danger: { bg: 'transparent', fg: colors.danger, border: colors.danger },
   ghost: { bg: 'transparent', fg: colors.accent, border: 'transparent' },
 };
@@ -206,31 +241,51 @@ export function Badge({ label, color = colors.accent }: { label: string; color?:
 
 export const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  screenHeader: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm },
+  flex: { flex: 1 },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.sm,
+  },
+  brand: { color: colors.text, fontSize: 26, fontWeight: '700', letterSpacing: -0.3 },
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  avatarImg: { width: 44, height: 44 },
+  screenHeader: { paddingHorizontal: spacing.sm, paddingTop: spacing.lg, paddingBottom: spacing.lg },
   fixedHeader: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
   scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl * 2 },
-  h1: { color: colors.text, fontSize: 28, fontWeight: '800' },
-  subtitle: { color: colors.textMuted, fontSize: 15, marginTop: 2 },
+  scrollContent: { paddingHorizontal: spacing.lg, paddingBottom: TAB_BAR_SPACE },
+  h1: { color: colors.text, fontSize: 34, fontWeight: '700', letterSpacing: -0.5 },
+  subtitle: { color: colors.textMuted, fontSize: 18, lineHeight: 25, marginTop: spacing.sm },
   card: {
     backgroundColor: colors.card,
     borderRadius: radius.lg,
-    padding: spacing.lg,
+    paddingHorizontal: 22,
+    paddingVertical: 20,
     marginBottom: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   sectionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: spacing.md,
+    marginTop: spacing.lg,
     marginBottom: spacing.sm,
+    paddingHorizontal: spacing.xs,
   },
-  sectionTitle: { color: colors.text, fontSize: 18, fontWeight: '700' },
+  sectionTitle: { color: colors.text, fontSize: 18, fontWeight: '600' },
   empty: { color: colors.textDim, fontStyle: 'italic', paddingVertical: spacing.sm },
   button: {
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
     borderWidth: 1,
     paddingVertical: 12,
     paddingHorizontal: spacing.lg,
@@ -238,7 +293,7 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: 46,
   },
-  buttonSmall: { paddingVertical: 6, paddingHorizontal: spacing.md, minHeight: 34, borderRadius: radius.sm },
+  buttonSmall: { paddingVertical: 6, paddingHorizontal: spacing.md, minHeight: 36, borderRadius: radius.pill },
   buttonText: { fontSize: 15, fontWeight: '700' },
   buttonTextSmall: { fontSize: 13 },
   chip: {
@@ -247,21 +302,21 @@ export const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.cardAlt,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: 'transparent',
     marginRight: spacing.sm,
     marginBottom: spacing.sm,
   },
-  chipSelected: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
+  chipSelected: { backgroundColor: colors.text, borderColor: colors.text },
   chipText: { color: colors.textMuted, fontWeight: '600', fontSize: 14 },
-  chipTextSelected: { color: colors.accent },
+  chipTextSelected: { color: colors.background },
   field: { marginBottom: spacing.sm },
   fieldLabel: { color: colors.textMuted, fontSize: 12, marginBottom: 4, fontWeight: '600' },
   input: {
-    backgroundColor: colors.background,
+    backgroundColor: colors.cardAlt,
     color: colors.text,
     borderRadius: radius.sm,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: 'transparent',
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
     fontSize: 15,
@@ -270,7 +325,7 @@ export const styles = StyleSheet.create({
   progressHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
   progressLabel: { color: colors.text, fontWeight: '700', fontSize: 15 },
   progressValues: { color: colors.textMuted, fontSize: 13 },
-  progressTrack: { height: 10, backgroundColor: colors.background, borderRadius: radius.pill, overflow: 'hidden' },
+  progressTrack: { height: 8, backgroundColor: colors.cardAlt, borderRadius: radius.pill, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: radius.pill },
   badge: { borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2 },
   badgeText: { fontSize: 11, fontWeight: '700' },

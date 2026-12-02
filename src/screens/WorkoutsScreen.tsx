@@ -556,7 +556,7 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: radius.sm,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.background,

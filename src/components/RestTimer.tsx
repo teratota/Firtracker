@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     padding: spacing.md,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: 'transparent',
   },
   containerDone: { borderColor: colors.success },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
