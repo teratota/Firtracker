@@ -38,7 +38,7 @@ export default function AlternativesSection({ product, score, onOpen }: Props) {
         <Ionicons name="swap-horizontal" size={20} color={colors.success} />
         <Text style={styles.title}>Mieux dans le même rayon</Text>
       </View>
-      {product.categoryName ? <Text style={styles.sub}>Catégorie : {product.categoryName}</Text> : null}
+      <Text style={styles.sub}>Produits du même type, nettement mieux notés</Text>
 
       {state === 'loading' ? (
         <View style={styles.center}>
