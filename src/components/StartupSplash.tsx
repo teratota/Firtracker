@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
-import Mascot from './Mascot';
+import MascotView from './MascotView';
+import { resolveMascot } from '../mascots';
 import { colors } from '../theme';
 
 const MIN_DURATION = 2600; // ≈ 2 répétitions complètes
@@ -15,6 +16,7 @@ interface Props {
 export default function StartupSplash({ ready, onDone }: Props) {
   const [minElapsed, setMinElapsed] = useState(false);
   const [reps, setReps] = useState(0);
+  const [mascot] = useState(() => resolveMascot());
   const fade = useRef(new Animated.Value(1)).current;
   const intro = useRef(new Animated.Value(0)).current;
   const pop = useRef(new Animated.Value(1)).current;
@@ -46,7 +48,7 @@ export default function StartupSplash({ ready, onDone }: Props) {
   return (
     <Animated.View style={[StyleSheet.absoluteFill, styles.root, { opacity: fade }]}>
       <Animated.View style={{ opacity: intro, transform: [{ scale: introScale }] }}>
-        <Mascot color={colors.accent} size={220} onRep={onRep} />
+        <MascotView mascot={mascot} color={colors.accent} size={230} onRep={onRep} />
       </Animated.View>
       <View style={styles.repRow}>
         <Animated.Text style={[styles.rep, { transform: [{ scale: pop }] }]}>{reps > 0 ? `×${reps}` : ' '}</Animated.Text>

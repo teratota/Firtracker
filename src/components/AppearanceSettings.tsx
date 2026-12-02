@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { reloadAppAsync } from 'expo';
 import { Ionicons } from '@expo/vector-icons';
-import Mascot from './Mascot';
+import MascotView from './MascotView';
+import { MASCOTS, MOVE_LABEL, RANDOM, mascotById, readMascotPref, saveMascotPref } from '../mascots';
 import { Button, Card, SectionTitle } from './ui';
 import {
   ACCENTS,
@@ -24,6 +25,13 @@ export default function AppearanceSettings() {
   const [draft, setDraft] = useState<ThemePrefs>(themePrefs);
   const [splash, setSplash] = useState(readSplashEnabled());
   const [replay, setReplay] = useState(0);
+  const [mascotPref, setMascotPref] = useState(readMascotPref());
+  const shown = mascotById(mascotPref === RANDOM ? MASCOTS[0].id : mascotPref);
+  const pickMascot = (id: string) => {
+    setMascotPref(id);
+    saveMascotPref(id);
+    setReplay((r) => r + 1);
+  };
   const changed = draft.mode !== themePrefs.mode || draft.accent !== themePrefs.accent;
   const p = buildColors(draft); // couleurs de l'aperçu
 
@@ -64,6 +72,35 @@ export default function AppearanceSettings() {
           })}
         </View>
 
+        <Text style={styles.label}>Mascotte</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.mascots}>
+          {MASCOTS.map((m) => {
+            const on = mascotPref === m.id;
+            return (
+              <Pressable
+                key={m.id}
+                onPress={() => pickMascot(m.id)}
+                accessibilityLabel={`Mascotte ${m.name}`}
+                style={[styles.mascot, { borderColor: on ? colors.accent : colors.border }]}
+              >
+                <MascotView mascot={m} color={colors.accent} size={58} still />
+                <Text style={[styles.mascotName, on && { color: colors.accent }]}>{m.name}</Text>
+              </Pressable>
+            );
+          })}
+          <Pressable
+            onPress={() => pickMascot(RANDOM)}
+            accessibilityLabel="Mascotte surprise"
+            style={[styles.mascot, { borderColor: mascotPref === RANDOM ? colors.accent : colors.border }]}
+          >
+            <Text style={styles.dice}>🎲</Text>
+            <Text style={[styles.mascotName, mascotPref === RANDOM && { color: colors.accent }]}>Surprise</Text>
+          </Pressable>
+        </ScrollView>
+        <Text style={styles.accentName}>
+          {mascotPref === RANDOM ? 'Une mascotte différente à chaque ouverture' : `${shown.name} · ${MOVE_LABEL[shown.move]}`}
+        </Text>
+
         <Text style={styles.label}>Couleur</Text>
         <View style={styles.swatches}>
           {ACCENTS.map((a) => {
@@ -88,7 +125,13 @@ export default function AppearanceSettings() {
         {/* Aperçu en direct */}
         <View style={[styles.preview, { backgroundColor: p.background, borderColor: p.border }]}>
           <Pressable onPress={() => setReplay((r) => r + 1)} accessibilityLabel="Rejouer l’animation">
-            <Mascot key={`${draft.mode}-${draft.accent}-${replay}`} color={p.accent} size={110} maxReps={3} />
+            <MascotView
+              key={`${shown.id}-${draft.mode}-${draft.accent}-${replay}`}
+              mascot={shown}
+              color={p.accent}
+              size={110}
+              maxReps={3}
+            />
           </Pressable>
           <View style={styles.previewRight}>
             <Text style={[styles.previewTitle, { color: p.text }]}>Aujourd'hui</Text>
@@ -113,7 +156,7 @@ export default function AppearanceSettings() {
         <View style={styles.switchRow}>
           <View style={styles.flex}>
             <Text style={styles.switchLabel}>Animation au démarrage</Text>
-            <Text style={styles.hint}>Hali soulève son haltère pendant le chargement.</Text>
+            <Text style={styles.hint}>Ta mascotte s’entraîne pendant le chargement.</Text>
           </View>
           <Switch
             value={splash}
@@ -143,6 +186,10 @@ const styles = StyleSheet.create({
   swatches: { flexDirection: 'row', flexWrap: 'wrap' },
   swatchRing: { borderWidth: 2, borderRadius: radius.pill, padding: 3, marginRight: 6, marginBottom: 6 },
   swatch: { width: 30, height: 30, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  mascots: { marginBottom: spacing.xs, marginHorizontal: -2 },
+  mascot: { borderWidth: 2, borderRadius: radius.md, padding: 4, marginHorizontal: 3, alignItems: 'center', width: 76 },
+  mascotName: { color: colors.text, fontSize: 11, fontWeight: '700', marginTop: 2 },
+  dice: { fontSize: 38, height: 61, lineHeight: 58, textAlign: 'center' },
   accentName: { color: colors.textMuted, fontSize: 12, marginBottom: spacing.md },
   preview: {
     flexDirection: 'row',

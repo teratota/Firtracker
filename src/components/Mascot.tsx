@@ -34,6 +34,7 @@ export default function Mascot({ color, size = 220, onRep, maxReps = Infinity }:
   const reps = useRef(0);
 
   useEffect(() => {
+    if (maxReps <= 0) return;
     let stopped = false;
     const rep = () => {
       if (stopped) return;

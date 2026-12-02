@@ -28,6 +28,17 @@ def adb(*args, check=True, capture=False):
 
 
 def nodes():
+    for attempt in range(3):  # uiautomator échoue parfois (animation, ANR du lanceur)
+        out = _nodes()
+        if out:
+            return out
+        adb('shell', 'input', 'keyevent', '0', check=False)
+        time.sleep(2)
+    return []
+
+
+def _nodes():
+    adb('shell', 'rm', '-f', '/sdcard/ui.xml', check=False)
     adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml', check=False)
     xml = adb('shell', 'cat', '/sdcard/ui.xml', check=False)
     try:
@@ -415,6 +426,20 @@ def s_reglages():
     shot('14-reglages-suite')
 
 
+def s_mascottes():
+    reset()
+    swipe_top()
+    tab('Réglages')
+    time.sleep(4)
+    shot('29-mascottes-choix')
+    for name, delays in (('Lapin', (0.25,)), ('Ours', (0.6,)), ('Grenouille', (1.3,)), ('Shiba', (0.3,))):
+        tap(f'Mascotte {name}', wait=0.01)
+        for i, d in enumerate(delays):
+            time.sleep(d)
+            raw_shot(f'29-mascotte-{name.lower()}')
+        time.sleep(4)
+
+
 def s_theme():
     """Passe en thème Clair + Émeraude, vérifie le redémarrage et le rendu."""
     reset()
@@ -442,6 +467,7 @@ step('etiquette', s_label)
 step('planning', s_planning)
 step('courses', s_courses)
 step('reglages', s_reglages)
+step('mascottes', s_mascottes)
 step('theme', s_theme)
 
 # Erreurs éventuelles de l'appli (plantage natif ou JS).

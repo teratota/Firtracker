@@ -95,6 +95,11 @@ défaut), car les MET du Compendium incluent la récupération. Course/marche/v�
 kcal par kg et par km. Ce sont des estimations (±20-30 %), pas des mesures.
 
 ## Mascotte et thème
+- **10 mascottes** (tigre, panda, koala, ours, singe, lapin, lion, shiba, renard, grenouille) vectorisées en SVG
+  depuis `assets/mascots-src/*.png` avec `scripts/vectorize-mascot.py` (quantification couleur + contours lissés, OpenCV),
+  stockées dans `src/mascots/svg/`. Chacune joue le geste de sa discipline (`src/components/MascotView.tsx`) :
+  haltères, tractions, boxe, course ou yoga, avec ombre et effets (sueur, impact, étincelle).
+  Choix dans Réglages → Apparence (ou « Surprise » : une mascotte au hasard à chaque ouverture).
 - **Hali**, la mascotte, est dessinée en vectoriel (`react-native-svg`) et animée (`Animated`, pilote natif) :
   `src/components/Mascot.tsx`. Elle soulève son haltère à l'ouverture (`StartupSplash.tsx`) et prend la couleur
   d'accent du thème.
