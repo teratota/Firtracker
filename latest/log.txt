@@ -5,7 +5,8 @@ OK  02-accueil-suite
 OK  03-entrainement
 OK  04-seance-calories
 OK  05-bibliotheque-exercices
-ERR entrainement: introuvable : Jambes
+OK  06-bibliotheque-jambes
+OK  07-activites-historique
 OK  08-nutrition
 OK  09-recherche-aliments
 (brocoli non ajouté : introuvable : ^Brocoli, cuit)
