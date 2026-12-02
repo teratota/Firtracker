@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Image, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { reloadAppAsync } from 'expo';
 import { Ionicons } from '@expo/vector-icons';
 import MascotView from './MascotView';
@@ -73,7 +73,7 @@ export default function AppearanceSettings() {
         </View>
 
         <Text style={styles.label}>Mascotte</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.mascots}>
+        <View style={styles.mascots}>
           {MASCOTS.map((m) => {
             const on = mascotPref === m.id;
             return (
@@ -81,22 +81,24 @@ export default function AppearanceSettings() {
                 key={m.id}
                 onPress={() => pickMascot(m.id)}
                 accessibilityLabel={`Mascotte ${m.name}`}
-                style={[styles.mascot, { borderColor: on ? colors.accent : colors.border }]}
+                style={[styles.mascot, { borderColor: on ? colors.accent : 'transparent' }]}
               >
-                <MascotView mascot={m} color={colors.accent} size={58} still />
-                <Text style={[styles.mascotName, on && { color: colors.accent }]}>{m.name}</Text>
+                {m.thumb ? (
+                  <Image source={m.thumb} style={styles.thumb} />
+                ) : (
+                  <MascotView mascot={m} color={colors.accent} size={50} still />
+                )}
               </Pressable>
             );
           })}
           <Pressable
             onPress={() => pickMascot(RANDOM)}
             accessibilityLabel="Mascotte surprise"
-            style={[styles.mascot, { borderColor: mascotPref === RANDOM ? colors.accent : colors.border }]}
+            style={[styles.mascot, { borderColor: mascotPref === RANDOM ? colors.accent : 'transparent' }]}
           >
             <Text style={styles.dice}>🎲</Text>
-            <Text style={[styles.mascotName, mascotPref === RANDOM && { color: colors.accent }]}>Surprise</Text>
           </Pressable>
-        </ScrollView>
+        </View>
         <Text style={styles.accentName}>
           {mascotPref === RANDOM ? 'Une mascotte différente à chaque ouverture' : `${shown.name} · ${MOVE_LABEL[shown.move]}`}
         </Text>
@@ -186,10 +188,10 @@ const styles = StyleSheet.create({
   swatches: { flexDirection: 'row', flexWrap: 'wrap' },
   swatchRing: { borderWidth: 2, borderRadius: radius.pill, padding: 3, marginRight: 6, marginBottom: 6 },
   swatch: { width: 30, height: 30, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  mascots: { marginBottom: spacing.xs, marginHorizontal: -2 },
-  mascot: { borderWidth: 2, borderRadius: radius.md, padding: 4, marginHorizontal: 3, alignItems: 'center', width: 76 },
-  mascotName: { color: colors.text, fontSize: 11, fontWeight: '700', marginTop: 2 },
-  dice: { fontSize: 38, height: 61, lineHeight: 58, textAlign: 'center' },
+  mascots: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: spacing.xs, marginHorizontal: -2 },
+  mascot: { borderWidth: 2, borderRadius: radius.pill, padding: 2, margin: 2 },
+  thumb: { width: 50, height: 50 },
+  dice: { fontSize: 32, width: 50, height: 50, lineHeight: 50, textAlign: 'center' },
   accentName: { color: colors.textMuted, fontSize: 12, marginBottom: spacing.md },
   preview: {
     flexDirection: 'row',

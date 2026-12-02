@@ -23,6 +23,9 @@ const Drawing = memo(function Drawing({ xml, size }: { xml: string; size: number
 /** Durées d'une répétition par mouvement : [effort, maintien, retour, pause] (ms). */
 const TEMPO: Record<Exclude<MascotMove, 'hali'>, [number, number, number, number]> = {
   curl: [460, 160, 420, 140],
+  press: [520, 240, 460, 160],
+  swing: [420, 120, 420, 60],
+  corde: [170, 20, 150, 10],
   pullup: [560, 220, 480, 160],
   boxe: [150, 90, 230, 260],
   course: [260, 30, 240, 20],
@@ -31,6 +34,9 @@ const TEMPO: Record<Exclude<MascotMove, 'hali'>, [number, number, number, number
 
 const EASE_UP: Record<Exclude<MascotMove, 'hali'>, (v: number) => number> = {
   curl: Easing.out(Easing.back(1.5)),
+  press: Easing.out(Easing.back(1.3)),
+  swing: Easing.inOut(Easing.sin),
+  corde: Easing.out(Easing.quad),
   pullup: Easing.out(Easing.cubic),
   boxe: Easing.out(Easing.quad),
   course: Easing.out(Easing.quad),
@@ -39,6 +45,9 @@ const EASE_UP: Record<Exclude<MascotMove, 'hali'>, (v: number) => number> = {
 
 const EASE_DOWN: Record<Exclude<MascotMove, 'hali'>, (v: number) => number> = {
   curl: Easing.inOut(Easing.quad),
+  press: Easing.inOut(Easing.quad),
+  swing: Easing.inOut(Easing.sin),
+  corde: Easing.in(Easing.quad),
   pullup: Easing.inOut(Easing.quad),
   boxe: Easing.out(Easing.back(2)),
   course: Easing.in(Easing.quad),
@@ -79,9 +88,10 @@ function AnimalMascot({ mascot, size, onRep, maxReps }: { mascot: MascotDef; siz
       ]).start(({ finished }) => {
         if (!finished || stopped) return;
         reps.current += 1;
-        // Course : une « répétition » comptée toutes les 2 foulées.
-        if (move !== 'course' || reps.current % 2 === 0) onRep?.(move === 'course' ? reps.current / 2 : reps.current);
-        if (reps.current >= (move === 'course' ? maxReps * 2 : maxReps)) return;
+        // Course / corde : une « répétition » comptée toutes les 2 foulées ou sauts.
+        const per = move === 'course' || move === 'corde' ? 2 : 1;
+        if (reps.current % per === 0) onRep?.(reps.current / per);
+        if (reps.current >= maxReps * per) return;
         rep();
       });
     };
@@ -107,6 +117,30 @@ function AnimalMascot({ mascot, size, onRep, maxReps }: { mascot: MascotDef; siz
         { scaleY: p.interpolate({ inputRange: [0, 1], outputRange: [1, 1.03] }) },
       ];
       shadowScale = p.interpolate({ inputRange: [0, 1], outputRange: [1, 0.9] });
+      break;
+    case 'press':
+      transform = [
+        { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [0, -0.06 * s] }) },
+        { scaleY: p.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.97, 1.03, 1.05] }) },
+        { scaleX: p.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1.02, 0.99, 0.98] }) },
+      ];
+      shadowScale = p.interpolate({ inputRange: [0, 1], outputRange: [1, 0.85] });
+      break;
+    case 'swing':
+      origin = '50% 15%';
+      transform = [
+        { rotate: signed.interpolate({ inputRange: [-1, 0, 1], outputRange: ['-7deg', '0deg', '7deg'] }) },
+        { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [0, -0.02 * s] }) },
+      ];
+      shadowScale = p.interpolate({ inputRange: [0, 1], outputRange: [1, 0.92] });
+      break;
+    case 'corde':
+      transform = [
+        { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [0, -0.055 * s] }) },
+        { scaleY: p.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0.95, 1, 1.01] }) },
+        { scaleX: p.interpolate({ inputRange: [0, 0.15, 1], outputRange: [1.04, 1, 1] }) },
+      ];
+      shadowScale = p.interpolate({ inputRange: [0, 1], outputRange: [1, 0.75] });
       break;
     case 'pullup':
       transform = [
@@ -198,12 +232,14 @@ function AnimalMascot({ mascot, size, onRep, maxReps }: { mascot: MascotDef; siz
 
   return (
     <View style={{ width: s, height: s * 1.06 }}>
+      {maxReps > 0 ? (
       <Animated.View
         style={[
           styles.shadow,
           { width: s * 0.56, height: s * 0.06, left: s * 0.22, top: s * 0.98, transform: [{ scaleX: shadowScale }] },
         ]}
       />
+      ) : null}
       <Animated.View style={{ width: s, height: s, transformOrigin: origin, transform }}>
         <Drawing xml={xml} size={s} />
       </Animated.View>

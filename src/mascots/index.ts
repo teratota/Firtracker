@@ -1,7 +1,8 @@
 import { Storage } from 'expo-sqlite/kv-store';
 
 /** Type de mouvement joué par la mascotte. */
-export type MascotMove = 'curl' | 'pullup' | 'boxe' | 'course' | 'yoga' | 'hali';
+/** Type de mouvement joué par la mascotte. */
+export type MascotMove = 'curl' | 'press' | 'swing' | 'pullup' | 'boxe' | 'course' | 'corde' | 'yoga' | 'hali';
 
 export interface MascotDef {
   id: string;
@@ -9,27 +10,42 @@ export interface MascotDef {
   move: MascotMove;
   /** Contenu SVG (chargé à la demande). */
   svg?: () => string;
+  /** Vignette PNG légère pour le sélecteur. */
+  thumb?: number;
 }
 
 export const MASCOTS: MascotDef[] = [
-  { id: 'tigre', name: 'Tigre', move: 'curl', svg: () => require('./svg/tigre').default },
-  { id: 'panda', name: 'Panda', move: 'curl', svg: () => require('./svg/panda').default },
-  { id: 'koala', name: 'Koala', move: 'curl', svg: () => require('./svg/koala').default },
-  { id: 'ours', name: 'Ours', move: 'pullup', svg: () => require('./svg/ours').default },
-  { id: 'singe', name: 'Singe', move: 'pullup', svg: () => require('./svg/singe').default },
-  { id: 'lapin', name: 'Lapin', move: 'boxe', svg: () => require('./svg/lapin').default },
-  { id: 'lion', name: 'Lion', move: 'boxe', svg: () => require('./svg/lion').default },
-  { id: 'shiba', name: 'Shiba', move: 'course', svg: () => require('./svg/shiba_inu').default },
-  { id: 'renard', name: 'Renard', move: 'course', svg: () => require('./svg/renard').default },
-  { id: 'grenouille', name: 'Grenouille', move: 'yoga', svg: () => require('./svg/grenouille').default },
+  { id: 'tigre', name: 'Tigre', move: 'curl', svg: () => require('./svg/tigre').default, thumb: require('../../assets/mascots/tigre.png') },
+  { id: 'panda', name: 'Panda', move: 'curl', svg: () => require('./svg/panda').default, thumb: require('../../assets/mascots/panda.png') },
+  { id: 'koala', name: 'Koala', move: 'curl', svg: () => require('./svg/koala').default, thumb: require('../../assets/mascots/koala.png') },
+  { id: 'chat', name: 'Chat', move: 'curl', svg: () => require('./svg/chat').default, thumb: require('../../assets/mascots/chat.png') },
+  { id: 'rhinoceros', name: 'Rhinocéros', move: 'curl', svg: () => require('./svg/rhinoceros').default, thumb: require('../../assets/mascots/rhinoceros.png') },
+  { id: 'crocodile', name: 'Crocodile', move: 'curl', svg: () => require('./svg/crocodile').default, thumb: require('../../assets/mascots/crocodile.png') },
+  { id: 'requin', name: 'Requin', move: 'curl', svg: () => require('./svg/requin').default, thumb: require('../../assets/mascots/requin.png') },
+  { id: 'panda_roux', name: 'Panda roux', move: 'press', svg: () => require('./svg/panda_roux').default, thumb: require('../../assets/mascots/panda_roux.png') },
+  { id: 'loup', name: 'Loup', move: 'swing', svg: () => require('./svg/loup').default, thumb: require('../../assets/mascots/loup.png') },
+  { id: 'raton_laveur', name: 'Raton laveur', move: 'swing', svg: () => require('./svg/raton_laveur').default, thumb: require('../../assets/mascots/raton_laveur.png') },
+  { id: 'ours', name: 'Ours', move: 'pullup', svg: () => require('./svg/ours').default, thumb: require('../../assets/mascots/ours.png') },
+  { id: 'singe', name: 'Singe', move: 'pullup', svg: () => require('./svg/singe').default, thumb: require('../../assets/mascots/singe.png') },
+  { id: 'lapin', name: 'Lapin', move: 'boxe', svg: () => require('./svg/lapin').default, thumb: require('../../assets/mascots/lapin.png') },
+  { id: 'lion', name: 'Lion', move: 'boxe', svg: () => require('./svg/lion').default, thumb: require('../../assets/mascots/lion.png') },
+  { id: 'shiba', name: 'Shiba', move: 'course', svg: () => require('./svg/shiba_inu').default, thumb: require('../../assets/mascots/shiba_inu.png') },
+  { id: 'renard', name: 'Renard', move: 'course', svg: () => require('./svg/renard').default, thumb: require('../../assets/mascots/renard.png') },
+  { id: 'pingouin', name: 'Pingouin', move: 'course', svg: () => require('./svg/pingouin').default, thumb: require('../../assets/mascots/pingouin.png') },
+  { id: 'hibou', name: 'Hibou', move: 'course', svg: () => require('./svg/hibou').default, thumb: require('../../assets/mascots/hibou.png') },
+  { id: 'ecureuil', name: 'Écureuil', move: 'corde', svg: () => require('./svg/ecureuil').default, thumb: require('../../assets/mascots/ecureuil.png') },
+  { id: 'grenouille', name: 'Grenouille', move: 'yoga', svg: () => require('./svg/grenouille').default, thumb: require('../../assets/mascots/grenouille.png') },
   { id: 'hali', name: 'Hali', move: 'hali' },
 ];
 
 export const MOVE_LABEL: Record<MascotMove, string> = {
   curl: 'Haltères',
+  press: 'Développé',
+  swing: 'Kettlebell',
   pullup: 'Tractions',
   boxe: 'Boxe',
   course: 'Course',
+  corde: 'Corde à sauter',
   yoga: 'Yoga',
   hali: 'Développé',
 };

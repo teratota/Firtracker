@@ -432,11 +432,11 @@ def s_mascottes():
     tab('Réglages')
     time.sleep(4)
     shot('29-mascottes-choix')
-    for name, delays in (('Lapin', (0.25,)), ('Ours', (0.6,)), ('Grenouille', (1.3,)), ('Shiba', (0.3,))):
+    for name, delays in (('Lapin', (0.25,)), ('Panda roux', (0.6,)), ('Grenouille', (1.3,)), ('Shiba', (0.3,))):
         tap(f'Mascotte {name}', wait=0.01)
         for i, d in enumerate(delays):
             time.sleep(d)
-            raw_shot(f'29-mascotte-{name.lower()}')
+            raw_shot(f"29-mascotte-{name.lower().replace(' ', '-')}")
         time.sleep(4)
 
 

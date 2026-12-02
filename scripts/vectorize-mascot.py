@@ -61,11 +61,13 @@ def main(src, dst, k=30):
             q = np.round(ap).astype(int)
             rel = np.diff(q, axis=0)
             rel = rel[(rel != 0).any(1)]
+            if len(rel) < 2:  # contour dégénéré (« l » vide = SVG invalide)
+                continue
             d.append(f'M{q[0][0]} {q[0][1]}l' + ' '.join(f'{x} {y}' for x, y in rel) + 'z')
         if not d:
             continue
         b, g, rr = (int(v) for v in cols[c])
-        paths.append(f'<path fill="#{rr:02x}{g:02x}{b:02x}" fill-rule="evenodd" d="{"".join(d)}"/>')
+        paths.append(f'<path fill="#{rr:02x}{g:02x}{b:02x}" d="{"".join(d)}"/>')
     svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {SIZE} {SIZE}">' + ''.join(paths) + '</svg>'
     open(dst, 'w').write(svg)
     print(dst, len(paths), 'couches', len(svg) // 1024, 'Ko')
