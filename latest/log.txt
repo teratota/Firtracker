@@ -1,3 +1,5 @@
+OK  00-demarrage-a
+OK  00-demarrage-b
 OK  01-accueil
 OK  02-accueil-suite
 OK  03-entrainement
@@ -35,3 +37,4 @@ OK  27-courses-liste
 OK  28-courses-coche
 OK  13-reglages
 OK  14-reglages-suite
+ERR theme: introuvable : ^Clair$
