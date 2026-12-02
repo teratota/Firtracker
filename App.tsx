@@ -110,7 +110,7 @@ export default function App() {
           })}
         >
           <Tab.Screen name="Dashboard" component={DashboardScreen} options={{ title: "Aujourd'hui" }} />
-          <Tab.Screen name="Workouts" component={WorkoutsScreen} options={{ title: 'Entraînement' }} />
+          <Tab.Screen name="Workouts" component={WorkoutsScreen} options={{ title: 'Séances' }} />
           <Tab.Screen name="Nutrition" component={NutritionScreen} options={{ title: 'Nutrition' }} />
           <Tab.Screen name="Shopping" component={ShoppingScreen} options={{ title: 'Courses' }} />
           <Tab.Screen name="Settings" component={SettingsScreen} options={{ title: 'Réglages' }} />

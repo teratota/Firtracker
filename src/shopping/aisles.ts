@@ -78,14 +78,20 @@ const GROUP_AISLE: Record<string, Aisle> = {
   'boisson alcoolisées': 'Boissons',
 };
 
-/** Mots-clés prioritaires (produits non alimentaires ou ambigus). */
+/**
+ * Mots-clés prioritaires (produits non alimentaires ou ambigus), testés sur des MOTS ENTIERS :
+ * « boeuf » ne doit pas être pris pour « oeuf », ni « ravin » pour « vin ».
+ */
 const KEYWORDS: [RegExp, Aisle][] = [
-  [/surgel|congel|glace\b|frites? surgel/, 'Surgelés'],
-  [/papier|essuie|savon|shampo|dentifric|lessive|liquide vaisselle|eponge|sac poubelle|rasoir|deodorant|gel douche|mouchoir|coton|nettoyant|javel/, 'Hygiène et maison'],
-  [/whey|proteine en poudre|creatine|complement/, 'Épicerie salée'],
-  [/\beau\b|jus|soda|biere|vin\b|cafe|the\b|lait d amande|boisson/, 'Boissons'],
-  [/yaourt|skyr|fromage|lait\b|creme|beurre|oeuf/, 'Crèmerie'],
-  [/pain|baguette|brioche|croissant/, 'Boulangerie'],
+  [/\b(surgele|surgelee|surgeles|surgelees|congele|congelee|glaces?)\b/, 'Surgelés'],
+  [
+    /\b(papier|essuie|savon|shampo\w*|dentifrice|lessive|vaisselle|eponges?|poubelle|rasoirs?|deodorant|douche|mouchoirs?|coton|nettoyant|javel)\b/,
+    'Hygiène et maison',
+  ],
+  [/\b(whey|creatine|complements?)\b/, 'Épicerie salée'],
+  [/\b(eaux?|jus|sodas?|bieres?|vins?|cafes?|the|boissons?)\b/, 'Boissons'],
+  [/\b(yaourts?|skyr|fromages?|lait|creme|beurre|oeufs?)\b/, 'Crèmerie'],
+  [/\b(pains?|baguettes?|brioches?|croissants?)\b/, 'Boulangerie'],
 ];
 
 /** Rayon probable d'un article (mots-clés, puis aliment Ciqual le plus proche). */

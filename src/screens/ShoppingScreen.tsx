@@ -13,6 +13,7 @@ import {
   SavedDish,
   setShoppingChecked,
   ShoppingItem,
+  updateShoppingItem,
 } from '../db/database';
 import { getFood, normalize, searchFoods } from '../nutrition/foods';
 import { AISLES, aisleFor, shortFoodName } from '../shopping/aisles';
@@ -48,7 +49,13 @@ export default function ShoppingScreen() {
   const [showChecked, setShowChecked] = useState(false);
 
   const load = useCallback(async () => {
-    const [i, c, d] = await Promise.all([getShoppingItems(), getCustomFoods(), getSavedDishes()]);
+    let [i, c, d] = await Promise.all([getShoppingItems(), getCustomFoods(), getSavedDishes()]);
+    // Recalcule le rayon des articles (corrige ceux rangés avec une ancienne version du classement).
+    const fixes = i.filter((it) => aisleFor(it.name) !== it.aisle);
+    if (fixes.length) {
+      await Promise.all(fixes.map((it) => updateShoppingItem(it.id, it.name, it.quantity, aisleFor(it.name))));
+      i = await getShoppingItems();
+    }
     setItems(i);
     setCustomNames(c.map((f) => f.name));
     setDishes(d);
@@ -180,7 +187,7 @@ export default function ShoppingScreen() {
         <View style={styles.addRow}>
           <TextInput
             style={[styles.input, styles.nameInput]}
-            placeholder="Article (ex. bananes, skyr…)"
+            placeholder="Article"
             placeholderTextColor={colors.textDim}
             value={name}
             onChangeText={setName}
@@ -212,7 +219,7 @@ export default function ShoppingScreen() {
         ) : null}
         <View style={styles.actions}>
           <Button
-            label="🍽 Depuis un plat"
+            label="🍽 Plat"
             small
             variant="secondary"
             onPress={() =>

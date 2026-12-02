@@ -224,7 +224,7 @@ def s_accueil():
 
 
 def s_entrainement():
-    tab('Entraînement')
+    tab('Séances')
     shot('03-entrainement')
     tap('Circuit Full Body', wait=2)
     swipe_up(0.5)
