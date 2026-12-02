@@ -1,0 +1,26 @@
+OK  00-demarrage-a
+OK  00-demarrage-b
+OK  01-accueil
+OK  02-accueil-suite
+OK  03-entrainement
+OK  04-seance-calories
+OK  05-bibliotheque-exercices
+OK  06-bibliotheque-jambes
+OK  07-activites-historique
+OK  08-nutrition
+OK  09-recherche-aliments
+(brocoli non ajouté : introuvable : ^Brocoli, cuit)
+OK  10-plat-composition
+OK  11-plat-nutriments
+OK  12-plat-micronutriments
+OK  15-galerie
+vignettes : 0
+ERR photo: aucune photo dans le sélecteur
+ERR etiquette 1: introuvable : ^Nutrition(\s|,|$)
+ERR etiquette 2: introuvable : ^Nutrition(\s|,|$)
+ERR codebarre: introuvable : ^Nutrition(\s|,|$)
+ERR planning: introuvable : ^Repas(\s|,|$)
+ERR courses: introuvable : ^Repas(\s|,|$)
+ERR reglages: introuvable : ^Réglages(\s|,|$)
+ERR mascottes: introuvable : ^Réglages(\s|,|$)
+ERR theme: introuvable : ^Réglages(\s|,|$)
