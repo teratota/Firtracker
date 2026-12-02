@@ -13,7 +13,8 @@ import xml.etree.ElementTree as ET
 
 APK, OUT = sys.argv[1], sys.argv[2]
 TEST_PHOTO = sys.argv[3] if len(sys.argv) > 3 else None
-TEST_LABEL = sys.argv[4] if len(sys.argv) > 4 else None
+TEST_LABELS = [p for p in (sys.argv[4].split(',') if len(sys.argv) > 4 else []) if p]
+TEST_LABEL = TEST_LABELS[0] if TEST_LABELS else None
 PKG = 'com.fittracker.app'
 os.makedirs(OUT, exist_ok=True)
 LOG = []
@@ -292,34 +293,76 @@ def s_photo():
     time.sleep(1.5)
 
 
-def s_label():
-    if not TEST_LABEL:
-        return
-    set_gallery(TEST_LABEL)
+def dump_ocr(name):
+    """Récupère la lecture OCR brute écrite par l'appli dans logcat (pour régler l'analyseur)."""
+    log = subprocess.run(['adb', 'logcat', '-d', '-s', 'ReactNativeJS:V'], capture_output=True, text=True,
+                         errors='replace').stdout
+    chunks = {}
+    for m in re.finditer(r'\[OCR (\d+)/(\d+)\] (.*)', log):
+        chunks[int(m.group(1))] = m.group(3)
+    if chunks:
+        with open(os.path.join(OUT, f'{name}.json'), 'w') as f:
+            f.write(''.join(chunks[k] for k in sorted(chunks)))
+        LOG.append(f'OK  {name}.json ({len(chunks)} morceaux)')
+    else:
+        LOG.append(f'(pas de trace OCR pour {name})')
+
+
+def scan_label(path, prefix):
+    set_gallery(path)
+    adb('logcat', '-c', check=False)
     reset()
     swipe_top()
     tab('Nutrition')
     tap('^Étiquette', wait=2.5)
-    shot('18-etiquette-accueil')
     tap('Depuis la galerie', wait=4)
     pick_photo()
     validate_crop()
     time.sleep(8)
-    shot('19-etiquette-valeurs')
+    shot(f'{prefix}-valeurs')
     swipe_up(0.5)
-    shot('20-etiquette-valeurs-suite')
+    shot(f'{prefix}-valeurs-suite')
     swipe_up(0.6)
-    shot('21-etiquette-quantite')
+    shot(f'{prefix}-quantite')
     try:
         tap('Voir le texte lu', scroll=2, wait=1.5)
         swipe_up(0.6)
-        shot('22-etiquette-texte-lu')
+        shot(f'{prefix}-texte-lu')
     except Exception as e:
         LOG.append(f'(texte lu non affiché : {e})')
+    dump_ocr(f'{prefix}-ocr')
     if find('Lecture impossible'):
         LOG.append('ERREUR : la fenêtre « Lecture impossible » est apparue')
     adb('shell', 'input', 'keyevent', '4')
     time.sleep(1.5)
+
+
+def s_label():
+    for n, path in enumerate(TEST_LABELS, start=1):
+        try:
+            scan_label(path, f'{18 + n}-etiquette{n}')
+        except Exception as e:
+            LOG.append(f'ERR etiquette {n}: {e}')
+
+
+def s_courses():
+    reset()
+    swipe_top()
+    tab('Courses')
+    shot('25-courses-vide')
+    for item, qty in (('bananes', '6'), ('skyr', '2 pots'), ('riz basmati', '1 kg'), ('blanc de poulet', '600 g'),
+                      ('brocoli', '')):
+        tap('^Article', wait=0.8)
+        type_text(item)
+        if qty:
+            tap('^Qté', wait=0.5)
+            type_text(qty)
+        adb('shell', 'input', 'keyevent', '66')  # Entrée : ajoute l'article
+        time.sleep(1.5)
+    hide_keyboard()
+    shot('26-courses-liste')
+    tap('^skyr', wait=1)
+    shot('27-courses-coche')
 
 
 def s_reglages():
@@ -336,6 +379,7 @@ step('entrainement', s_entrainement)
 step('nutrition', s_nutrition)
 step('photo', s_photo)
 step('etiquette', s_label)
+step('courses', s_courses)
 step('reglages', s_reglages)
 
 # Erreurs éventuelles de l'appli (plantage natif ou JS).

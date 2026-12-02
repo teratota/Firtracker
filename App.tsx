@@ -10,6 +10,7 @@ import DashboardScreen from './src/screens/DashboardScreen';
 import WorkoutsScreen from './src/screens/WorkoutsScreen';
 import NutritionScreen from './src/screens/NutritionScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
+import ShoppingScreen from './src/screens/ShoppingScreen';
 import { Button } from './src/components/ui';
 import { colors } from './src/theme';
 
@@ -17,6 +18,7 @@ type TabParamList = {
   Dashboard: undefined;
   Workouts: undefined;
   Nutrition: undefined;
+  Shopping: undefined;
   Settings: undefined;
 };
 
@@ -42,6 +44,7 @@ const TAB_ICONS: Record<keyof TabParamList, { on: IconName; off: IconName }> = {
   Dashboard: { on: 'home', off: 'home-outline' },
   Workouts: { on: 'barbell', off: 'barbell-outline' },
   Nutrition: { on: 'nutrition', off: 'nutrition-outline' },
+  Shopping: { on: 'cart', off: 'cart-outline' },
   Settings: { on: 'settings', off: 'settings-outline' },
 };
 
@@ -109,6 +112,7 @@ export default function App() {
           <Tab.Screen name="Dashboard" component={DashboardScreen} options={{ title: "Aujourd'hui" }} />
           <Tab.Screen name="Workouts" component={WorkoutsScreen} options={{ title: 'Entraînement' }} />
           <Tab.Screen name="Nutrition" component={NutritionScreen} options={{ title: 'Nutrition' }} />
+          <Tab.Screen name="Shopping" component={ShoppingScreen} options={{ title: 'Courses' }} />
           <Tab.Screen name="Settings" component={SettingsScreen} options={{ title: 'Réglages' }} />
         </Tab.Navigator>
       </NavigationContainer>

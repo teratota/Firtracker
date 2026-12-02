@@ -16,7 +16,7 @@ import type {
 } from '../types';
 
 export const DB_NAME = 'fittracker.db';
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 export const DEFAULT_TARGET_STEPS = 8000;
 export const DEFAULT_BODY_WEIGHT = 75;
 export const DEFAULT_REST_SECONDS = 90;
@@ -107,6 +107,15 @@ CREATE TABLE IF NOT EXISTS custom_foods (
   name TEXT NOT NULL,
   per100_json TEXT NOT NULL,
   portion_g REAL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS shopping_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  quantity TEXT,
+  aisle TEXT NOT NULL,
+  checked INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL
 );
 
@@ -507,6 +516,66 @@ export async function deleteCustomFood(id: number): Promise<void> {
 }
 
 /* ------------------------------------------------------------------ */
+/* Liste de courses                                                     */
+/* ------------------------------------------------------------------ */
+
+export interface ShoppingItem {
+  id: number;
+  name: string;
+  quantity: string | null;
+  aisle: string;
+  checked: boolean;
+}
+
+export async function getShoppingItems(): Promise<ShoppingItem[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ id: number; name: string; quantity: string | null; aisle: string; checked: number }>(
+    'SELECT id, name, quantity, aisle, checked FROM shopping_items ORDER BY checked ASC, id ASC'
+  );
+  return rows.map((r) => ({ ...r, checked: r.checked === 1 }));
+}
+
+/** Ajoute un article ; si le même nom existe déjà (non coché), la quantité est complétée. */
+export async function addShoppingItem(name: string, quantity: string | null, aisle: string): Promise<void> {
+  const db = await getDb();
+  const existing = await db.getFirstAsync<{ id: number; quantity: string | null }>(
+    'SELECT id, quantity FROM shopping_items WHERE lower(name) = lower(?) AND checked = 0',
+    [name]
+  );
+  if (existing) {
+    const merged = [existing.quantity, quantity].filter((q) => q && q.trim()).join(' + ') || null;
+    await db.runAsync('UPDATE shopping_items SET quantity = ? WHERE id = ?', [merged, existing.id]);
+    return;
+  }
+  await db.runAsync('INSERT INTO shopping_items (name, quantity, aisle, checked, created_at) VALUES (?, ?, ?, 0, ?)', [
+    name,
+    quantity,
+    aisle,
+    new Date().toISOString(),
+  ]);
+}
+
+export async function setShoppingChecked(id: number, checked: boolean): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('UPDATE shopping_items SET checked = ? WHERE id = ?', [checked ? 1 : 0, id]);
+}
+
+export async function updateShoppingItem(id: number, name: string, quantity: string | null, aisle: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('UPDATE shopping_items SET name = ?, quantity = ?, aisle = ? WHERE id = ?', [name, quantity, aisle, id]);
+}
+
+export async function deleteShoppingItem(id: number): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM shopping_items WHERE id = ?', [id]);
+}
+
+export async function clearShopping(onlyChecked: boolean): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(onlyChecked ? 'DELETE FROM shopping_items WHERE checked = 1' : 'DELETE FROM shopping_items');
+}
+
+/* ------------------------------------------------------------------ */
 /* Séances                                                             */
 /* ------------------------------------------------------------------ */
 
@@ -642,7 +711,7 @@ export async function prepareDatabaseFileForExport(): Promise<string> {
 
 export async function exportAllAsJson(): Promise<Record<string, unknown>> {
   const db = await getDb();
-  const [settings, workouts, workout_sets, nutrition_logs, routine_templates, daily_steps, health_activities, saved_dishes, custom_foods] =
+  const [settings, workouts, workout_sets, nutrition_logs, routine_templates, daily_steps, health_activities, saved_dishes, custom_foods, shopping_items] =
     await Promise.all([
     db.getAllAsync('SELECT * FROM user_settings'),
     db.getAllAsync('SELECT * FROM workouts ORDER BY date ASC, id ASC'),
@@ -653,11 +722,12 @@ export async function exportAllAsJson(): Promise<Record<string, unknown>> {
     db.getAllAsync('SELECT * FROM health_activities ORDER BY start_time ASC'),
     db.getAllAsync('SELECT * FROM saved_dishes ORDER BY id ASC'),
     db.getAllAsync('SELECT * FROM custom_foods ORDER BY id ASC'),
+    db.getAllAsync('SELECT * FROM shopping_items ORDER BY id ASC'),
   ]);
   return {
     app: 'FitTracker',
     schema_version: SCHEMA_VERSION,
     exported_at: new Date().toISOString(),
-    tables: { user_settings: settings, workouts, workout_sets, nutrition_logs, routine_templates, daily_steps, health_activities, saved_dishes, custom_foods },
+    tables: { user_settings: settings, workouts, workout_sets, nutrition_logs, routine_templates, daily_steps, health_activities, saved_dishes, custom_foods, shopping_items },
   };
 }

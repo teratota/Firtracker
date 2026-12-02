@@ -10,6 +10,7 @@ React Native + Expo SDK 54 (TypeScript) · SQLite local (`expo-sqlite`, WAL + cl
 | 🏠 Aujourd'hui | Date du jour, **pas du jour + 7 derniers jours (Health Connect)**, barres de progression Calories / Protéines / Glucides / Lipides, séances du jour (rafraîchi à chaque changement d'onglet) |
 | 🏋️ Entraînement | Bibliothèque de 60 exercices avec dépense calorique estimée, activités Samsung Health synchronisées (30 j), minuteur de repos 60/90/120 s, routines en 1 clic, saisie de séance (séries dynamiques Reps / Poids / Dist / Min), sauvegarde en routine, historique |
 | 🥗 Nutrition | **Analyse de plat par photo** (reconnaissance sur le téléphone), **scan d'étiquette nutritionnelle**, « Mes aliments », **base Ciqual 2025 (3 484 aliments)**, composition de plats avec détail des nutriments, plats enregistrés, favoris en 1 clic, ajout personnalisé par repas, journal du jour avec suppression |
+| 🛒 Courses | Liste de courses classée par rayon (via Ciqual), ajout des ingrédients d'un plat, cases à cocher, **partage** (WhatsApp, SMS, mail…) |
 | ⚙️ Réglages | Objectifs journaliers (dont pas), accès Health Connect, export du fichier brut `fittracker.db` et export JSON complet |
 
 Astuces : appui long sur une routine ou une séance de l'historique pour la supprimer.

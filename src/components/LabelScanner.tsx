@@ -90,6 +90,10 @@ export default function LabelScanner({ visible, initial, startWith, onClose, onC
       setPhotoUri(asset.uri);
       setScanning(true);
       const ocr = await recognizeText(asset.uri);
+      // Trace de diagnostic (logcat, tag ReactNativeJS) : mots + positions lus par l'OCR.
+      const dump = JSON.stringify({ angle: ocr.angle, width: ocr.width, height: ocr.height, words: ocr.words });
+      const parts = Math.ceil(dump.length / 3000);
+      for (let k = 0; k < parts; k++) console.log(`[OCR ${k + 1}/${parts}] ${dump.slice(k * 3000, (k + 1) * 3000)}`);
       const parsed = parseNutritionLabel(ocr.words, ocr.angle);
       const v: Values = {};
       for (const f of FIELDS) {

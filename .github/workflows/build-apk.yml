@@ -98,7 +98,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: python3 scripts/screenshots.py apk/app-release.apk shots test-photo.jpg scripts/test-assets/etiquette.jpg
+          script: python3 scripts/screenshots.py apk/app-release.apk shots test-photo.jpg scripts/test-assets/etiquette.jpg,scripts/test-assets/etiquette-creme.jpg
 
       - name: Upload screenshots artifact
         if: always()
