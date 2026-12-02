@@ -26,7 +26,7 @@ OK  20-etiquette2-valeurs
 OK  20-etiquette2-valeurs-suite
 OK  20-etiquette2-quantite
 OK  20-etiquette2-texte-lu
-OK  20-etiquette2-ocr.json (3 morceaux)
+OK  20-etiquette2-ocr.json (2 morceaux)
 OK  25-courses-vide
 OK  26-courses-liste
 OK  27-courses-coche
