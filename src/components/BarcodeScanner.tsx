@@ -114,6 +114,7 @@ export default function BarcodeScanner({ visible, initialCode, onClose, onChange
 
   const rescan = () => {
     handled.current = false;
+    setManual('');
     setPhase({ kind: 'scan' });
   };
 
