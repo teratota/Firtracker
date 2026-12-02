@@ -1,4 +1,6 @@
 import React, { useCallback, useState } from 'react';
+import MascotBubble from '../components/MascotBubble';
+import { coachMessage } from '../mascots/reactions';
 import { StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { getHealthActivitiesByDate, getNutritionTotals, getSettings, getWorkoutsByDate } from '../db/database';
@@ -63,8 +65,24 @@ export default function DashboardScreen() {
     workouts.reduce((acc, w) => acc + (w.calories ?? 0), 0) + activities.reduce((acc, a) => acc + (a.calories ?? 0), 0)
   );
 
+  const coach = coachMessage({
+    hour: new Date().getHours(),
+    consumed: Math.round(totals.calories),
+    target: settings?.target_calories ?? 0,
+    sets: totalSets,
+    sessions: sessionsCount,
+    burned,
+  });
+
   return (
     <Screen title="Aujourd'hui" subtitle={formatLongDate(date)} refreshing={refreshing} onRefresh={onRefresh}>
+      <MascotBubble
+        key={`${coach.mood}-${coach.text}`}
+        mood={coach.mood}
+        text={coach.text}
+        size={92}
+        style={styles.coach}
+      />
       <Card>
         <View style={styles.kcalRow}>
           <View>
@@ -160,6 +178,7 @@ export default function DashboardScreen() {
 }
 
 const styles = StyleSheet.create({
+  coach: { marginBottom: spacing.md },
   kcalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
   kcalBig: { color: colors.text, fontSize: 40, fontWeight: '800' },
   kcalLabel: { color: colors.textMuted, fontSize: 13 },

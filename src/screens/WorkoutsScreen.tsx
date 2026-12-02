@@ -1,4 +1,6 @@
 import React, { useCallback, useState } from 'react';
+import { celebrate } from '../components/MascotCelebration';
+import { workoutLine } from '../mascots/reactions';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -247,7 +249,12 @@ export default function WorkoutsScreen() {
       );
       resetForm();
       await load();
-      Alert.alert('Séance enregistrée ✅', `${built.length} série${built.length > 1 ? 's' : ''} sauvegardée${built.length > 1 ? 's' : ''}.`);
+      const kcal = Math.round(estimateWorkoutKcal(built, calorieParams));
+      celebrate({
+        mood: 'joie',
+        title: workoutLine(String(Date.now())),
+        text: `${built.length} série${built.length > 1 ? 's' : ''} enregistrée${built.length > 1 ? 's' : ''} · ≈ ${kcal} kcal brûlées`,
+      });
     } catch (e) {
       Alert.alert('Erreur', `Impossible d'enregistrer la séance.\n${String(e)}`);
     } finally {

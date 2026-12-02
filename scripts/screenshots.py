@@ -396,6 +396,8 @@ def s_codebarre():
     tap('Scanner un code-barres', wait=3)
     shot('35-scan-camera')
     enter_barcode('3017624010701')  # Nutella
+    raw_shot('36a-reaction-nutella')
+    time.sleep(1)
     shot('36-produit-nutella')
     swipe_up(0.6)
     shot('37-produit-details')
@@ -404,9 +406,11 @@ def s_codebarre():
     tap('^Ajouter au journal$', pick='last', wait=2)
     tap('Scanner un autre produit', wait=2)
     enter_barcode('3274080005003')  # eau Cristaline
+    raw_shot('39a-reaction-eau')
+    time.sleep(1)
     shot('39-produit-eau')
     tap('Scanner un autre produit', wait=2)
-    enter_barcode('3175680011480')  # flocons d'avoine
+    enter_barcode('5449000000996')  # soda
     shot('40-produit-3')
     reset()
     swipe_top()

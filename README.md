@@ -106,6 +106,9 @@ kcal par kg et par km. Ce sont des estimations (±20-30 %), pas des mesures.
   photo de l'étiquette.
 
 ## Mascotte et thème
+- La mascotte choisie est partout : coach de l'écran d'accueil (message selon l'heure, les calories, la séance du jour),
+  réaction à chaque produit scanné (saute de joie, approuve, hésite ou fait « beurk » selon la note),
+  félicitations en grand après une séance (`celebrate()` dans `MascotCelebration.tsx`), recherche et produit inconnu.
 - **20 mascottes** (tigre, panda, koala, chat, rhinocéros, crocodile, requin, panda roux, loup, raton laveur, ours, singe,
   lapin, lion, shiba, renard, pingouin, hibou, écureuil, grenouille) vectorisées en SVG
   depuis `assets/mascots-src/*.png` avec `scripts/vectorize-mascot.py` (quantification couleur + contours lissés, OpenCV),

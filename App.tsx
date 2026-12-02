@@ -14,6 +14,7 @@ import MealsScreen from './src/screens/MealsScreen';
 import { Button } from './src/components/ui';
 import { colors, isLight, readSplashEnabled } from './src/theme';
 import StartupSplash from './src/components/StartupSplash';
+import { MascotCelebrationHost } from './src/components/MascotCelebration';
 
 type TabParamList = {
   Dashboard: undefined;
@@ -125,6 +126,7 @@ export default function App() {
       ) : (
         <View style={styles.fill} />
       )}
+      {ready ? <MascotCelebrationHost /> : null}
       {!splashDone ? <StartupSplash ready={ready} onDone={endSplash} /> : null}
     </SafeAreaProvider>
   );

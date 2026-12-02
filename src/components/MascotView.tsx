@@ -1,7 +1,9 @@
-import React, { memo, useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
-import { SvgXml } from 'react-native-svg';
 import Mascot from './Mascot';
+import { Drawing } from './MascotDrawing';
+import MascotReaction from './MascotReaction';
+import type { Mood } from '../mascots/reactions';
 import { MascotDef, MascotMove } from '../mascots';
 
 interface Props {
@@ -13,12 +15,10 @@ interface Props {
   maxReps?: number;
   /** Image fixe, sans animation (vignettes). */
   still?: boolean;
+  /** Réaction (scan, séance…) au lieu du geste sportif. */
+  mood?: Mood | null;
 }
 
-/** Dessin SVG mémorisé : le parseur ne repasse pas à chaque image de l'animation. */
-const Drawing = memo(function Drawing({ xml, size }: { xml: string; size: number }) {
-  return <SvgXml xml={xml} width={size} height={size} />;
-});
 
 /** Durées d'une répétition par mouvement : [effort, maintien, retour, pause] (ms). */
 const TEMPO: Record<Exclude<MascotMove, 'hali'>, [number, number, number, number]> = {
@@ -55,7 +55,8 @@ const EASE_DOWN: Record<Exclude<MascotMove, 'hali'>, (v: number) => number> = {
 };
 
 /** Mascotte animée : chaque animal joue le geste de sa discipline (haltères, traction, boxe, course, yoga). */
-export default function MascotView({ mascot, size = 220, color, onRep, maxReps = Infinity, still }: Props) {
+export default function MascotView({ mascot, size = 220, color, onRep, maxReps = Infinity, still, mood }: Props) {
+  if (mood) return <MascotReaction mascot={mascot} mood={mood} size={size} color={color} />;
   if (mascot.move === 'hali' || !mascot.svg) {
     return <Mascot color={color} size={size} onRep={onRep} maxReps={still ? 0 : maxReps} />;
   }

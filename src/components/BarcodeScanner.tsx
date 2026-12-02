@@ -17,6 +17,10 @@ import { alpha, colors, radius, spacing } from '../theme';
 import { MEAL_TYPES, MealType } from '../types';
 import { todayISO } from '../utils/format';
 import { Button, Chip, Field } from './ui';
+import MascotBubble from './MascotBubble';
+import MascotView from './MascotView';
+import { currentMascot } from '../mascots';
+import { scanReaction } from '../mascots/reactions';
 
 interface Props {
   visible: boolean;
@@ -175,14 +179,19 @@ export default function BarcodeScanner({ visible, initialCode, onClose, onChange
           </ScrollView>
         ) : phase.kind === 'loading' ? (
           <View style={styles.center}>
-            <ActivityIndicator size="large" color={colors.accent} />
-            <Text style={styles.hint}>Recherche du produit {phase.code}…</Text>
+            <MascotView mascot={currentMascot()} color={colors.accent} size={150} />
+            <ActivityIndicator color={colors.accent} style={{ marginTop: spacing.md }} />
+            <Text style={styles.hint}>Je cherche le produit {phase.code}…</Text>
           </View>
         ) : phase.kind === 'error' ? (
           <View style={styles.center}>
-            <Ionicons name={phase.notFound ? 'help-circle-outline' : 'cloud-offline-outline'} size={56} color={colors.textDim} />
-            <Text style={styles.errTitle}>{phase.notFound ? 'Produit inconnu' : 'Hors connexion'}</Text>
-            <Text style={styles.errText}>{phase.message}</Text>
+            <MascotBubble
+              mood="bof"
+              title={phase.notFound ? 'Produit inconnu' : 'Hors connexion'}
+              text={phase.message}
+              size={110}
+              tint={colors.warning}
+            />
             <Text style={styles.errCode}>Code {phase.code}</Text>
             {phase.notFound && onLabelFallback ? (
               <Button label="📷 Photographier l’étiquette" onPress={onLabelFallback} style={styles.errBtn} />
@@ -230,6 +239,7 @@ function ProductSheet({
   const k = Number.isFinite(g) && g > 0 ? g / 100 : 0;
   const shortName = p.brand && !p.name.toLowerCase().includes(p.brand.toLowerCase()) ? `${p.name} (${p.brand})` : p.name;
   const hasNutrition = v.kcal !== undefined;
+  const reaction = scanReaction({ code: p.code, score: s.score, capped: s.capped, negatives: s.negatives.map((n) => n.label) });
 
   const run = async (what: string, fn: () => Promise<void>) => {
     setBusy(true);
@@ -300,6 +310,17 @@ function ProductSheet({
           <Text style={[styles.scoreLabel, { color: s.color }]}>{s.label}</Text>
         </View>
       </View>
+
+      {/* Réaction de la mascotte */}
+      <MascotBubble
+        key={p.code}
+        mood={reaction.mood}
+        title={`${s.label} · ${s.score}/100`}
+        text={reaction.text}
+        tint={s.color}
+        size={104}
+        style={styles.reaction}
+      />
 
       {/* Jauge */}
       <View style={styles.gauge}>
@@ -521,6 +542,7 @@ const styles = StyleSheet.create({
   scoreDot: { width: 16, height: 16, borderRadius: 8, marginRight: 8 },
   scoreNum: { color: colors.text, fontSize: 22, fontWeight: '900' },
   scoreLabel: { fontSize: 14, fontWeight: '800', marginTop: 1 },
+  reaction: { marginTop: spacing.md },
   gauge: { height: 8, borderRadius: 4, backgroundColor: colors.cardAlt, marginTop: spacing.md, overflow: 'hidden' },
   gaugeFill: { height: '100%', borderRadius: 4 },
   badges: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.md },

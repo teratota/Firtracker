@@ -76,7 +76,16 @@ export function mascotById(id: string): MascotDef {
 }
 
 /** Mascotte à afficher au démarrage (tirage si « aléatoire »). */
+let sessionPick: MascotDef | null = null;
+
 export function resolveMascot(pref = readMascotPref()): MascotDef {
-  if (pref === RANDOM) return MASCOTS[Math.floor(Math.random() * MASCOTS.length)];
+  if (pref === RANDOM) {
+    // Tirée une fois par ouverture de l'appli.
+    if (!sessionPick) sessionPick = MASCOTS[Math.floor(Math.random() * MASCOTS.length)];
+    return sessionPick;
+  }
   return mascotById(pref);
 }
+
+/** Mascotte actuellement choisie (relue à chaque appel : suit les changements dans Réglages). */
+export const currentMascot = () => resolveMascot();
