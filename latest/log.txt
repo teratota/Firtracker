@@ -15,11 +15,20 @@ OK  15-galerie
 vignettes : 1
 OK  16-analyse-photo
 OK  17-analyse-suggestions
-OK  18-etiquette-accueil
 vignettes : 1
-OK  19-etiquette-valeurs
-OK  20-etiquette-valeurs-suite
-OK  21-etiquette-quantite
-OK  22-etiquette-texte-lu
+OK  19-etiquette1-valeurs
+OK  19-etiquette1-valeurs-suite
+OK  19-etiquette1-quantite
+OK  19-etiquette1-texte-lu
+OK  19-etiquette1-ocr.json (2 morceaux)
+vignettes : 1
+OK  20-etiquette2-valeurs
+OK  20-etiquette2-valeurs-suite
+OK  20-etiquette2-quantite
+OK  20-etiquette2-texte-lu
+OK  20-etiquette2-ocr.json (3 morceaux)
+OK  25-courses-vide
+OK  26-courses-liste
+OK  27-courses-coche
 OK  13-reglages
 OK  14-reglages-suite
