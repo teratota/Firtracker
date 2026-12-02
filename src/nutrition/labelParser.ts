@@ -69,19 +69,28 @@ function buildRows(words: OcrWord[], angleDeg: number): W[][] {
   if (ws.length === 0) return [];
   const heights = ws.map((w) => w.h).sort((a, b) => a - b);
   const medH = heights[Math.floor(heights.length / 2)];
-  const tol = medH * 0.6;
-  ws.sort((a, b) => a.cy - b.cy);
-  const rows: { cy: number; words: W[] }[] = [];
-  for (const w of ws) {
-    const row = rows.find((r) => Math.abs(r.cy - w.cy) <= tol);
-    if (row) {
-      row.words.push(w);
-      row.cy = row.words.reduce((s, x) => s + x.cy, 0) / row.words.length;
-    } else {
-      rows.push({ cy: w.cy, words: [w] });
-    }
+
+  // 1) Lignes formées par les mots sans chiffre (libellés), tolérance serrée : sur un tableau dense
+  //    (lignes espacées de moins d'une hauteur de mot), un regroupement large fusionnerait deux lignes.
+  const tol = medH * 0.45;
+  const isNum = (w: W) => /\d/.test(w.text);
+  const lines: { cy: number; words: W[] }[] = [];
+  for (const w of ws.filter((x) => !isNum(x)).sort((a, b) => a.cy - b.cy)) {
+    let best: { cy: number; words: W[] } | null = null;
+    for (const l of lines) if (Math.abs(l.cy - w.cy) <= tol && (!best || Math.abs(l.cy - w.cy) < Math.abs(best.cy - w.cy))) best = l;
+    if (best) {
+      best.words.push(w);
+      best.cy = best.words.reduce((sum, x) => sum + x.cy, 0) / best.words.length;
+    } else lines.push({ cy: w.cy, words: [w] });
   }
-  return rows.sort((a, b) => a.cy - b.cy).map((r) => r.words.sort((a, b) => a.left - b.left));
+  // 2) Chaque nombre rejoint la ligne la plus proche (sinon une ligne de nombres seuls).
+  for (const w of ws.filter(isNum).sort((a, b) => a.cy - b.cy)) {
+    let best: { cy: number; words: W[] } | null = null;
+    for (const l of lines) if (!best || Math.abs(l.cy - w.cy) < Math.abs(best.cy - w.cy)) best = l;
+    if (best && Math.abs(best.cy - w.cy) <= medH * 0.8) best.words.push(w);
+    else lines.push({ cy: w.cy, words: [w] });
+  }
+  return lines.sort((a, b) => a.cy - b.cy).map((r) => r.words.sort((a, b) => a.left - b.left));
 }
 
 interface NumTok {
@@ -190,21 +199,39 @@ export function parseNutritionLabel(words: OcrWord[], angleDeg = 0): ParsedLabel
   const g9 = unitless >= 4 && ending9 / unitless >= 0.6;
   if (g9) warnings.push('Unités « g » mal lues (prises pour des 9) : corrigées automatiquement, vérifie les valeurs.');
 
-  // Colonne « pour 100 g » : mot « 100 » suivi de g/ml (ou « 100g »), hors lignes de nutriments.
+  // En-tête du tableau (lignes au-dessus du premier nutriment) : colonne « 100 g » et colonne portion.
+  // L'OCR lit souvent le « g » de « 100g » comme 9 ou 8 (« 1009 », « 1008 »).
+  const energyRow = rowNorm.findIndex((t) => /energ/.test(t));
+  const firstNutrient = Math.min(rows.length, ...nutrientRowIdx, energyRow >= 0 ? energyRow : rows.length);
   let x100: number | null = null;
-  for (const row of rows) {
+  let headerPortion: { g: number; cx: number } | null = null;
+  for (let r = 0; r < rows.length && x100 === null; r++) {
+    const row = rows[r];
+    const isHeader = r < firstNutrient || /valeur|nutrition|pour/.test(rowNorm[r]);
     for (let i = 0; i < row.length; i++) {
-      const t = norm(row[i].text);
+      const compact = norm(row[i].text).replace(/\s/g, '');
       const next = row[i + 1] ? norm(row[i + 1].text) : '';
-      const compact = t.replace(/\s/g, '');
-      if (
-        (/^(pour)?100(g|ml)$/.test(compact) || (compact === '1009' && g9) || (compact === '100' && /^(g|ml)\b/.test(next)))
-      ) {
-        x100 = row[i].cx;
-        break;
+      const ok =
+        /^(pour)?100(g|ml)$/.test(compact) ||
+        (isHeader && /^100[98]$/.test(compact)) ||
+        (compact === '100' && /^(g|ml)\b/.test(next));
+      if (!ok) continue;
+      x100 = row[i].cx;
+      // Colonne portion dans l'en-tête : « 25g », « 30 g », « 1 portion (40 g) »…
+      for (let j = i + 1; j < row.length; j++) {
+        const t = norm(row[j].text).replace(/[()]/g, '');
+        const m = t.match(/^(\d+(?:[.,]\d+)?)(g|ml|9)?$/);
+        if (m) {
+          const unitOk = !!m[2] || /^(g|ml)\b/.test(row[j + 1] ? norm(row[j + 1].text) : '');
+          const g = parseFloat(m[1].replace(',', '.'));
+          if (unitOk && g >= 5 && g <= 500 && g !== 100) {
+            headerPortion = { g, cx: row[j].cx };
+            break;
+          }
+        }
       }
+      break;
     }
-    if (x100 !== null) break;
   }
 
   const found100Header = x100 !== null;
@@ -224,13 +251,15 @@ export function parseNutritionLabel(words: OcrWord[], angleDeg = 0): ParsedLabel
   const all = rowNorm.join(' \n ');
   const pm = all.match(/portion\D{0,12}?(\d+(?:[.,]\d+)?)\s*(g|ml)\b/);
   if (pm) portionG = parseFloat(pm[1].replace(',', '.'));
+  // La portion lue dans l'en-tête de colonne est plus fiable que la phrase (« 25g » lu « 2g »).
+  if (headerPortion) portionG = headerPortion.g;
 
   const per100: ParsedLabel['per100'] = {};
   const factor = portionG && portionG > 0 ? 100 / portionG : null;
 
   // Colonne « portion » : centre de l'en-tête « portion de 25 g », sinon colonne la plus à droite des valeurs.
-  let xPor: number | null = null;
-  for (const row of rows) {
+  let xPor: number | null = headerPortion ? headerPortion.cx : null;
+  for (const row of xPor === null ? rows : []) {
     const k = row.findIndex((w) => /^portion/.test(norm(w.text)));
     if (k >= 0) {
       const span = row.slice(k, Math.min(row.length, k + 5));
@@ -265,58 +294,66 @@ export function parseNutritionLabel(words: OcrWord[], angleDeg = 0): ParsedLabel
 
   // Lectures possibles d'un nombre dont la virgule a pu disparaître (« 45 » pour « 4,5 »).
   const variants = (n: NumTok) => (n.hadDecimal ? [n.value] : [n.value, n.value / 10, n.value / 100]);
-  let repaired = 0;
-  let fromPortion = 0;
-  let inconsistent = 0;
 
-  /** Valeur pour 100 g, recoupée avec la colonne portion quand elle existe. */
-  const resolve = ({ v100, vPor }: { v100?: NumTok; vPor?: NumTok }, dec: number): number | undefined => {
+  interface Cand {
+    value: number;
+    score: number;
+    /** 'read' = lu tel quel, 'fixed' = virgule restaurée, 'portion' = calculé depuis la portion, 'raw' = incohérent */
+    kind: 'read' | 'fixed' | 'portion' | 'raw';
+  }
+
+  /** Lectures plausibles de la valeur pour 100 g (meilleure d'abord), recoupées avec la colonne portion. */
+  const candidates = ({ v100, vPor }: { v100?: NumTok; vPor?: NumTok }, dec: number): Cand[] => {
     const round = (x: number) => Math.round(x * 10 ** dec) / 10 ** dec;
     if (v100 && vPor && factor) {
-      let best: { a: number; score: number; mod: number } | null = null;
+      const out: Cand[] = [];
       variants(v100).forEach((a, ia) =>
         variants(vPor).forEach((b, ib) => {
           const expected = (vPor.lessThan ? b / 2 : b) * factor;
           const diff = Math.abs(a - expected);
           const err = diff / Math.max(a, expected, 0.1);
           if (err > 0.35 && diff > 0.15) return;
-          const score = err + 0.04 * (ia + ib);
-          if (!best || score < best.score) best = { a, score, mod: ia };
+          out.push({ value: v100.lessThan ? 0 : round(a), score: err + 0.04 * (ia + ib), kind: ia > 0 ? 'fixed' : 'read' });
         })
       );
-      if (best) {
-        const b = best as { a: number; mod: number };
-        if (b.mod > 0) repaired++;
-        return v100.lessThan ? 0 : round(b.a);
-      }
-      inconsistent++;
-      return v100.lessThan ? 0 : v100.value;
+      out.sort((x, y) => x.score - y.score);
+      const uniq = out.filter((c, i) => out.findIndex((o) => o.value === c.value) === i);
+      if (uniq.length) return uniq;
+      return [{ value: v100.lessThan ? 0 : v100.value, score: 1, kind: 'raw' }];
     }
-    if (v100) return v100.lessThan ? 0 : v100.value;
+    if (v100) {
+      const vs = variants(v100).map((a, i) => ({ value: v100.lessThan ? 0 : round(a), score: 0.3 * i, kind: (i ? 'fixed' : 'read') as Cand['kind'] }));
+      return vs;
+    }
     if (vPor && factor) {
-      fromPortion++;
-      return round((vPor.lessThan ? vPor.value / 2 : vPor.value) * factor);
+      return variants(vPor).map((b, i) => ({
+        value: round((vPor.lessThan ? b / 2 : b) * factor),
+        score: 0.5 + 0.3 * i,
+        kind: 'portion' as const,
+      }));
     }
-    return undefined;
+    return [];
   };
+
+  const cands: Partial<Record<LabelKey, Cand[]>> = {};
 
   // Énergie : kcal (ligne « énergie » et voisines, ou toute ligne contenant « kcal »), sinon kJ.
   const energyIdx = rowNorm.findIndex((t) => /energ/.test(t));
-  const kcalCands: NumTok[] = [];
-  const kjCands: NumTok[] = [];
+  const kcalToks: NumTok[] = [];
+  const kjToks: NumTok[] = [];
   rows.forEach((row, i) => {
     const near = energyIdx >= 0 && Math.abs(i - energyIdx) <= 1;
     if (!near && !/kcal|kj/.test(rowNorm[i])) return;
     for (const n of numbers(row, g9)) {
-      if (n.unit === 'kcal') kcalCands.push(n);
-      else if (n.unit === 'kj') kjCands.push(n);
+      if (n.unit === 'kcal') kcalToks.push(n);
+      else if (n.unit === 'kj') kjToks.push(n);
     }
   });
-  const kcal = resolve(split(kcalCands), 0);
-  if (kcal !== undefined) per100.kcal = kcal;
+  const kc = candidates(split(kcalToks), 0);
+  if (kc.length) cands.kcal = kc;
   else {
-    const kj = resolve(split(kjCands), 0);
-    if (kj !== undefined) per100.kcal = Math.round(kj / 4.184);
+    const kj = candidates(split(kjToks), 0);
+    if (kj.length) cands.kcal = kj.map((c) => ({ ...c, value: Math.round(c.value / 4.184) }));
   }
 
   // Autres nutriments : libellé reconnu sur la ligne, valeurs réparties entre les colonnes.
@@ -324,20 +361,55 @@ export function parseNutritionLabel(words: OcrWord[], angleDeg = 0): ParsedLabel
   rows.forEach((row, i) => {
     const t = rowNorm[i];
     for (const rule of RULES) {
-      if (per100[rule.key] !== undefined) continue;
+      if (cands[rule.key]) continue;
       if (!rule.rx.test(t) || (rule.not && rule.not.test(t))) continue;
-      let cands = numbers(row, g9).filter((n) => rule.units.includes(n.unit));
+      let toks = numbers(row, g9).filter((n) => rule.units.includes(n.unit));
       // Libellé sur une ligne et valeurs décalées juste en dessous (tableaux à 2 lignes).
-      if (cands.length === 0 && rows[i + 1] && !RULES.some((r) => r.rx.test(rowNorm[i + 1]))) {
-        cands = numbers(rows[i + 1], g9).filter((n) => rule.units.includes(n.unit));
+      if (toks.length === 0 && rows[i + 1] && !RULES.some((r) => r.rx.test(rowNorm[i + 1]))) {
+        toks = numbers(rows[i + 1], g9).filter((n) => rule.units.includes(n.unit));
       }
-      const v = resolve(split(cands), DEC[rule.key] ?? 1);
-      if (v !== undefined) per100[rule.key] = v;
+      const c = candidates(split(toks), DEC[rule.key] ?? 1);
+      if (c.length) cands[rule.key] = c;
       break; // une ligne = un nutriment
     }
   });
 
-  if (repaired) warnings.push(`${repaired} valeur(s) corrigée(s) (virgule mal lue) en recoupant avec la colonne portion.`);
+  // Choix global : la combinaison la plus cohérente (sucres ≤ glucides, AGS ≤ lipides,
+  // énergie ≈ 4×protéines + 4×glucides + 9×lipides + 2×fibres), parmi les 3 meilleures lectures de chaque.
+  const top = (k: LabelKey) => (cands[k] ?? []).slice(0, 3);
+  const opt = (k: LabelKey) => (top(k).length ? top(k) : [undefined]);
+  let bestCombo: { score: number; pick: Partial<Record<LabelKey, Cand>> } | null = null;
+  for (const p of opt('prot'))
+    for (const g of opt('gluc'))
+      for (const l of opt('lip'))
+        for (const su of opt('sucres'))
+          for (const ag of opt('ags'))
+            for (const k of opt('kcal')) {
+              let score = [p, g, l, su, ag, k].reduce((acc, c) => acc + (c ? c.score : 0), 0);
+              if (su && g && su.value > g.value + 0.05) score += 2;
+              if (ag && l && ag.value > l.value + 0.05) score += 2;
+              if (k && p && g && l) {
+                const est = p.value * 4 + g.value * 4 + l.value * 9 + (cands.fibres?.[0]?.value ?? 0) * 2;
+                if (est > 0 || k.value > 0) score += (2 * Math.abs(est - k.value)) / Math.max(est, k.value, 20);
+              }
+              if (!bestCombo || score < bestCombo.score)
+                bestCombo = { score, pick: { prot: p, gluc: g, lip: l, sucres: su, ags: ag, kcal: k } };
+            }
+  const chosen: Partial<Record<LabelKey, Cand>> = {};
+  for (const k of Object.keys(cands) as LabelKey[]) chosen[k] = cands[k]![0];
+  if (bestCombo) for (const [k, c] of Object.entries(bestCombo.pick)) if (c) chosen[k as LabelKey] = c;
+
+  let repaired = 0;
+  let fromPortion = 0;
+  let inconsistent = 0;
+  for (const [k, c] of Object.entries(chosen) as [LabelKey, Cand][]) {
+    per100[k] = c.value;
+    if (c.kind === 'fixed') repaired++;
+    else if (c.kind === 'portion') fromPortion++;
+    else if (c.kind === 'raw') inconsistent++;
+  }
+
+  if (repaired) warnings.push(`${repaired} valeur(s) corrigée(s) (virgule mal lue) en recoupant les colonnes : vérifie-les.`);
   if (fromPortion) warnings.push(`${fromPortion} valeur(s) illisible(s) pour 100 g, calculée(s) depuis la portion : à vérifier.`);
   if (inconsistent) warnings.push(`${inconsistent} valeur(s) incohérente(s) entre 100 g et portion : à vérifier.`);
 

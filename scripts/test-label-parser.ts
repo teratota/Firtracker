@@ -54,5 +54,24 @@ for (const deg of [0, -3, -1.5, 1.5, 3]) {
   if (r.portionG !== 25) failures++;
   console.log('ML Kit :', JSON.stringify(r.per100), r.warnings);
 }
+// Lecture ML Kit réelle d'un pot de crème (lignes courbées, « 1008 » pour 100g, « 2g » pour 25g,
+// virgules perdues dans les deux colonnes).
+{
+  const d = JSON.parse(readFileSync(new URL('./test-assets/etiquette-creme-mlkit.json', import.meta.url), 'utf8'));
+  const r = parseNutritionLabel(d.words, d.angle);
+  const exp: Record<string, number> = { kcal: 169, lip: 15, ags: 10, gluc: 6, sucres: 3.9, prot: 2.5, sel: 0.11 };
+  for (const [k, v] of Object.entries(exp)) {
+    const got = (r.per100 as Record<string, number>)[k];
+    if (got !== v) {
+      failures++;
+      console.log(`crème ${k}: ${got} ≠ ${v}`);
+    }
+  }
+  if (r.portionG !== 25) {
+    failures++;
+    console.log('crème portion', r.portionG);
+  }
+  console.log('crème :', JSON.stringify(r.per100), r.warnings);
+}
 console.log(failures ? `ÉCHEC (${failures})` : 'OK');
 process.exit(failures ? 1 : 0);

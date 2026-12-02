@@ -361,7 +361,7 @@ def s_courses():
         time.sleep(1.5)
     hide_keyboard()
     shot('26-courses-liste')
-    tap('^skyr', wait=1)
+    tap('^Skyr', wait=1)
     shot('27-courses-coche')
 
 

@@ -79,8 +79,9 @@ export default function ShoppingScreen() {
   }, [name, customNames]);
 
   const add = async (n = name) => {
-    const clean = n.trim();
-    if (!clean) return;
+    const trimmed = n.trim();
+    if (!trimmed) return;
+    const clean = trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
     await addShoppingItem(clean, qty.trim() || null, aisleFor(clean));
     setName('');
     setQty('');
