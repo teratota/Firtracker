@@ -29,21 +29,16 @@ OK  20-etiquette2-valeurs-suite
 OK  20-etiquette2-quantite
 OK  20-etiquette2-texte-lu
 OK  20-etiquette2-ocr.json (3 morceaux)
-OK  23-planning-vide
-OK  24-planning-semaine
-OK  25-planning-partage
-OK  26-courses-vide
-OK  27-courses-liste
-OK  28-courses-coche
-OK  13-reglages
-OK  14-reglages-suite
-OK  29-mascottes-choix
-OK  29-mascotte-lapin
-OK  29-mascotte-panda-roux
-OK  29-mascotte-grenouille
-OK  29-mascotte-shiba
-OK  30-theme-apercu
-OK  31-theme-demarrage
-OK  32-theme-clair-accueil
-OK  33-theme-clair-repas
-OK  34-theme-clair-nutrition
+OK  35-scan-camera
+OK  36a-reaction-nutella
+OK  36-produit-nutella
+OK  37-produit-details
+OK  38-produit-actions
+OK  39a-reaction-eau
+OK  39-produit-eau
+ERR codebarre: introuvable : Scanner un autre produit
+ERR planning: introuvable : ^Repas(\s|,|$)
+ERR courses: introuvable : ^Repas(\s|,|$)
+ERR reglages: introuvable : ^Réglages(\s|,|$)
+ERR mascottes: introuvable : ^Réglages(\s|,|$)
+ERR theme: introuvable : ^Réglages(\s|,|$)
