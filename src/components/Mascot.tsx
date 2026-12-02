@@ -23,9 +23,11 @@ interface Props {
   size?: number;
   /** Appelé à chaque répétition terminée (barre en haut). */
   onRep?: (n: number) => void;
+  /** Nombre de répétitions avant de s'arrêter (infini par défaut). */
+  maxReps?: number;
 }
 
-export default function Mascot({ color, size = 220, onRep }: Props) {
+export default function Mascot({ color, size = 220, onRep, maxReps = Infinity }: Props) {
   const lift = useRef(new Animated.Value(1)).current; // 1 = barre basse, 0 = barre en haut
   const blink = useRef(new Animated.Value(1)).current;
   const sweat = useRef(new Animated.Value(0)).current;
@@ -44,13 +46,17 @@ export default function Mascot({ color, size = 220, onRep }: Props) {
         if (!finished || stopped) return;
         reps.current += 1;
         onRep?.(reps.current);
+        if (reps.current >= maxReps) {
+          blinkLoop.stop();
+          blink.setValue(1);
+          return;
+        }
         rep();
       });
       // Goutte de sueur pendant l'effort.
       sweat.setValue(0);
       Animated.timing(sweat, { toValue: 1, duration: 900, delay: 250, easing: Easing.in(Easing.quad), useNativeDriver: true }).start();
     };
-    rep();
     const blinkLoop = Animated.loop(
       Animated.sequence([
         Animated.delay(1900),
@@ -59,13 +65,14 @@ export default function Mascot({ color, size = 220, onRep }: Props) {
       ])
     );
     blinkLoop.start();
+    rep();
     return () => {
       stopped = true;
       lift.stopAnimation();
       sweat.stopAnimation();
       blinkLoop.stop();
     };
-  }, [lift, blink, sweat, onRep]);
+  }, [lift, blink, sweat, onRep, maxReps]);
 
   const scale = size / VB_W;
   const h = VB_H * scale;

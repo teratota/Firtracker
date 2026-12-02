@@ -23,6 +23,7 @@ import {
 export default function AppearanceSettings() {
   const [draft, setDraft] = useState<ThemePrefs>(themePrefs);
   const [splash, setSplash] = useState(readSplashEnabled());
+  const [replay, setReplay] = useState(0);
   const changed = draft.mode !== themePrefs.mode || draft.accent !== themePrefs.accent;
   const p = buildColors(draft); // couleurs de l'aperçu
 
@@ -86,7 +87,9 @@ export default function AppearanceSettings() {
 
         {/* Aperçu en direct */}
         <View style={[styles.preview, { backgroundColor: p.background, borderColor: p.border }]}>
-          <Mascot color={p.accent} size={110} />
+          <Pressable onPress={() => setReplay((r) => r + 1)} accessibilityLabel="Rejouer l’animation">
+            <Mascot key={`${draft.mode}-${draft.accent}-${replay}`} color={p.accent} size={110} maxReps={3} />
+          </Pressable>
           <View style={styles.previewRight}>
             <Text style={[styles.previewTitle, { color: p.text }]}>Aujourd'hui</Text>
             <Text style={[styles.previewSub, { color: p.textMuted }]}>1 840 / 2 500 kcal</Text>

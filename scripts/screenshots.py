@@ -215,11 +215,19 @@ adb('shell', 'settings', 'put', 'global', 'transition_animation_scale', '0')
 adb('shell', 'settings', 'put', 'global', 'animator_duration_scale', '0')
 adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
 # Animation de démarrage (mascotte) : deux images pendant les ~3 premières secondes.
-time.sleep(1.6)
+# Capture brute (sans uiautomator, qui attend la fin des animations).
+def raw_shot(name):
+    data = subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True, timeout=60).stdout
+    with open(os.path.join(OUT, f'{name}.png'), 'wb') as f:
+        f.write(data)
+    LOG.append(f'OK  {name}')
+
+
+time.sleep(1.2)
 try:
-    shot('00-demarrage-a')
-    time.sleep(0.45)
-    shot('00-demarrage-b')
+    raw_shot('00-demarrage-a')
+    time.sleep(0.4)
+    raw_shot('00-demarrage-b')
 except Exception as e:
     LOG.append(f'(démarrage non capturé : {e})')
 time.sleep(12)
@@ -412,11 +420,12 @@ def s_theme():
     reset()
     swipe_top()
     tab('Réglages')
+    time.sleep(4)  # fin de l'animation de l'aperçu
     tap('^Clair$', wait=1)
     tap('Émeraude', wait=1)
     shot('30-theme-apercu')
-    tap('Appliquer le thème', scroll=3, wait=2.2)
-    shot('31-theme-demarrage')
+    tap('Appliquer le thème', scroll=3, wait=1.4)
+    raw_shot('31-theme-demarrage')
     time.sleep(10)
     shot('32-theme-clair-accueil')
     tab('Repas')
