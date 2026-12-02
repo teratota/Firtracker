@@ -156,14 +156,8 @@ export async function readEnergyForDate(iso: string): Promise<DayEnergy> {
       source = 'active';
     }
   }
-  if (kcal === null && granted.has('TotalCaloriesBurned')) {
-    const t = await safe(() => aggregateRecord({ recordType: 'TotalCaloriesBurned', timeRangeFilter }));
-    const v = t?.ENERGY_TOTAL?.inKilocalories ?? 0;
-    if (v > 0) {
-      kcal = Math.round(v);
-      source = 'total';
-    }
-  }
+  // Pas de repli sur TotalCaloriesBurned : ce total inclut le métabolisme de base (~1 500 kcal/jour)
+  // et ne correspond pas aux calories d'activité affichées par Samsung Health.
   let km: number | null = null;
   if (granted.has('Distance')) {
     const d = await safe(() => aggregateRecord({ recordType: 'Distance', timeRangeFilter }));
