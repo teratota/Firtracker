@@ -39,7 +39,7 @@ const aisleOrder = (a: string) => {
   return i < 0 ? AISLES.length : i;
 };
 
-export default function ShoppingScreen() {
+export default function ShoppingScreen({ header }: { header?: React.ReactNode }) {
   const [items, setItems] = useState<ShoppingItem[]>([]);
   const [name, setName] = useState('');
   const [qty, setQty] = useState('');
@@ -181,6 +181,7 @@ export default function ShoppingScreen() {
     <Screen
       title="Courses"
       subtitle={todo.length ? `${todo.length} article${todo.length > 1 ? 's' : ''} à acheter` : 'Liste vide'}
+      header={header}
     >
       {/* Ajout */}
       <Card>

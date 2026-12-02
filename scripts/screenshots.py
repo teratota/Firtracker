@@ -350,12 +350,32 @@ def s_label():
             LOG.append(f'ERR etiquette {n}: {e}')
 
 
+def s_planning():
+    reset()
+    swipe_top()
+    tab('Repas')
+    shot('23-planning-vide')
+    for meal in ('Skyr flocons avoine', 'Poulet riz brocoli', 'Saumon patate douce'):
+        tap('^Ajouter$', wait=1.5)
+        tap('Repas libre', wait=0.8)
+        type_text(meal)
+        adb('shell', 'input', 'keyevent', '66')
+        time.sleep(1.5)
+    hide_keyboard()
+    shot('24-planning-semaine')
+    tap('Partager la semaine', wait=3)
+    shot('25-planning-partage')
+    adb('shell', 'input', 'keyevent', '4')
+    time.sleep(1.5)
+
+
 def s_courses():
     reset()
     swipe_top()
-    tab('Courses')
-    shot('25-courses-vide')
-    for item, qty in (('bananes', '6'), ('skyr', '2 pots'), ('riz basmati', '1 kg'), ('blanc de poulet', '600 g'),
+    tab('Repas')
+    tap('^Courses$', wait=1.5)
+    shot('26-courses-vide')
+    for item, qty in (('bananes', '6'), ('skyr', '2 pots'), ('riz basmati', '1 kg'), ('steak hache', '500 g'),
                       ('brocoli', '')):
         tap('^Article', wait=0.8)
         type_text(item)
@@ -365,9 +385,9 @@ def s_courses():
         adb('shell', 'input', 'keyevent', '66')  # Entrée : ajoute l'article
         time.sleep(1.5)
     hide_keyboard()
-    shot('26-courses-liste')
+    shot('27-courses-liste')
     tap('^Skyr', wait=1)
-    shot('27-courses-coche')
+    shot('28-courses-coche')
 
 
 def s_reglages():
@@ -384,6 +404,7 @@ step('entrainement', s_entrainement)
 step('nutrition', s_nutrition)
 step('photo', s_photo)
 step('etiquette', s_label)
+step('planning', s_planning)
 step('courses', s_courses)
 step('reglages', s_reglages)
 

@@ -16,7 +16,7 @@ import type {
 } from '../types';
 
 export const DB_NAME = 'fittracker.db';
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 export const DEFAULT_TARGET_STEPS = 8000;
 export const DEFAULT_BODY_WEIGHT = 75;
 export const DEFAULT_REST_SECONDS = 90;
@@ -118,6 +118,17 @@ CREATE TABLE IF NOT EXISTS shopping_items (
   checked INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS meal_plan (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  date TEXT NOT NULL,
+  meal_type TEXT NOT NULL,
+  dish_id INTEGER,
+  food_id INTEGER,
+  label TEXT NOT NULL,
+  servings REAL NOT NULL DEFAULT 1
+);
+CREATE INDEX IF NOT EXISTS idx_meal_plan_date ON meal_plan(date);
 
 INSERT OR IGNORE INTO user_settings (id, target_calories, target_protein, target_carbs, target_fats)
 VALUES (1, 2500, 160, 270, 75);
@@ -516,6 +527,68 @@ export async function deleteCustomFood(id: number): Promise<void> {
 }
 
 /* ------------------------------------------------------------------ */
+/* Planning des repas                                                   */
+/* ------------------------------------------------------------------ */
+
+export interface PlannedMeal {
+  id: number;
+  date: string;
+  meal_type: string;
+  /** Plat enregistré (Mes plats), aliment scanné (Mes aliments) ou texte libre (les deux à null). */
+  dish_id: number | null;
+  food_id: number | null;
+  label: string;
+  /** Plat : nombre de portions (1 = la recette telle qu'enregistrée) ; aliment : grammes / 100. */
+  servings: number;
+}
+
+export async function getMealPlan(fromDate: string, toDate: string): Promise<PlannedMeal[]> {
+  const db = await getDb();
+  return db.getAllAsync<PlannedMeal>('SELECT * FROM meal_plan WHERE date >= ? AND date <= ? ORDER BY date ASC, id ASC', [
+    fromDate,
+    toDate,
+  ]);
+}
+
+export async function addPlannedMeal(m: Omit<PlannedMeal, 'id'>): Promise<number> {
+  const db = await getDb();
+  const res = await db.runAsync(
+    'INSERT INTO meal_plan (date, meal_type, dish_id, food_id, label, servings) VALUES (?, ?, ?, ?, ?, ?)',
+    [m.date, m.meal_type, m.dish_id, m.food_id, m.label, m.servings]
+  );
+  return res.lastInsertRowId;
+}
+
+export async function updatePlannedServings(id: number, servings: number): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('UPDATE meal_plan SET servings = ? WHERE id = ?', [servings, id]);
+}
+
+export async function deletePlannedMeal(id: number): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM meal_plan WHERE id = ?', [id]);
+}
+
+/** Copie les repas d'une semaine vers une autre (décalage en jours). */
+export async function copyMealPlan(fromDate: string, toDate: string, shiftDays: number): Promise<number> {
+  const db = await getDb();
+  const rows = await getMealPlan(fromDate, toDate);
+  await db.withTransactionAsync(async () => {
+    for (const r of rows) {
+      const [y, mo, d] = r.date.split('-').map((v) => parseInt(v, 10));
+      const nd = new Date(y, mo - 1, d + shiftDays);
+      const pad = (v: number) => (v < 10 ? `0${v}` : String(v));
+      const date = `${nd.getFullYear()}-${pad(nd.getMonth() + 1)}-${pad(nd.getDate())}`;
+      await db.runAsync(
+        'INSERT INTO meal_plan (date, meal_type, dish_id, food_id, label, servings) VALUES (?, ?, ?, ?, ?, ?)',
+        [date, r.meal_type, r.dish_id, r.food_id, r.label, r.servings]
+      );
+    }
+  });
+  return rows.length;
+}
+
+/* ------------------------------------------------------------------ */
 /* Liste de courses                                                     */
 /* ------------------------------------------------------------------ */
 
@@ -711,7 +784,7 @@ export async function prepareDatabaseFileForExport(): Promise<string> {
 
 export async function exportAllAsJson(): Promise<Record<string, unknown>> {
   const db = await getDb();
-  const [settings, workouts, workout_sets, nutrition_logs, routine_templates, daily_steps, health_activities, saved_dishes, custom_foods, shopping_items] =
+  const [settings, workouts, workout_sets, nutrition_logs, routine_templates, daily_steps, health_activities, saved_dishes, custom_foods, shopping_items, meal_plan] =
     await Promise.all([
     db.getAllAsync('SELECT * FROM user_settings'),
     db.getAllAsync('SELECT * FROM workouts ORDER BY date ASC, id ASC'),
@@ -723,11 +796,12 @@ export async function exportAllAsJson(): Promise<Record<string, unknown>> {
     db.getAllAsync('SELECT * FROM saved_dishes ORDER BY id ASC'),
     db.getAllAsync('SELECT * FROM custom_foods ORDER BY id ASC'),
     db.getAllAsync('SELECT * FROM shopping_items ORDER BY id ASC'),
+    db.getAllAsync('SELECT * FROM meal_plan ORDER BY date ASC, id ASC'),
   ]);
   return {
     app: 'FitTracker',
     schema_version: SCHEMA_VERSION,
     exported_at: new Date().toISOString(),
-    tables: { user_settings: settings, workouts, workout_sets, nutrition_logs, routine_templates, daily_steps, health_activities, saved_dishes, custom_foods, shopping_items },
+    tables: { user_settings: settings, workouts, workout_sets, nutrition_logs, routine_templates, daily_steps, health_activities, saved_dishes, custom_foods, shopping_items, meal_plan },
   };
 }
