@@ -1,7 +1,7 @@
 # FitTracker
 
 Application Android **100 % hors-ligne** de suivi d'entraînement et de nutrition.
-React Native + Expo SDK 54 (TypeScript) · SQLite local (`expo-sqlite`, WAL + clés étrangères).
+React Native 0.88 + Expo SDK 58 (TypeScript, Node.js 26 LTS) · SQLite local (`expo-sqlite`, WAL + clés étrangères).
 
 ## Fonctionnalités
 
