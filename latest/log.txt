@@ -31,8 +31,7 @@ OK  20-etiquette2-texte-lu
 OK  20-etiquette2-ocr.json (3 morceaux)
 OK  35-scan-camera
 OK  35b-recherche-nom
-OK  35c-recherche-mieux-notes
-OK  35d-recherche-fiche
+(recherche par nom : introuvable : ^Mieux notés$)
 OK  36a-reaction-nutella
 OK  36-produit-nutella
 OK  37-produit-details
