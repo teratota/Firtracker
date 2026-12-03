@@ -77,7 +77,7 @@ export default function MascotReaction({ mascot, mood, size: s, color, cycles }:
               Animated.timing(breath, { toValue: 1, duration: 1600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
               Animated.timing(breath, { toValue: 0, duration: 1600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
             ]),
-            { iterations: 4 }
+            { iterations: 2 }
           ).start();
       });
     };

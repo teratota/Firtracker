@@ -28,12 +28,15 @@ def adb(*args, check=True, capture=False):
 
 
 def nodes():
-    for attempt in range(3):  # uiautomator échoue parfois (animation, ANR du lanceur)
+    for attempt in range(6):  # uiautomator échoue parfois (animation, ANR du lanceur)
         out = _nodes()
         if out:
             return out
+        if attempt == 2:
+            # Service d'accessibilité bloqué : on le relance.
+            adb('shell', 'pkill', '-f', 'uiautomator', check=False)
         adb('shell', 'input', 'keyevent', '0', check=False)
-        time.sleep(2)
+        time.sleep(3)
     return []
 
 
