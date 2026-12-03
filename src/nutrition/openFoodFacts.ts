@@ -159,3 +159,39 @@ export async function fetchOffProduct(code: string, timeoutMs = 12000): Promise<
   if (json?.status !== 1 || !json.product) throw new OffError('notfound', 'Produit inconnu');
   return parseOffProduct(code, json.product);
 }
+
+/** Recherche par nom (quand le code-barres est illisible ou absent), produits vendus en France en priorité. */
+export async function searchOffByName(query: string, timeoutMs = 15000): Promise<OffProduct[]> {
+  const params = [
+    `search_terms=${encodeURIComponent(query.trim())}`,
+    'search_simple=1',
+    'action=process',
+    'json=1',
+    'page_size=30',
+    'sort_by=unique_scans_n',
+    'tagtype_0=countries',
+    'tag_contains_0=contains',
+    'tag_0=france',
+    `fields=${FIELDS}`,
+    'lc=fr',
+  ].join('&');
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  let res: Response;
+  try {
+    res = await fetch(`https://world.openfoodfacts.org/cgi/search.pl?${params}`, {
+      headers: { 'User-Agent': 'FitTracker/1.12 (Android; appli perso hors-ligne)' },
+      signal: ctrl.signal,
+    });
+  } catch {
+    throw new OffError('network', 'Pas de connexion à Open Food Facts');
+  } finally {
+    clearTimeout(t);
+  }
+  if (!res.ok) throw new OffError('network', `Open Food Facts indisponible (${res.status})`);
+  const json: any = await res.json();
+  const products: any[] = Array.isArray(json?.products) ? json.products : [];
+  return products
+    .filter((p) => p?.code && (p.product_name_fr || p.product_name))
+    .map((p) => parseOffProduct(String(p.code), p));
+}

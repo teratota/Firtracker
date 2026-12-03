@@ -378,10 +378,10 @@ def s_label():
 
 
 def enter_barcode(code):
-    n = find('3017624010701') or find('Ou saisis le code')
+    n = find('3017624010701') or find('Cherche par nom ou code')
     if not n:
         raise RuntimeError('champ code-barres introuvable')
-    dy = 0 if n[0].startswith('3017') else 90
+    dy = 0 if '3017' in n[0] else 90
     adb('shell', 'input', 'tap', str(n[1]), str(n[2] + dy))
     time.sleep(1)
     type_text(code)
@@ -395,6 +395,20 @@ def s_codebarre():
     tab('Nutrition')
     tap('Scanner un code-barres', wait=3)
     shot('35-scan-camera')
+    try:
+        enter_barcode('skyr')  # recherche par nom
+        shot('35b-recherche-nom')
+        tap('^Mieux notés$', wait=1)
+        shot('35c-recherche-mieux-notes')
+        tap('^Résultat ', wait=3)
+        shot('35d-recherche-fiche')
+        tap('Retour aux résultats', wait=1.5)
+        tap('Scanner un autre produit', wait=1.5)
+    except Exception as e:
+        LOG.append(f'(recherche par nom : {e})')
+        reset()
+        tab('Nutrition')
+        tap('Scanner un code-barres', wait=3)
     enter_barcode('3017624010701')  # Nutella
     raw_shot('36a-reaction-nutella')
     time.sleep(8)  # recherche des alternatives

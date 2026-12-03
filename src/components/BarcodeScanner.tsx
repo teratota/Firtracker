@@ -11,7 +11,7 @@ import {
   saveScannedProduct,
 } from '../db/database';
 import { computeHealthScore, HealthScore, NUTRISCORE_COLORS } from '../nutrition/healthScore';
-import { fetchOffProduct, isValidBarcode, OffError, OffProduct } from '../nutrition/openFoodFacts';
+import { fetchOffProduct, isValidBarcode, OffError, OffProduct, searchOffByName } from '../nutrition/openFoodFacts';
 import { aisleFor } from '../shopping/aisles';
 import { alpha, colors, radius, spacing } from '../theme';
 import { MEAL_TYPES, MealType } from '../types';
@@ -37,7 +37,8 @@ type Phase =
   | { kind: 'scan' }
   | { kind: 'loading'; code: string }
   | { kind: 'product'; product: OffProduct; score: HealthScore; cachedAt?: string }
-  | { kind: 'error'; code: string; notFound: boolean; message: string };
+  | { kind: 'error'; code: string; notFound: boolean; message: string }
+  | { kind: 'results'; query: string; items: { product: OffProduct; score: HealthScore }[] };
 
 const mealForNow = (): MealType => {
   const h = new Date().getHours();
@@ -51,6 +52,7 @@ export default function BarcodeScanner({ visible, initialCode, onClose, onChange
   const [torch, setTorch] = useState(false);
   const [manual, setManual] = useState('');
   const handled = useRef(false);
+  const lastResults = useRef<Extract<Phase, { kind: 'results' }> | null>(null);
 
   const lookup = useCallback(async (code: string, forceNetwork = false) => {
     handled.current = true;
@@ -104,17 +106,56 @@ export default function BarcodeScanner({ visible, initialCode, onClose, onChange
     lookup(code);
   };
 
+  const searchByName = async (query: string) => {
+    handled.current = true;
+    setPhase({ kind: 'loading', code: `« ${query} »` });
+    try {
+      const found = await searchOffByName(query);
+      const res: Extract<Phase, { kind: 'results' }> = {
+        kind: 'results',
+        query,
+        items: found.map((product) => ({ product, score: computeHealthScore(product) })),
+      };
+      lastResults.current = res;
+      setPhase(res);
+    } catch (e) {
+      setPhase({
+        kind: 'error',
+        code: query,
+        notFound: false,
+        message: 'Impossible de joindre Open Food Facts. Vérifie ta connexion.',
+      });
+    }
+  };
+
+  const openProduct = async (product: OffProduct, score: HealthScore) => {
+    setPhase({ kind: 'product', product, score });
+    await saveScannedProduct(product.code, product.name, product.brand, score.score, JSON.stringify(product)).catch(
+      () => undefined
+    );
+  };
+
   const submitManual = () => {
-    const code = manual.replace(/\D/g, '');
-    if (!isValidBarcode(code)) {
-      Alert.alert('Code invalide', 'Saisis les 8 ou 13 chiffres sous le code-barres.');
+    const text = manual.trim();
+    const digits = text.replace(/[\s-]/g, '');
+    if (/^\d+$/.test(digits)) {
+      if (!isValidBarcode(digits)) {
+        Alert.alert('Code invalide', 'Saisis les 8 ou 13 chiffres sous le code-barres, ou le nom du produit.');
+        return;
+      }
+      lookup(digits);
       return;
     }
-    lookup(code);
+    if (text.length < 2) {
+      Alert.alert('Recherche', 'Tape au moins 2 lettres (ex. « skyr », « Nutella »).');
+      return;
+    }
+    searchByName(text);
   };
 
   const rescan = () => {
     handled.current = false;
+    lastResults.current = null;
     setManual('');
     setPhase({ kind: 'scan' });
   };
@@ -123,10 +164,16 @@ export default function BarcodeScanner({ visible, initialCode, onClose, onChange
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
         <View style={styles.header}>
-          <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="Fermer">
-            <Ionicons name="close" size={26} color={colors.text} />
-          </Pressable>
-          <Text style={styles.title}>Scanner un produit</Text>
+          {phase.kind === 'product' && lastResults.current ? (
+            <Pressable onPress={() => setPhase(lastResults.current!)} hitSlop={12} accessibilityLabel="Retour aux résultats">
+              <Ionicons name="arrow-back" size={26} color={colors.text} />
+            </Pressable>
+          ) : (
+            <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="Fermer">
+              <Ionicons name="close" size={26} color={colors.text} />
+            </Pressable>
+          )}
+          <Text style={styles.title}>{phase.kind === 'results' ? 'Résultats' : 'Scanner un produit'}</Text>
           {phase.kind === 'scan' ? (
             <Pressable onPress={() => setTorch((t) => !t)} hitSlop={12} accessibilityLabel="Lampe">
               <Ionicons name={torch ? 'flashlight' : 'flashlight-outline'} size={24} color={colors.text} />
@@ -167,11 +214,11 @@ export default function BarcodeScanner({ visible, initialCode, onClose, onChange
             <Text style={styles.hint}>Vise le code-barres de l’emballage : la fiche s’ouvre toute seule.</Text>
             <View style={styles.manualRow}>
               <Field
-                label="Ou saisis le code"
+                label="Pas de code-barres ? Cherche par nom ou code"
                 value={manual}
                 onChangeText={setManual}
-                keyboardType="number-pad"
-                placeholder="3017624010701"
+                placeholder="Skyr, Nutella, 3017624010701…"
+                returnKeyType="search"
                 containerStyle={styles.flex}
                 onSubmitEditing={submitManual}
               />
@@ -179,6 +226,13 @@ export default function BarcodeScanner({ visible, initialCode, onClose, onChange
             </View>
             <Text style={styles.source}>Données : Open Food Facts (base ouverte, licence ODbL)</Text>
           </ScrollView>
+        ) : phase.kind === 'results' ? (
+          <ResultsList
+            query={phase.query}
+            items={phase.items}
+            onOpen={openProduct}
+            onNewSearch={rescan}
+          />
         ) : phase.kind === 'loading' ? (
           <View style={styles.center}>
             <MascotView mascot={currentMascot()} color={colors.accent} size={150} />
@@ -194,11 +248,15 @@ export default function BarcodeScanner({ visible, initialCode, onClose, onChange
               size={110}
               tint={colors.warning}
             />
-            <Text style={styles.errCode}>Code {phase.code}</Text>
+            <Text style={styles.errCode}>{/^\d+$/.test(phase.code) ? `Code ${phase.code}` : `Recherche « ${phase.code} »`}</Text>
             {phase.notFound && onLabelFallback ? (
               <Button label="📷 Photographier l’étiquette" onPress={onLabelFallback} style={styles.errBtn} />
             ) : null}
-            {!phase.notFound ? <Button label="Réessayer" onPress={() => lookup(phase.code, true)} style={styles.errBtn} /> : null}
+            {!phase.notFound ? <Button
+                label="Réessayer"
+                onPress={() => (/^\d+$/.test(phase.code) ? lookup(phase.code, true) : searchByName(phase.code))}
+                style={styles.errBtn}
+              /> : null}
             <Button label="Scanner un autre produit" variant="secondary" onPress={rescan} style={styles.errBtn} />
           </View>
         ) : (
@@ -214,6 +272,74 @@ export default function BarcodeScanner({ visible, initialCode, onClose, onChange
         )}
       </SafeAreaView>
     </Modal>
+  );
+}
+
+/* ---------------------------- Résultats par nom ---------------------------- */
+
+function ResultsList({
+  query,
+  items,
+  onOpen,
+  onNewSearch,
+}: {
+  query: string;
+  items: { product: OffProduct; score: HealthScore }[];
+  onOpen: (p: OffProduct, s: HealthScore) => void;
+  onNewSearch: () => void;
+}) {
+  const [sort, setSort] = useState<'pop' | 'score'>('pop');
+  const list = sort === 'score' ? [...items].sort((a, b) => b.score.score - a.score.score) : items;
+  return (
+    <ScrollView contentContainerStyle={styles.sheet} keyboardShouldPersistTaps="handled">
+      <Text style={styles.resTitle}>
+        {items.length ? `${items.length} résultat${items.length > 1 ? 's' : ''} pour « ${query} »` : `Aucun résultat pour « ${query} »`}
+      </Text>
+      {items.length > 1 ? (
+        <View style={styles.chips}>
+          <Chip label="Les plus scannés" selected={sort === 'pop'} onPress={() => setSort('pop')} />
+          <Chip label="Mieux notés" selected={sort === 'score'} onPress={() => setSort('score')} />
+        </View>
+      ) : null}
+      {list.map(({ product: p, score: s }) => (
+        <Pressable
+          key={p.code}
+          onPress={() => onOpen(p, s)}
+          accessibilityLabel={`Résultat ${p.name}`}
+          style={({ pressed }) => [styles.resRow, { opacity: pressed ? 0.75 : 1 }]}
+        >
+          {p.imageUrl ? (
+            <Image source={{ uri: p.imageUrl }} style={styles.resImg} resizeMode="contain" />
+          ) : (
+            <View style={[styles.resImg, styles.photoEmpty]}>
+              <Ionicons name="image-outline" size={22} color={colors.textDim} />
+            </View>
+          )}
+          <View style={styles.flex}>
+            <Text style={styles.resName} numberOfLines={2}>
+              {p.name}
+            </Text>
+            <Text style={styles.resBrand} numberOfLines={1}>
+              {[p.brand, p.quantity].filter(Boolean).join(' · ') || p.code}
+            </Text>
+            <View style={styles.resScore}>
+              <View style={[styles.resDot, { backgroundColor: s.color }]} />
+              <Text style={styles.resScoreText}>
+                {s.score}/100 · <Text style={{ color: s.color }}>{s.label}</Text>
+              </Text>
+              {p.nutriscoreGrade ? (
+                <View style={[styles.resNs, { backgroundColor: NUTRISCORE_COLORS[p.nutriscoreGrade] }]}>
+                  <Text style={styles.nsSmall}>{p.nutriscoreGrade.toUpperCase()}</Text>
+                </View>
+              ) : null}
+            </View>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textDim} />
+        </Pressable>
+      ))}
+      <Button label="Nouvelle recherche" variant="secondary" onPress={onNewSearch} style={{ marginTop: spacing.md }} />
+      <Text style={styles.source}>Données : Open Food Facts</Text>
+    </ScrollView>
   );
 }
 
@@ -551,6 +677,24 @@ const styles = StyleSheet.create({
   scoreNum: { color: colors.text, fontSize: 22, fontWeight: '900' },
   scoreLabel: { fontSize: 14, fontWeight: '800', marginTop: 1 },
   reaction: { marginTop: spacing.md },
+  resTitle: { color: colors.text, fontSize: 16, fontWeight: '800', marginBottom: spacing.sm },
+  resRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.card,
+    borderRadius: radius.md,
+    padding: 10,
+    marginBottom: spacing.sm,
+  },
+  resImg: { width: 64, height: 64, borderRadius: 12, backgroundColor: '#fff' },
+  resName: { color: colors.text, fontWeight: '700', fontSize: 14 },
+  resBrand: { color: colors.textMuted, fontSize: 12, marginTop: 1 },
+  resScore: { flexDirection: 'row', alignItems: 'center', marginTop: 5 },
+  resDot: { width: 10, height: 10, borderRadius: 5, marginRight: 6 },
+  resScoreText: { color: colors.text, fontWeight: '800', fontSize: 13 },
+  resNs: { borderRadius: 4, paddingHorizontal: 5, marginLeft: 8 },
+  nsSmall: { color: '#fff', fontWeight: '900', fontSize: 11 },
   gauge: { height: 8, borderRadius: 4, backgroundColor: colors.cardAlt, marginTop: spacing.md, overflow: 'hidden' },
   gaugeFill: { height: '100%', borderRadius: 4 },
   badges: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.md },
