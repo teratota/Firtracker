@@ -40,6 +40,25 @@ type Phase =
   | { kind: 'error'; code: string; notFound: boolean; message: string }
   | { kind: 'results'; query: string; items: { product: OffProduct; score: HealthScore }[] };
 
+const norm = (t: string) =>
+  t
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+/** Les produits dont le nom contient les mots cherchés passent devant (l'ordre de popularité est gardé). */
+function rankByName(list: OffProduct[], query: string): OffProduct[] {
+  const words = norm(query).split(/\s+/).filter((w) => w.length > 1);
+  const hits = (p: OffProduct) => {
+    const name = norm(`${p.name} ${p.brand ?? ''}`);
+    return words.filter((w) => name.includes(w)).length;
+  };
+  return list
+    .map((p, i) => ({ p, i, h: hits(p) }))
+    .sort((a, b) => b.h - a.h || a.i - b.i)
+    .map((x) => x.p);
+}
+
 const mealForNow = (): MealType => {
   const h = new Date().getHours();
   return h < 10 ? 'Petit-déj' : h < 15 ? 'Déjeuner' : h < 18 ? 'Collation' : 'Dîner';
@@ -114,7 +133,7 @@ export default function BarcodeScanner({ visible, initialCode, onClose, onChange
       const res: Extract<Phase, { kind: 'results' }> = {
         kind: 'results',
         query,
-        items: found.map((product) => ({ product, score: computeHealthScore(product) })),
+        items: rankByName(found, query).map((product) => ({ product, score: computeHealthScore(product) })),
       };
       lastResults.current = res;
       setPhase(res);
