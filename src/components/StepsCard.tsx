@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AppState, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { getRecentSteps } from '../db/database';
 import {
   DayEnergy,
+  StepsDetail,
   HealthStatus,
   installHealthConnect,
   openHealthConnect,
@@ -32,6 +33,11 @@ function dayLetter(iso: string): string {
   return DAY_LETTERS[new Date(y, m - 1, d).getDay()];
 }
 
+const hhmm = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.getHours()}h${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
 export default function StepsCard({ target, refreshToken = 0, weightKg = 75 }: Props) {
   const [status, setStatus] = useState<HealthStatus | null>(null);
   const [today, setToday] = useState<number>(0);
@@ -39,6 +45,8 @@ export default function StepsCard({ target, refreshToken = 0, weightKg = 75 }: P
   const [busy, setBusy] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [energy, setEnergy] = useState<DayEnergy | null>(null);
+  const [detail, setDetail] = useState<StepsDetail | null>(null);
+  const [showWhy, setShowWhy] = useState(false);
 
   const load = useCallback(async () => {
     const res = await syncSteps(7);
@@ -47,6 +55,7 @@ export default function StepsCard({ target, refreshToken = 0, weightKg = 75 }: P
       setToday(res.today);
       setWeek(res.week);
       setEnergy(res.energy ?? null);
+      setDetail(res.detail ?? null);
       setUpdatedAt(new Date());
     } else {
       // Pas d'accès : on affiche les dernières valeurs enregistrées localement.
@@ -153,12 +162,37 @@ export default function StepsCard({ target, refreshToken = 0, weightKg = 75 }: P
       ) : null}
 
       {status === 'ok' ? (
-        <Text style={styles.hint}>
-          Source : Health Connect
-          {updatedAt
-            ? ` · mis à jour à ${updatedAt.getHours()}h${String(updatedAt.getMinutes()).padStart(2, '0')}`
-            : ''}
-        </Text>
+        <Pressable onPress={() => setShowWhy((v) => !v)} accessibilityLabel="Détail de la synchronisation des pas">
+          <Text style={styles.hint}>
+            {detail?.origins[0] ? `Source : ${detail.origins[0].label}` : 'Source : Health Connect'}
+            {detail?.lastEnd ? ` · pas reçus jusqu’à ${hhmm(detail.lastEnd)}` : ''}
+            {updatedAt ? ` · lu à ${hhmm(updatedAt.toISOString())}` : ''}
+            {'  '}
+            <Text style={styles.why}>{showWhy ? 'Masquer' : 'Écart avec la montre ?'}</Text>
+          </Text>
+          {showWhy ? (
+            <View style={styles.whyBox}>
+              <Text style={styles.whyText}>
+                La montre envoie ses pas à Samsung Health, qui les transmet à Health Connect par paquets (souvent toutes
+                les 15 à 60 min). FitTracker ne voit que ce qui est arrivé dans Health Connect
+                {detail?.lastEnd ? ` : ici, les pas jusqu’à ${hhmm(detail.lastEnd)}` : ''}.
+              </Text>
+              <Text style={styles.whyText}>
+                Pour rattraper : ouvre Samsung Health (ça force la synchro), puis tire l’écran d’accueil vers le bas.
+              </Text>
+              {detail && detail.origins.length > 0 ? (
+                <View style={styles.sources}>
+                  {detail.origins.map((o) => (
+                    <Text key={o.pkg} style={styles.sourceLine}>
+                      • {o.label} : {formatThousands(o.steps)} pas{o.lastEnd ? ` (jusqu’à ${hhmm(o.lastEnd)})` : ''}
+                    </Text>
+                  ))}
+                  <Text style={styles.sourceLine}>• Total Health Connect : {formatThousands(detail.aggregate)} pas</Text>
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+        </Pressable>
       ) : null}
 
       {status === 'no_permission' || status === 'error' ? (
@@ -210,6 +244,11 @@ const styles = StyleSheet.create({
   big: { color: colors.text, fontSize: 36, fontWeight: '800' },
   label: { color: colors.textMuted, fontSize: 13 },
   icon: { fontSize: 34 },
+  why: { color: colors.accent, fontWeight: '700' },
+  whyBox: { backgroundColor: colors.cardAlt, borderRadius: radius.md, padding: spacing.md, marginTop: spacing.sm },
+  whyText: { color: colors.textMuted, fontSize: 13, lineHeight: 18, marginBottom: 6 },
+  sources: { marginTop: 4 },
+  sourceLine: { color: colors.text, fontSize: 13, lineHeight: 19 },
   stats: { flexDirection: 'row', marginBottom: spacing.md },
   stat: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   statIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', marginRight: 10 },

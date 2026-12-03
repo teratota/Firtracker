@@ -5,6 +5,7 @@ import {
   getSdkStatus,
   initialize,
   openHealthConnectSettings,
+  readRecords,
   requestPermission,
   SdkAvailabilityStatus,
 } from 'react-native-health-connect';
@@ -103,14 +104,68 @@ export function dayRange(iso: string): { startTime: string; endTime: string } {
   };
 }
 
+const ORIGIN_LABELS: Record<string, string> = {
+  'com.sec.android.app.shealth': 'Samsung Health',
+  'com.google.android.apps.fitness': 'Google Fit',
+  'com.google.android.apps.healthdata': 'Téléphone',
+  android: 'Téléphone',
+  'com.fitbit.FitbitMobile': 'Fitbit',
+  'com.garmin.android.apps.connectmobile': 'Garmin',
+  'com.xiaomi.wearable': 'Mi Fitness',
+  'com.huawei.health': 'Huawei Santé',
+};
+export const originLabel = (pkg: string) => ORIGIN_LABELS[pkg] ?? pkg.split('.').slice(-1)[0];
+
+export interface StepsDetail {
+  steps: number;
+  /** Total calculé par Health Connect (dédoublonné selon la priorité des applis). */
+  aggregate: number;
+  origins: { pkg: string; label: string; steps: number; lastEnd: string | null }[];
+  /** Fin du dernier relevé de pas reçu (Samsung Health envoie les pas par paquets). */
+  lastEnd: string | null;
+}
+
+/**
+ * Pas d'un jour (YYYY-MM-DD, heure locale).
+ * Le total « agrégé » de Health Connect ne garde, sur chaque créneau, que l'appli prioritaire :
+ * si le téléphone passe devant la montre, des pas de la montre disparaissent. On lit donc aussi les
+ * relevés bruts par source et on garde le plus grand total d'une même source (sans additionner deux
+ * sources, pour ne pas compter deux fois les mêmes pas).
+ */
+export async function readStepsDetail(iso: string): Promise<StepsDetail> {
+  const { startTime, endTime } = dayRange(iso);
+  const timeRangeFilter = { operator: 'between' as const, startTime, endTime };
+  const agg = await aggregateRecord({ recordType: 'Steps', timeRangeFilter });
+  const aggregate = Math.round(agg.COUNT_TOTAL ?? 0);
+  const byOrigin = new Map<string, { steps: number; lastEnd: string | null }>();
+  try {
+    let pageToken: string | undefined;
+    for (let page = 0; page < 20; page++) {
+      const res: any = await readRecords('Steps', { timeRangeFilter, pageSize: 1000, pageToken });
+      for (const r of res.records ?? []) {
+        const pkg = String(r?.metadata?.dataOrigin ?? 'inconnu');
+        const cur = byOrigin.get(pkg) ?? { steps: 0, lastEnd: null };
+        cur.steps += Number(r.count) || 0;
+        if (r.endTime && (!cur.lastEnd || r.endTime > cur.lastEnd)) cur.lastEnd = r.endTime;
+        byOrigin.set(pkg, cur);
+      }
+      pageToken = res.pageToken || undefined;
+      if (!pageToken) break;
+    }
+  } catch (e) {
+    console.warn('Steps readRecords error', e);
+  }
+  const origins = [...byOrigin.entries()]
+    .map(([pkg, v]) => ({ pkg, label: originLabel(pkg), steps: Math.round(v.steps), lastEnd: v.lastEnd }))
+    .sort((a, b) => b.steps - a.steps);
+  const best = Math.max(aggregate, origins[0]?.steps ?? 0);
+  const lastEnd = origins.reduce<string | null>((m, o) => (o.lastEnd && (!m || o.lastEnd > m) ? o.lastEnd : m), null);
+  return { steps: best, aggregate, origins, lastEnd };
+}
+
 /** Total de pas d'un jour (YYYY-MM-DD, heure locale) depuis Health Connect. */
 export async function readStepsForDate(iso: string): Promise<number> {
-  const { startTime, endTime } = dayRange(iso);
-  const res = await aggregateRecord({
-    recordType: 'Steps',
-    timeRangeFilter: { operator: 'between', startTime, endTime },
-  });
-  return Math.round(res.COUNT_TOTAL ?? 0);
+  return (await readStepsDetail(iso)).steps;
 }
 
 function isoDaysAgo(n: number): string {
@@ -126,6 +181,8 @@ export interface StepsSync {
   week: { date: string; steps: number }[];
   /** Calories dépensées aujourd'hui (actives de préférence), distance en km. */
   energy?: DayEnergy;
+  /** Détail des sources pour aujourd'hui. */
+  detail?: StepsDetail;
 }
 
 export interface DayEnergy {
@@ -176,11 +233,13 @@ export async function syncSteps(days = 7): Promise<StepsSync> {
   if (status !== 'ok') return { status, today: null, week: [] };
   try {
     const dates = Array.from({ length: days }, (_, i) => isoDaysAgo(i));
-    const values = await Promise.all(dates.map((d) => readStepsForDate(d)));
+    const details = await Promise.all(dates.map((d) => readStepsDetail(d)));
+    const values = details.map((d) => d.steps);
     await Promise.all(dates.map((d, i) => saveSteps(d, values[i])));
     const week = dates.map((date, i) => ({ date, steps: values[i] })).reverse();
     const energy = await readEnergyForDate(todayISO()).catch(() => undefined);
-    return { status, today: values[dates.indexOf(todayISO())] ?? values[0], week, energy };
+    const ti = Math.max(0, dates.indexOf(todayISO()));
+    return { status, today: values[ti], week, energy, detail: details[ti] };
   } catch (e) {
     console.warn('Health Connect read error', e);
     return { status: 'error', today: null, week: [] };
