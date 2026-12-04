@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Storage } from 'expo-sqlite/kv-store';
 import { Button, Chip } from './ui';
+import MusclesSummary from './MusclesSummary';
 import { colors, radius, spacing } from '../theme';
 import {
   DURATIONS,
@@ -139,6 +140,9 @@ export default function WorkoutGenerator({ visible, onClose, onUse, lastWeight }
                 </Text>
               </View>
             ))}
+            <View style={{ marginTop: spacing.md }}>
+              <MusclesSummary names={w.sets.map((x) => x.exercise_name)} />
+            </View>
             <Text style={styles.note}>
               Tu pourras tout modifier ensuite : charges, répétitions, ajouter ou retirer un exercice.
             </Text>

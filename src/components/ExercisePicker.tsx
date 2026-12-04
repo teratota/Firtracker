@@ -6,6 +6,7 @@ import { ExerciseDef, kcalFor, MUSCLE_GROUPS, MuscleGroup, searchExercises } fro
 
 import { colors, radius, spacing } from '../theme';
 import { Chip, Field } from './ui';
+import ExerciseGuideSheet from './ExerciseGuideSheet';
 
 interface Props {
   visible: boolean;
@@ -17,6 +18,7 @@ interface Props {
 export default function ExercisePicker({ visible, weightKg, onClose, onPick }: Props) {
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState<MuscleGroup | null>(null);
+  const [guide, setGuide] = useState<string | null>(null);
 
   const list = useMemo(() => searchExercises(query, group), [query, group]);
 
@@ -66,6 +68,14 @@ export default function ExercisePicker({ visible, weightKg, onClose, onPick }: P
                     {item.timed ? ' · chrono' : ''} · MET {item.met}
                   </Text>
                 </View>
+                <Pressable
+                  onPress={() => setGuide(item.name)}
+                  hitSlop={8}
+                  accessibilityLabel={`Tuto ${item.name}`}
+                  style={styles.info}
+                >
+                  <Ionicons name="information-circle-outline" size={24} color={colors.textMuted} />
+                </Pressable>
                 <View style={styles.kcal}>
                   <Text style={styles.kcalValue}>≈ {kcal10}</Text>
                   <Text style={styles.kcalUnit}>kcal / 10 min</Text>
@@ -77,6 +87,7 @@ export default function ExercisePicker({ visible, weightKg, onClose, onPick }: P
         />
         <Text style={styles.footer}>Valeurs MET : 2024 Adult Compendium of Physical Activities</Text>
       </SafeAreaView>
+      <ExerciseGuideSheet name={guide} onClose={() => setGuide(null)} />
     </Modal>
   );
 }
@@ -113,6 +124,7 @@ const styles = StyleSheet.create({
   kcalValue: { color: colors.success, fontSize: 16, fontWeight: '800' },
   kcalUnit: { color: colors.textDim, fontSize: 10 },
   add: { marginLeft: spacing.sm },
+  info: { marginRight: spacing.sm },
   empty: { color: colors.textDim, fontStyle: 'italic', textAlign: 'center', marginTop: spacing.xl },
   footer: { color: colors.textDim, fontSize: 10, textAlign: 'center', paddingVertical: spacing.sm },
 });

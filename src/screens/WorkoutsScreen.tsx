@@ -20,6 +20,9 @@ import {
 import RestTimer from '../components/RestTimer';
 import ExercisePicker from '../components/ExercisePicker';
 import WorkoutGenerator from '../components/WorkoutGenerator';
+import GuidedSession from '../components/GuidedSession';
+import ExerciseGuideSheet from '../components/ExerciseGuideSheet';
+import MusclesSummary from '../components/MusclesSummary';
 import { GeneratedWorkout } from '../workouts/generator';
 import { ExerciseDef, estimateSetKcal, estimateWorkoutKcal, findExercise } from '../data/exercises';
 import HealthActivityCard from '../components/HealthActivityCard';
@@ -113,6 +116,8 @@ export default function WorkoutsScreen() {
   /** null = fermé ; 'new' = ajoute un exercice ; sinon clé de la série à renommer. */
   const [pickerTarget, setPickerTarget] = useState<string | null>(null);
   const [genOpen, setGenOpen] = useState(false);
+  const [guided, setGuided] = useState(false);
+  const [guideName, setGuideName] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const [r, w, h, st] = await Promise.all([
@@ -262,8 +267,8 @@ export default function WorkoutsScreen() {
     setActiveRoutineId(null);
   };
 
-  const buildSets = (): NewWorkoutSet[] => {
-    const valid = sets.filter((s) => s.exercise_name.trim() !== '');
+  const buildSets = (list: DraftSet[] = sets): NewWorkoutSet[] => {
+    const valid = list.filter((s) => s.exercise_name.trim() !== '');
     const numbers = computeSetNumbers(valid);
     return valid.map((s, i) => ({
       exercise_name: s.exercise_name.trim(),
@@ -275,12 +280,12 @@ export default function WorkoutsScreen() {
     }));
   };
 
-  const validate = (): NewWorkoutSet[] | null => {
-    if (!title.trim()) {
+  const validate = (list: DraftSet[] = sets, requireTitle = true): NewWorkoutSet[] | null => {
+    if (requireTitle && !title.trim()) {
       Alert.alert('Titre manquant', 'Donne un titre à ta séance.');
       return null;
     }
-    const built = buildSets();
+    const built = buildSets(list);
     if (built.length === 0) {
       Alert.alert('Aucun exercice', 'Ajoute au moins un exercice avec un nom.');
       return null;
@@ -288,17 +293,17 @@ export default function WorkoutsScreen() {
     return built;
   };
 
-  const handleSaveWorkout = async () => {
-    const built = validate();
+  const handleSaveWorkout = async (list: DraftSet[] = sets, note?: string) => {
+    const built = validate(list, list === sets);
     if (!built) return;
     setSaving(true);
     try {
       await saveWorkout(
         {
-          title: title.trim(),
+          title: title.trim() || 'Séance guidée',
           category,
           date: todayISO(),
-          notes: notes.trim() ? notes.trim() : null,
+          notes: [notes.trim(), note].filter(Boolean).join(' · ') || null,
           calories: Math.round(estimateWorkoutKcal(built, calorieParams)),
         },
         built
@@ -465,6 +470,16 @@ export default function WorkoutsScreen() {
                 >
                   <Ionicons name="list" size={20} color={colors.accent} />
                 </Pressable>
+                {def ? (
+                  <Pressable
+                    onPress={() => setGuideName(def.name)}
+                    hitSlop={6}
+                    accessibilityLabel={`Tuto ${def.name}`}
+                    style={({ pressed }) => [styles.libBtn, { opacity: pressed ? 0.6 : 1 }]}
+                  >
+                    <Ionicons name="information-circle-outline" size={22} color={colors.accent} />
+                  </Pressable>
+                ) : null}
                 <Pressable
                   onPress={() => removeGroup(keys)}
                   hitSlop={6}
@@ -538,6 +553,8 @@ export default function WorkoutsScreen() {
           <Button label="Saisie libre" variant="secondary" onPress={addExercise} style={styles.addHalfLast} />
         </View>
 
+        <MusclesSummary names={sets.filter((x) => x.exercise_name.trim()).map((x) => x.exercise_name)} />
+
         {draftKcal > 0 ? (
           <View style={styles.totalKcal}>
             <Text style={styles.totalKcalLabel}>Dépense estimée de la séance</Text>
@@ -554,7 +571,18 @@ export default function WorkoutsScreen() {
           style={styles.notes}
         />
 
-        <Button label="Enregistrer la séance" variant="success" onPress={handleSaveWorkout} loading={saving} />
+        <Button
+          label="▶  Démarrer la séance guidée"
+          onPress={() => {
+            if (!sets.some((x) => x.exercise_name.trim())) {
+              Alert.alert('Aucun exercice', 'Ajoute au moins un exercice (ou crée ta séance automatiquement).');
+              return;
+            }
+            setGuided(true);
+          }}
+          style={styles.routineBtn}
+        />
+        <Button label="Enregistrer sans guidage" variant="success" onPress={() => handleSaveWorkout()} loading={saving} style={styles.routineBtn} />
         <Button label="Sauver comme routine" variant="secondary" onPress={handleSaveRoutine} style={styles.routineBtn} />
       </Card>
 
@@ -589,6 +617,18 @@ export default function WorkoutsScreen() {
         healthActs.map((a) => <HealthActivityCard key={a.id} activity={a} />)
       )}
 
+      <GuidedSession
+        visible={guided}
+        title={title}
+        sets={sets}
+        restSec={restSec}
+        onClose={() => setGuided(false)}
+        onFinish={(doneSets, minutes) => {
+          setGuided(false);
+          handleSaveWorkout(doneSets as DraftSet[], `séance guidée · ${minutes} min`);
+        }}
+      />
+      <ExerciseGuideSheet name={guideName} onClose={() => setGuideName(null)} />
       <WorkoutGenerator
         visible={genOpen}
         onClose={() => setGenOpen(false)}
