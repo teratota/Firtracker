@@ -62,7 +62,7 @@ export default function ExerciseAnimation({ name, height = 200, style, credit }:
 
 const styles = StyleSheet.create({
   box: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.cardAlt },
-  img: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
+  img: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   badge: {
     position: 'absolute',
     left: 10,
