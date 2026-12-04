@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useKeepAwake } from 'expo-keep-awake';
 import BodyMap from './BodyMap';
+import ExerciseAnimation from './ExerciseAnimation';
 import ExerciseGuideSheet from './ExerciseGuideSheet';
 import MascotView from './MascotView';
 import MusclesSummary from './MusclesSummary';
@@ -181,7 +182,6 @@ export default function GuidedSession({ visible, title, sets, restSec, onFinish,
           </ScrollView>
         ) : phase === 'rest' ? (
           <View style={styles.restWrap}>
-            <MascotView mascot={currentMascot()} mood="content" color={colors.accent} size={120} />
             <Text style={styles.restLabel}>Repos</Text>
             <Text style={styles.restTime}>
               {Math.floor(restLeft / 60)}:{String(restLeft % 60).padStart(2, '0')}
@@ -190,6 +190,7 @@ export default function GuidedSession({ visible, title, sets, restSec, onFinish,
               <Button label="+30 s" variant="secondary" small onPress={() => setRestLeft((r) => r + 30)} />
               <Button label="Passer le repos" small onPress={() => setPhase('work')} style={{ marginLeft: spacing.sm }} />
             </View>
+            {cur ? <ExerciseAnimation name={cur.exercise_name} height={170} style={styles.restAnim} /> : null}
             {cur ? (
               <Text style={styles.nextUp}>
                 Ensuite : {cur.exercise_name} · série {idx - block.start + 1}/{block.end - block.start + 1}
@@ -203,8 +204,9 @@ export default function GuidedSession({ visible, title, sets, restSec, onFinish,
               Exercice {bi + 1}/{blocks.length}
             </Text>
             <Text style={styles.exName}>{cur.exercise_name}</Text>
+            <ExerciseAnimation name={cur.exercise_name} height={210} style={styles.anim} credit />
             <View style={styles.mapRow}>
-              <BodyMap levels={exerciseLevels(cur.exercise_name)} width={190} />
+              <BodyMap levels={exerciseLevels(cur.exercise_name)} width={150} />
               <Pressable
                 onPress={() => setGuide(cur.exercise_name)}
                 accessibilityLabel="Voir le tuto"
@@ -285,6 +287,8 @@ const styles = StyleSheet.create({
   sub: { color: colors.textMuted, fontSize: 15, marginTop: 4, textAlign: 'center' },
   exCount: { color: colors.accent, fontWeight: '800', fontSize: 13, textTransform: 'uppercase' },
   exName: { color: colors.text, fontSize: 28, fontWeight: '900', marginTop: 2 },
+  anim: { marginTop: spacing.md },
+  restAnim: { alignSelf: 'stretch', marginTop: spacing.lg },
   mapRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginVertical: spacing.sm },
   tutoBtn: { alignItems: 'center', marginLeft: spacing.md, backgroundColor: colors.card, borderRadius: radius.md, padding: spacing.md },
   tutoText: { color: colors.accent, fontWeight: '800', fontSize: 12, marginTop: 2 },

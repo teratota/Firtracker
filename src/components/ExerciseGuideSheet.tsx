@@ -3,6 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import BodyMap from './BodyMap';
+import ExerciseAnimation from './ExerciseAnimation';
 import { GUIDES } from '../data/exerciseGuides';
 import { findExercise } from '../data/exercises';
 import { exerciseLevels, MUSCLE_LABELS, musclesFor } from '../data/muscles';
@@ -35,6 +36,7 @@ export default function ExerciseGuideSheet({ name, onClose }: Props) {
               {def.group} · {def.equipment}
             </Text>
           ) : null}
+          {name ? <ExerciseAnimation name={name} height={210} style={{ marginBottom: spacing.md }} credit /> : null}
           <View style={styles.card}>
             <BodyMap levels={name ? exerciseLevels(name) : {}} width={290} legend />
             <View style={styles.tags}>

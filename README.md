@@ -110,6 +110,11 @@ kcal par kg et par km. Ce sont des estimations (±20-30 %), pas des mesures.
 - Depuis la fiche : ajout au journal (quantité, repas), à Mes aliments ou à la liste de courses ; produit inconnu →
   photo de l'étiquette.
 
+## Démonstrations d'exercices
+- Images de départ / d'arrivée de 59 exercices issues de **Free Exercise DB**
+  (https://github.com/yuhonas/free-exercise-db, domaine public / Unlicense), redimensionnées dans
+  `assets/exercises/` et jouées en fondu enchaîné (`ExerciseAnimation.tsx`) dans le mode guidé et les tutos.
+
 ## Mascotte et thème
 - La mascotte choisie est partout : coach de l'écran d'accueil (message selon l'heure, les calories, la séance du jour),
   réaction à chaque produit scanné (saute de joie, approuve, hésite ou fait « beurk » selon la note),
