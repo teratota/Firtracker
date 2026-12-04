@@ -429,6 +429,19 @@ export default function WorkoutsScreen() {
           <Ionicons name="chevron-forward" size={20} color={colors.onAccent} />
         </Pressable>
 
+        {sets.some((x) => x.exercise_name.trim()) ? (
+          <Pressable
+            onPress={() => setGuided(true)}
+            accessibilityLabel="Démarrer la séance guidée"
+            style={({ pressed }) => [styles.startBtn, { opacity: pressed ? 0.85 : 1 }]}
+          >
+            <Ionicons name="play" size={22} color={colors.onSuccess} />
+            <Text style={styles.startText}>
+              Démarrer en mode guidé · {groupSets(sets).filter((g) => g.name.trim()).length} exercices
+            </Text>
+          </Pressable>
+        ) : null}
+
         <Field label="Titre" placeholder="Ex. Push day, Fractionné…" value={title} onChangeText={setTitle} />
         <Text style={styles.fieldLabel}>Catégorie</Text>
         <View style={styles.chips}>
@@ -667,10 +680,21 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   genEmoji: { fontSize: 26 },
+  startBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.success,
+    borderRadius: radius.pill,
+    paddingVertical: 14,
+    marginBottom: spacing.md,
+  },
+  startText: { color: colors.onSuccess, fontWeight: '800', fontSize: 15 },
   genTitle: { color: colors.onAccent, fontSize: 16, fontWeight: '800' },
   genSub: { color: colors.onAccent, opacity: 0.85, fontSize: 12, marginTop: 2 },
   exIndex: { color: colors.accent, fontWeight: '900', fontSize: 16, width: 22, marginTop: 12 },
-  nameInput: { fontWeight: '700' },
+  nameInput: { fontWeight: '700', fontSize: 15, paddingHorizontal: 10 },
   colHead: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.xs, marginBottom: 2 },
   colLabel: { color: colors.textDim, fontSize: 11, fontWeight: '700', textAlign: 'center' },
   colSet: { width: 40, textAlign: 'center' },
@@ -726,8 +750,8 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: 'row', alignItems: 'flex-start' },
   nameField: { flex: 1 },
   libBtn: {
-    marginLeft: 4,
-    width: 44,
+    marginLeft: 3,
+    width: 38,
     height: 44,
     borderRadius: radius.sm,
     borderWidth: 1,
