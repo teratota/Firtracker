@@ -8,8 +8,10 @@ OK  03b2-generateur-muscles
 OK  03c-seance-generee
 OK  03d-tuto-exercice
 OK  03e-tuto-suite
-(générateur : introuvable : Démarrer la séance guidée)
-ERR entrainement: introuvable : Circuit Full Body
+OK  03f-guidee-serie
+OK  03g-guidee-repos
+OK  04-seance-calories
+ERR entrainement: introuvable : Ajouter un exercice
 OK  08-nutrition
 OK  09-recherche-aliments
 (brocoli non ajouté : introuvable : ^Brocoli, cuit)
