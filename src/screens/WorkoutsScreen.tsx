@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { celebrate } from '../components/MascotCelebration';
 import { workoutLine } from '../mascots/reactions';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -19,6 +19,8 @@ import {
 } from '../db/database';
 import RestTimer from '../components/RestTimer';
 import ExercisePicker from '../components/ExercisePicker';
+import WorkoutGenerator from '../components/WorkoutGenerator';
+import { GeneratedWorkout } from '../workouts/generator';
 import { ExerciseDef, estimateSetKcal, estimateWorkoutKcal, findExercise } from '../data/exercises';
 import HealthActivityCard from '../components/HealthActivityCard';
 import { syncActivities } from '../health/activities';
@@ -72,6 +74,17 @@ function computeSetNumbers(sets: DraftSet[]): number[] {
   });
 }
 
+/** Regroupe les séries consécutives d'un même exercice (un bloc par exercice). */
+function groupSets(sets: DraftSet[]): { name: string; sets: DraftSet[] }[] {
+  const groups: { name: string; sets: DraftSet[] }[] = [];
+  for (const s of sets) {
+    const last = groups[groups.length - 1];
+    if (last && s.exercise_name.trim() && normalize(last.name) === normalize(s.exercise_name)) last.sets.push(s);
+    else groups.push({ name: s.exercise_name, sets: [s] });
+  }
+  return groups;
+}
+
 function toDraft(s: NewWorkoutSet): DraftSet {
   return {
     key: newKey(),
@@ -99,6 +112,7 @@ export default function WorkoutsScreen() {
   const [restSec, setRestSec] = useState(DEFAULT_REST_SECONDS);
   /** null = fermé ; 'new' = ajoute un exercice ; sinon clé de la série à renommer. */
   const [pickerTarget, setPickerTarget] = useState<string | null>(null);
+  const [genOpen, setGenOpen] = useState(false);
 
   const load = useCallback(async () => {
     const [r, w, h, st] = await Promise.all([
@@ -150,19 +164,61 @@ export default function WorkoutsScreen() {
 
   const addExercise = () => setSets((prev) => [...prev, emptySet()]);
 
+  /** Dernière charge utilisée par exercice (historique récent), pour pré-remplir. */
+  const lastWeights = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const w of recent) for (const st of w.sets) {
+      const k = normalize(st.exercise_name);
+      if (st.weight_kg && !m.has(k)) m.set(k, st.weight_kg);
+    }
+    return m;
+  }, [recent]);
+  const lastWeight = useCallback((name: string) => lastWeights.get(normalize(name)) ?? null, [lastWeights]);
+
+  /** 3 séries pré-remplies (10 reps ou 1 min, dernière charge connue). */
+  const defaultSeries = (ex: ExerciseDef): DraftSet[] => {
+    const kg = ex.equipment === 'Poids du corps' || ex.timed ? '' : numToInput(lastWeight(ex.name));
+    return [1, 2, 3].map(() => ({
+      ...emptySet(ex.name),
+      reps: ex.timed ? '' : '10',
+      min: ex.timed ? '1' : '',
+      weight: kg,
+    }));
+  };
+
   const pickExercise = (ex: ExerciseDef) => {
     const target = pickerTarget;
     setPickerTarget(null);
     setSets((prev) => {
       if (target && target !== 'new') {
-        return prev.map((s) => (s.key === target ? { ...s, exercise_name: ex.name } : s));
+        // Renomme tout le bloc (toutes les séries de l'exercice).
+        const keys = new Set(groupSets(prev).find((g) => g.sets.some((x) => x.key === target))?.sets.map((x) => x.key));
+        return prev.map((s) => (keys.has(s.key) ? { ...s, exercise_name: ex.name } : s));
       }
-      // Remplit la dernière ligne si elle est vide, sinon ajoute un exercice.
-      const last = prev[prev.length - 1];
-      if (last && !last.exercise_name.trim() && !last.reps && !last.weight && !last.dist && !last.min) {
-        return [...prev.slice(0, -1), { ...last, exercise_name: ex.name }];
-      }
-      return [...prev, emptySet(ex.name)];
+      // Remplace la ligne vide de départ, sinon ajoute l'exercice à la fin.
+      const kept = prev.filter((x) => x.exercise_name.trim() || x.reps || x.weight || x.dist || x.min);
+      return [...kept, ...defaultSeries(ex)];
+    });
+  };
+
+  const applyGenerated = (w: GeneratedWorkout) => {
+    setGenOpen(false);
+    setTitle(w.title);
+    setCategory(w.category);
+    setSets(w.sets.map(toDraft));
+    setActiveRoutineId(null);
+  };
+
+  const renameGroup = (keys: string[], name: string) => {
+    const k = new Set(keys);
+    setSets((prev) => prev.map((s) => (k.has(s.key) ? { ...s, exercise_name: name } : s)));
+  };
+
+  const removeGroup = (keys: string[]) => {
+    const k = new Set(keys);
+    setSets((prev) => {
+      const next = prev.filter((s) => !k.has(s.key));
+      return next.length ? next : [emptySet()];
     });
   };
 
@@ -313,7 +369,6 @@ export default function WorkoutsScreen() {
     ]);
   };
 
-  const setNumbers = computeSetNumbers(sets);
 
   return (
     <Screen title="Entraînement" header={<RestTimer />}>
@@ -356,6 +411,19 @@ export default function WorkoutsScreen() {
         Nouvelle séance
       </SectionTitle>
       <Card>
+        <Pressable
+          onPress={() => setGenOpen(true)}
+          accessibilityLabel="Créer ma séance automatiquement"
+          style={({ pressed }) => [styles.genBtn, { opacity: pressed ? 0.85 : 1 }]}
+        >
+          <Text style={styles.genEmoji}>✨</Text>
+          <View style={styles.flex}>
+            <Text style={styles.genTitle}>Créer ma séance automatiquement</Text>
+            <Text style={styles.genSub}>Objectif, zone, durée, matériel → séance prête</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={colors.onAccent} />
+        </Pressable>
+
         <Field label="Titre" placeholder="Ex. Push day, Fractionné…" value={title} onChangeText={setTitle} />
         <Text style={styles.fieldLabel}>Catégorie</Text>
         <View style={styles.chips}>
@@ -364,83 +432,110 @@ export default function WorkoutsScreen() {
           ))}
         </View>
 
-        {sets.map((s, i) => (
-          <View key={s.key} style={styles.setBox}>
-            <View style={styles.setHeader}>
-              <Text style={styles.setTitle}>
-                {s.exercise_name.trim() ? `Série ${setNumbers[i]}` : `Exercice ${i + 1}`}
-              </Text>
-              <View style={styles.setActions}>
-                <Button label="+ Série" small variant="secondary" onPress={() => addSeriesAfter(s.key)} />
-                <Button label="✕" small variant="danger" onPress={() => removeSet(s.key)} style={styles.removeBtn} />
+        {groupSets(sets).map((g, gi) => {
+          const def = findExercise(g.name);
+          const timed = !!def?.timed;
+          const cardio = category === 'Cardio' && !def;
+          const has = (f: DraftField) => g.sets.some((x) => x[f]);
+          const cols: { f: DraftField; label: string; pad: 'number-pad' | 'decimal-pad' }[] = [];
+          if ((!timed && !cardio) || has('reps')) cols.push({ f: 'reps', label: 'Reps', pad: 'number-pad' });
+          if ((!timed && !cardio) || has('weight')) cols.push({ f: 'weight', label: 'Kg', pad: 'decimal-pad' });
+          if (cardio || has('dist')) cols.push({ f: 'dist', label: 'Km', pad: 'decimal-pad' });
+          if (timed || cardio || has('min')) cols.push({ f: 'min', label: 'Min', pad: 'decimal-pad' });
+          const keys = g.sets.map((x) => x.key);
+          const kcal = g.name.trim()
+            ? g.sets.reduce((t, x) => t + estimateSetKcal(draftToSetLike(x), calorieParams), 0)
+            : 0;
+          return (
+            <View key={g.sets[0].key} style={styles.setBox}>
+              <View style={styles.nameRow}>
+                <Text style={styles.exIndex}>{gi + 1}</Text>
+                <Field
+                  placeholder="Nom de l'exercice"
+                  value={g.name}
+                  onChangeText={(v) => renameGroup(keys, v)}
+                  containerStyle={styles.nameField}
+                  style={styles.nameInput}
+                />
+                <Pressable
+                  onPress={() => setPickerTarget(g.sets[0].key)}
+                  hitSlop={6}
+                  accessibilityLabel="Choisir dans la bibliothèque"
+                  style={({ pressed }) => [styles.libBtn, { opacity: pressed ? 0.6 : 1 }]}
+                >
+                  <Ionicons name="list" size={20} color={colors.accent} />
+                </Pressable>
+                <Pressable
+                  onPress={() => removeGroup(keys)}
+                  hitSlop={6}
+                  accessibilityLabel="Retirer l'exercice"
+                  style={({ pressed }) => [styles.libBtn, { opacity: pressed ? 0.6 : 1 }]}
+                >
+                  <Ionicons name="trash-outline" size={19} color={colors.danger} />
+                </Pressable>
+              </View>
+
+              <View style={styles.colHead}>
+                <Text style={[styles.colLabel, styles.colSet]}>Série</Text>
+                {cols.map((c) => (
+                  <Text key={c.f} style={[styles.colLabel, styles.colField]}>
+                    {c.label}
+                  </Text>
+                ))}
+                <View style={styles.colDel} />
+              </View>
+              {g.sets.map((x, si) => (
+                <View key={x.key} style={styles.serieRow}>
+                  <Text style={[styles.serieNum, styles.colSet]}>{si + 1}</Text>
+                  {cols.map((c) => (
+                    <Field
+                      key={c.f}
+                      containerStyle={styles.colField}
+                      style={styles.serieInput}
+                      keyboardType={c.pad}
+                      placeholder="—"
+                      value={x[c.f]}
+                      onChangeText={(v) => updateSet(x.key, c.f, v)}
+                    />
+                  ))}
+                  <Pressable
+                    onPress={() => removeSet(x.key)}
+                    hitSlop={8}
+                    accessibilityLabel={`Retirer la série ${si + 1}`}
+                    style={styles.colDel}
+                  >
+                    <Ionicons name="remove-circle-outline" size={20} color={colors.textDim} />
+                  </Pressable>
+                </View>
+              ))}
+              <View style={styles.exFooter}>
+                <Pressable
+                  onPress={() => addSeriesAfter(g.sets[g.sets.length - 1].key)}
+                  hitSlop={6}
+                  accessibilityLabel="Ajouter une série"
+                  style={styles.addSerie}
+                >
+                  <Ionicons name="add" size={18} color={colors.accent} />
+                  <Text style={styles.addSerieText}>Série</Text>
+                </Pressable>
+                {kcal > 0 ? (
+                  <Text style={styles.setKcal}>
+                    {def ? '' : 'Hors bibliothèque · '}≈ {Math.round(kcal)} kcal
+                  </Text>
+                ) : null}
               </View>
             </View>
-            <View style={styles.nameRow}>
-              <Field
-                placeholder="Nom de l'exercice"
-                value={s.exercise_name}
-                onChangeText={(v) => updateSet(s.key, 'exercise_name', v)}
-                containerStyle={styles.nameField}
-              />
-              <Pressable
-                onPress={() => setPickerTarget(s.key)}
-                hitSlop={6}
-                style={({ pressed }) => [styles.libBtn, { opacity: pressed ? 0.6 : 1 }]}
-              >
-                <Ionicons name="list" size={20} color={colors.accent} />
-              </Pressable>
-            </View>
-            <View style={styles.metrics}>
-              <Field
-                label="Reps"
-                containerStyle={styles.metric}
-                keyboardType="number-pad"
-                placeholder="—"
-                value={s.reps}
-                onChangeText={(v) => updateSet(s.key, 'reps', v)}
-              />
-              <Field
-                label="Poids (kg)"
-                containerStyle={styles.metric}
-                keyboardType="decimal-pad"
-                placeholder="—"
-                value={s.weight}
-                onChangeText={(v) => updateSet(s.key, 'weight', v)}
-              />
-              <Field
-                label="Dist (km)"
-                containerStyle={styles.metric}
-                keyboardType="decimal-pad"
-                placeholder="—"
-                value={s.dist}
-                onChangeText={(v) => updateSet(s.key, 'dist', v)}
-              />
-              <Field
-                label="Min"
-                containerStyle={[styles.metric, styles.metricLast]}
-                keyboardType="decimal-pad"
-                placeholder="—"
-                value={s.min}
-                onChangeText={(v) => updateSet(s.key, 'min', v)}
-              />
-            </View>
-            {s.exercise_name.trim() ? (
-              <Text style={styles.setKcal}>
-                {findExercise(s.exercise_name) ? '' : 'Hors bibliothèque · '}≈{' '}
-                {Math.round(estimateSetKcal(draftToSetLike(s), calorieParams))} kcal
-              </Text>
-            ) : null}
-          </View>
-        ))}
+          );
+        })}
 
         <View style={styles.addRow}>
           <Button
-            label="📚 Bibliothèque"
+            label="＋ Ajouter un exercice"
             variant="primary"
             onPress={() => setPickerTarget('new')}
             style={styles.addHalf}
           />
-          <Button label="+ Exercice libre" variant="secondary" onPress={addExercise} style={styles.addHalfLast} />
+          <Button label="Saisie libre" variant="secondary" onPress={addExercise} style={styles.addHalfLast} />
         </View>
 
         {draftKcal > 0 ? (
@@ -494,6 +589,12 @@ export default function WorkoutsScreen() {
         healthActs.map((a) => <HealthActivityCard key={a.id} activity={a} />)
       )}
 
+      <WorkoutGenerator
+        visible={genOpen}
+        onClose={() => setGenOpen(false)}
+        onUse={applyGenerated}
+        lastWeight={lastWeight}
+      />
       <ExercisePicker
         visible={pickerTarget !== null}
         weightKg={weightKg}
@@ -515,6 +616,40 @@ export default function WorkoutsScreen() {
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  genBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.accent,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  genEmoji: { fontSize: 26 },
+  genTitle: { color: colors.onAccent, fontSize: 16, fontWeight: '800' },
+  genSub: { color: colors.onAccent, opacity: 0.85, fontSize: 12, marginTop: 2 },
+  exIndex: { color: colors.accent, fontWeight: '900', fontSize: 16, width: 22, marginTop: 12 },
+  nameInput: { fontWeight: '700' },
+  colHead: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.xs, marginBottom: 2 },
+  colLabel: { color: colors.textDim, fontSize: 11, fontWeight: '700', textAlign: 'center' },
+  colSet: { width: 40, textAlign: 'center' },
+  colField: { flex: 1, marginHorizontal: 3, marginBottom: 0 },
+  colDel: { width: 28, alignItems: 'center' },
+  serieRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
+  serieNum: { color: colors.text, fontWeight: '800', fontSize: 15 },
+  serieInput: { textAlign: 'center', paddingVertical: 8, fontWeight: '700' },
+  exFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 },
+  addSerie: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    backgroundColor: colors.accentSoft,
+    borderRadius: radius.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  addSerieText: { color: colors.accent, fontWeight: '800', fontSize: 13 },
   hint: { color: colors.textDim, fontSize: 11 },
   routineList: { marginBottom: spacing.sm },
   routineCard: {
@@ -551,7 +686,7 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: 'row', alignItems: 'flex-start' },
   nameField: { flex: 1 },
   libBtn: {
-    marginLeft: 6,
+    marginLeft: 4,
     width: 44,
     height: 44,
     borderRadius: radius.sm,
@@ -559,9 +694,9 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.background,
+    backgroundColor: colors.card,
   },
-  setKcal: { color: colors.success, fontSize: 12, fontWeight: '600', marginTop: 6, textAlign: 'right' },
+  setKcal: { color: colors.success, fontSize: 12, fontWeight: '600', textAlign: 'right' },
   totalKcal: {
     flexDirection: 'row',
     justifyContent: 'space-between',

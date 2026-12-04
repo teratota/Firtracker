@@ -256,10 +256,20 @@ def s_accueil():
 def s_entrainement():
     tab('Séances')
     shot('03-entrainement')
+    try:
+        tap('Créer ma séance automatiquement', wait=2)
+        tap('^Pecs, épaules, triceps$', wait=1)
+        shot('03b-generateur')
+        tap('^Utiliser cette séance$', wait=2)
+        swipe_up(0.45)
+        shot('03c-seance-generee')
+        swipe_top()
+    except Exception as e:
+        LOG.append(f'(générateur : {e})')
     tap('Circuit Full Body', wait=2)
     swipe_up(0.5)
     shot('04-seance-calories')
-    tap('Biblioth', scroll=6, wait=2.5)
+    tap('Ajouter un exercice', scroll=6, wait=2.5)
     shot('05-bibliotheque-exercices')
     chip = find(r'^Tous')
     if chip:
