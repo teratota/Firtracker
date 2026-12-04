@@ -269,7 +269,7 @@ def s_entrainement():
     tap('Circuit Full Body', wait=2)
     swipe_up(0.5)
     shot('04-seance-calories')
-    tap('Ajouter un exercice', scroll=6, wait=2.5)
+    tap('Ajouter un exercice', scroll=14, wait=2.5)
     shot('05-bibliotheque-exercices')
     chip = find(r'^Tous')
     if chip:

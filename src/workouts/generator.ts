@@ -152,7 +152,7 @@ export function generateWorkout(o: GenOptions): GeneratedWorkout {
   const focusLabel = FOCUSES.find((f) => f.key === o.focus)!.label;
   const goal = GOALS.find((g) => g.key === o.goal)!;
   return {
-    title: `${focusLabel} · ${goal.label} · ${o.minutes} min`,
+    title: `${goal.emoji} ${focusLabel} · ${o.minutes} min`,
     category: o.goal === 'seche' ? 'Hybride' : 'Musculation',
     sets,
   };
