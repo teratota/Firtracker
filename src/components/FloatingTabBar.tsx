@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, isLight } from '../theme';
+import { useCompact } from '../hooks/useCompact';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -21,9 +22,10 @@ const ICONS: Record<string, { on: IconName; off: IconName; label: string }> = {
 export default function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const current = state.routes[state.index]?.name;
+  const compact = useCompact();
   return (
-    <View pointerEvents="box-none" style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 10) + 6 }]}>
-      <View style={[styles.pill, shadow]}>
+    <View pointerEvents="box-none" style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, compact ? 4 : 10) + (compact ? 2 : 6) }, compact && styles.wrapCompact]}>
+      <View style={[styles.pill, compact && styles.pillCompact, shadow]}>
         {state.routes
           .filter((r) => ICONS[r.name])
           .map((r) => {
@@ -39,12 +41,14 @@ export default function FloatingTabBar({ state, navigation }: BottomTabBarProps)
                   const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true });
                   if (!focused && !e.defaultPrevented) navigation.navigate(r.name as never);
                 }}
-                style={[styles.item, focused && styles.itemOn]}
+                style={[styles.item, compact && styles.itemCompact, focused && styles.itemOn]}
               >
-                <Ionicons name={focused ? icon.on : icon.off} size={24} color={focused ? colors.text : colors.textMuted} />
-                <Text style={[styles.label, focused && styles.labelOn]} numberOfLines={1}>
-                  {icon.label}
-                </Text>
+                <Ionicons name={focused ? icon.on : icon.off} size={compact ? 20 : 24} color={focused ? colors.text : colors.textMuted} />
+                {compact ? null : (
+                  <Text style={[styles.label, focused && styles.labelOn]} numberOfLines={1}>
+                    {icon.label}
+                  </Text>
+                )}
               </Pressable>
             );
           })}
@@ -52,9 +56,9 @@ export default function FloatingTabBar({ state, navigation }: BottomTabBarProps)
       <Pressable
         accessibilityLabel="Scanner un code-barres"
         onPress={() => (navigation as any).navigate('Nutrition', { scan: Date.now() })}
-        style={({ pressed }) => [styles.fab, shadow, { opacity: pressed ? 0.8 : 1 }]}
+        style={({ pressed }) => [styles.fab, compact && styles.fabCompact, shadow, { opacity: pressed ? 0.8 : 1 }]}
       >
-        <Ionicons name="scan-outline" size={28} color={colors.text} />
+        <Ionicons name="scan-outline" size={compact ? 22 : 28} color={colors.text} />
         <Ionicons name="barcode-outline" size={14} color={colors.text} style={styles.fabInner} />
       </Pressable>
     </View>
@@ -104,4 +108,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   fabInner: { position: 'absolute' },
+  wrapCompact: { paddingHorizontal: 8 },
+  pillCompact: { padding: 3, borderRadius: 26 },
+  itemCompact: { paddingVertical: 6, borderRadius: 22 },
+  fabCompact: { width: 44, height: 44, borderRadius: 22, marginLeft: 6 },
 });

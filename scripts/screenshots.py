@@ -568,8 +568,56 @@ def s_theme():
     shot('34-theme-clair-nutrition')
 
 
+def s_sorties():
+    """Planificateur de sortie : carte, tracé de 3 points, boucle, enregistrement."""
+    reset()
+    tab('Séances')
+    tap('^Planifier une sortie$', scroll=8, wait=10)
+    raw_shot('03h-sortie-carte')
+    w, h = size()
+    for fx, fy in ((0.35, 0.24), (0.65, 0.30), (0.55, 0.42)):
+        adb('shell', 'input', 'tap', str(int(w * fx)), str(int(h * fy)))
+        time.sleep(3.5)
+    time.sleep(3)
+    raw_shot('03i-sortie-trace')
+    tap('Boucler vers le départ', wait=5)
+    raw_shot('03j-sortie-boucle')
+    tap('🚴 Vélo', wait=6)
+    raw_shot('03k-sortie-velo')
+    tap('Enregistrer la sortie', scroll=2, wait=3)
+    time.sleep(2)
+    raw_shot('03l-sorties-liste')
+
+
+def s_flip():
+    """Simule l'écran externe du Z Flip (≈ 948 × 1048 px, densité 2,4)."""
+    reset()
+    swipe_top()
+    try:
+        adb('shell', 'wm', 'size', '948x1048')
+        adb('shell', 'wm', 'density', '384')
+        time.sleep(6)
+        tab('Accueil')
+        time.sleep(3)
+        raw_shot('50-flip-accueil')
+        tab('Séances')
+        time.sleep(2)
+        raw_shot('51-flip-seances')
+        tab('Nutrition')
+        time.sleep(2)
+        raw_shot('52-flip-nutrition')
+        tab('Repas')
+        time.sleep(2)
+        raw_shot('53-flip-repas')
+    finally:
+        adb('shell', 'wm', 'size', 'reset')
+        adb('shell', 'wm', 'density', 'reset')
+        time.sleep(6)
+
+
 step('accueil', s_accueil)
 step('entrainement', s_entrainement)
+step('sorties', s_sorties)
 step('nutrition', s_nutrition)
 step('photo', s_photo)
 step('etiquette', s_label)
@@ -578,6 +626,7 @@ step('planning', s_planning)
 step('courses', s_courses)
 step('reglages', s_reglages)
 step('mascottes', s_mascottes)
+step('flip', s_flip)
 step('theme', s_theme)
 
 # Erreurs éventuelles de l'appli (plantage natif ou JS).

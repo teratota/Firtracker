@@ -16,7 +16,7 @@ import type {
 } from '../types';
 
 export const DB_NAME = 'fittracker.db';
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 export const DEFAULT_TARGET_STEPS = 8000;
 export const DEFAULT_BODY_WEIGHT = 75;
 export const DEFAULT_REST_SECONDS = 90;
@@ -129,6 +129,19 @@ CREATE TABLE IF NOT EXISTS meal_plan (
   servings REAL NOT NULL DEFAULT 1
 );
 CREATE INDEX IF NOT EXISTS idx_meal_plan_date ON meal_plan(date);
+
+CREATE TABLE IF NOT EXISTS planned_routes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  activity TEXT NOT NULL,
+  date TEXT NOT NULL,
+  distance_km REAL NOT NULL,
+  duration_min REAL,
+  waypoints_json TEXT NOT NULL,
+  geometry_json TEXT NOT NULL,
+  done INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS scanned_products (
   barcode TEXT PRIMARY KEY,
@@ -850,4 +863,50 @@ export async function getScannedProducts(limit = 30): Promise<ScannedRow[]> {
 export async function deleteScannedProduct(barcode: string) {
   const db = await getDb();
   await db.runAsync('DELETE FROM scanned_products WHERE barcode = ?', [barcode]);
+}
+
+// --- Sorties planifiées (course / vélo, tracé sur carte) ---------------------
+
+export interface PlannedRoute {
+  id: number;
+  name: string;
+  activity: 'course' | 'velo';
+  date: string;
+  distance_km: number;
+  duration_min: number | null;
+  waypoints_json: string;
+  geometry_json: string;
+  done: number;
+  created_at: string;
+}
+
+export async function savePlannedRoute(r: Omit<PlannedRoute, 'id' | 'created_at' | 'done'> & { id?: number }) {
+  const db = await getDb();
+  if (r.id) {
+    await db.runAsync(
+      'UPDATE planned_routes SET name = ?, activity = ?, date = ?, distance_km = ?, duration_min = ?, waypoints_json = ?, geometry_json = ? WHERE id = ?',
+      [r.name, r.activity, r.date, r.distance_km, r.duration_min, r.waypoints_json, r.geometry_json, r.id]
+    );
+    return r.id;
+  }
+  const res = await db.runAsync(
+    'INSERT INTO planned_routes (name, activity, date, distance_km, duration_min, waypoints_json, geometry_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    [r.name, r.activity, r.date, r.distance_km, r.duration_min, r.waypoints_json, r.geometry_json, new Date().toISOString()]
+  );
+  return res.lastInsertRowId;
+}
+
+export async function getPlannedRoutes(): Promise<PlannedRoute[]> {
+  const db = await getDb();
+  return db.getAllAsync<PlannedRoute>('SELECT * FROM planned_routes ORDER BY done ASC, date ASC, id DESC LIMIT 50');
+}
+
+export async function setPlannedRouteDone(id: number, done: boolean) {
+  const db = await getDb();
+  await db.runAsync('UPDATE planned_routes SET done = ? WHERE id = ?', [done ? 1 : 0, id]);
+}
+
+export async function deletePlannedRoute(id: number) {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM planned_routes WHERE id = ?', [id]);
 }

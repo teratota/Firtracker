@@ -22,6 +22,7 @@ import { DEFAULT_TARGET_STEPS } from '../db/database';
 import { colors, radius, spacing } from '../theme';
 import { MEAL_TYPES } from '../types';
 import type { HealthActivity, NutritionLog, NutritionTotals, UserSettings, WorkoutWithSets } from '../types';
+import { useCompact } from '../hooks/useCompact';
 import { fmt, formatLongDate, formatShortDate, todayISO } from '../utils/format';
 
 const formatThousands = (n: number) => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
@@ -37,6 +38,7 @@ function shiftISO(iso: string, delta: number): string {
 const EMPTY_TOTALS: NutritionTotals = { calories: 0, protein_g: 0, carbs_g: 0, fats_g: 0 };
 
 export default function DashboardScreen() {
+  const compact = useCompact();
   const [date, setDate] = useState(todayISO());
   const [settings, setSettings] = useState<UserSettings | null>(null);
   const [totals, setTotals] = useState<NutritionTotals>(EMPTY_TOTALS);
@@ -147,7 +149,7 @@ export default function DashboardScreen() {
           key={`${coach.mood}-${coach.text}`}
           mood={coach.mood}
           text={coach.text}
-          size={92}
+          size={compact ? 56 : 92}
           style={styles.coach}
         />
       ) : null}

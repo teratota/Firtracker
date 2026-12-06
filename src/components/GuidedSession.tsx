@@ -12,6 +12,7 @@ import { Button } from './ui';
 import { findExercise } from '../data/exercises';
 import { exerciseLevels } from '../data/muscles';
 import { currentMascot } from '../mascots';
+import { useCompact } from '../hooks/useCompact';
 import { colors, radius, spacing } from '../theme';
 
 export interface GuidedSet {
@@ -49,6 +50,7 @@ export default function GuidedSession({ visible, title, sets, restSec, onFinish,
   const [idx, setIdx] = useState(0);
   const [done, setDone] = useState<Set<string>>(new Set());
   const [phase, setPhase] = useState<Phase>('work');
+  const compact = useCompact();
   const [restLeft, setRestLeft] = useState(0);
   const [guide, setGuide] = useState<string | null>(null);
   const startedAt = useRef(Date.now());
@@ -183,14 +185,14 @@ export default function GuidedSession({ visible, title, sets, restSec, onFinish,
         ) : phase === 'rest' ? (
           <View style={styles.restWrap}>
             <Text style={styles.restLabel}>Repos</Text>
-            <Text style={styles.restTime}>
+            <Text style={[styles.restTime, compact && { fontSize: 52 }]}>
               {Math.floor(restLeft / 60)}:{String(restLeft % 60).padStart(2, '0')}
             </Text>
             <View style={styles.restBtns}>
               <Button label="+30 s" variant="secondary" small onPress={() => setRestLeft((r) => r + 30)} />
               <Button label="Passer le repos" small onPress={() => setPhase('work')} style={{ marginLeft: spacing.sm }} />
             </View>
-            {cur ? <ExerciseAnimation name={cur.exercise_name} height={170} style={styles.restAnim} /> : null}
+            {cur && !compact ? <ExerciseAnimation name={cur.exercise_name} height={170} style={styles.restAnim} /> : null}
             {cur ? (
               <Text style={styles.nextUp}>
                 Ensuite : {cur.exercise_name} · série {idx - block.start + 1}/{block.end - block.start + 1}
@@ -203,10 +205,10 @@ export default function GuidedSession({ visible, title, sets, restSec, onFinish,
             <Text style={styles.exCount}>
               Exercice {bi + 1}/{blocks.length}
             </Text>
-            <Text style={styles.exName}>{cur.exercise_name}</Text>
-            <ExerciseAnimation name={cur.exercise_name} height={210} style={styles.anim} credit />
+            <Text style={[styles.exName, compact && { fontSize: 20 }]}>{cur.exercise_name}</Text>
+            <ExerciseAnimation name={cur.exercise_name} height={compact ? 120 : 210} style={styles.anim} credit={!compact} />
             <View style={styles.mapRow}>
-              <BodyMap levels={exerciseLevels(cur.exercise_name)} width={150} />
+              {compact ? null : <BodyMap levels={exerciseLevels(cur.exercise_name)} width={150} />}
               <Pressable
                 onPress={() => setGuide(cur.exercise_name)}
                 accessibilityLabel="Voir le tuto"

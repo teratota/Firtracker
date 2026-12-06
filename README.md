@@ -122,6 +122,19 @@ kcal par kg et par km. Ce sont des estimations (±20-30 %), pas des mesures.
 - `CoachSheet.tsx` : « Créer une séance », « Ma semaine » (programme gardé sur le téléphone, séances cochées),
   « Discuter ». Une séance proposée se charge dans le formulaire ou démarre directement le mode guidé.
 
+## Sorties course & vélo (tracé sur carte)
+- Onglet **Séances → Planifier une sortie** : on touche la carte pour poser le départ puis chaque étape ;
+  le tracé suit les chemins (profil à pied ou vélo) ou en ligne droite. Outils : ma position, annuler, boucler
+  vers le départ, inverser, effacer. Distance, durée estimée (allure / vitesse réglable) et kcal approximatives.
+- Carte : MapLibre GL JS dans une WebView (`src/routes/mapHtml.ts`), fond **OpenFreeMap** (données © OpenStreetMap,
+  gratuit, sans clé). Itinéraires : serveur OSRM de **FOSSGIS** (`routing.openstreetmap.de`, 1 requête/s max).
+  Internet nécessaire pour tracer ; les sorties enregistrées (table `planned_routes`) s'affichent hors-ligne
+  avec une vignette du parcours, se cochent « faites » et s'exportent en **GPX** (montre, Strava, Komoot…).
+
+## Écran externe du Galaxy Z Flip
+- `src/hooks/useCompact.ts` détecte les petits écrans presque carrés : en-tête et titres réduits, barre d'onglets
+  en icônes seules, mascotte plus petite, mode guidé allégé (animation réduite, sans silhouette des muscles).
+
 ## Démonstrations d'exercices
 - Images de départ / d'arrivée de 59 exercices issues de **Free Exercise DB**
   (https://github.com/yuhonas/free-exercise-db, domaine public / Unlicense), redimensionnées dans

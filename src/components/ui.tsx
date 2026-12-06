@@ -20,6 +20,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AmbientGlow from './AmbientGlow';
 import { currentMascot } from '../mascots';
 import { colors, radius, spacing } from '../theme';
+import { useCompact } from '../hooks/useCompact';
 import { fmt } from '../utils/format';
 
 /* ------------------------------ Screen ------------------------------ */
@@ -35,9 +36,10 @@ interface ScreenProps {
 
 /** Hauteur réservée en bas pour la barre d'onglets flottante. */
 export const TAB_BAR_SPACE = 120;
+export const TAB_BAR_SPACE_COMPACT = 76;
 
 /** Avatar en haut à droite (mascotte) : ouvre les Réglages, comme le profil de Samsung Health. */
-function HeaderAvatar() {
+function HeaderAvatar({ compact }: { compact?: boolean }) {
   const nav = useNavigation<any>();
   const m = currentMascot();
   return (
@@ -45,10 +47,10 @@ function HeaderAvatar() {
       onPress={() => nav.navigate('Settings')}
       accessibilityLabel="Réglages"
       hitSlop={8}
-      style={({ pressed }) => [styles.avatar, { opacity: pressed ? 0.7 : 1 }]}
+      style={({ pressed }) => [styles.avatar, compact && styles.avatarCompact, { opacity: pressed ? 0.7 : 1 }]}
     >
       {m.thumb ? (
-        <Image source={m.thumb} style={styles.avatarImg} />
+        <Image source={m.thumb} style={compact ? styles.avatarCompact : styles.avatarImg} />
       ) : (
         <Ionicons name="person" size={22} color={colors.onAccent} />
       )}
@@ -57,18 +59,19 @@ function HeaderAvatar() {
 }
 
 export function Screen({ title, subtitle, header, children, refreshing, onRefresh }: ScreenProps) {
+  const compact = useCompact();
   return (
     <View style={styles.screen}>
       <AmbientGlow />
       <SafeAreaView edges={['top', 'left', 'right']} style={styles.flex}>
-        <View style={styles.topBar}>
-          <Text style={styles.brand}>FitTracker</Text>
-          <HeaderAvatar />
+        <View style={[styles.topBar, compact && styles.topBarCompact]}>
+          <Text style={[styles.brand, compact && styles.brandCompact]}>FitTracker</Text>
+          <HeaderAvatar compact={compact} />
         </View>
         {header ? <View style={styles.fixedHeader}>{header}</View> : null}
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, compact && styles.scrollContentCompact]}
           keyboardShouldPersistTaps="handled"
           refreshControl={
             onRefresh ? (
@@ -82,9 +85,9 @@ export function Screen({ title, subtitle, header, children, refreshing, onRefres
             ) : undefined
           }
         >
-          <View style={styles.screenHeader}>
-            <Text style={styles.h1}>{title}</Text>
-            {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+          <View style={[styles.screenHeader, compact && styles.screenHeaderCompact]}>
+            <Text style={[styles.h1, compact && styles.h1Compact]}>{title}</Text>
+            {subtitle && !compact ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
           </View>
           {children}
         </ScrollView>
@@ -261,6 +264,13 @@ export const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   avatarImg: { width: 44, height: 44 },
+  // Écran externe du Z Flip (petit écran carré)
+  topBarCompact: { paddingHorizontal: spacing.md, paddingTop: 4, paddingBottom: 2 },
+  brandCompact: { fontSize: 18 },
+  avatarCompact: { width: 32, height: 32, borderRadius: 16 },
+  screenHeaderCompact: { paddingTop: 2, paddingBottom: spacing.sm },
+  h1Compact: { fontSize: 22 },
+  scrollContentCompact: { paddingHorizontal: spacing.sm, paddingBottom: TAB_BAR_SPACE_COMPACT },
   screenHeader: { paddingHorizontal: spacing.sm, paddingTop: spacing.lg, paddingBottom: spacing.lg },
   fixedHeader: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
   scroll: { flex: 1 },

@@ -22,6 +22,7 @@ import ExercisePicker from '../components/ExercisePicker';
 import WorkoutGenerator from '../components/WorkoutGenerator';
 import GuidedSession from '../components/GuidedSession';
 import CoachSheet from '../components/CoachSheet';
+import PlannedRoutes from '../components/PlannedRoutes';
 import { AiSession, sessionToSets } from '../ai/coach';
 import ExerciseGuideSheet from '../components/ExerciseGuideSheet';
 import MusclesSummary from '../components/MusclesSummary';
@@ -625,6 +626,9 @@ export default function WorkoutsScreen() {
         <Button label="Enregistrer sans guidage" variant="success" onPress={() => handleSaveWorkout()} loading={saving} style={styles.routineBtn} />
         <Button label="Sauver comme routine" variant="secondary" onPress={handleSaveRoutine} style={styles.routineBtn} />
       </Card>
+
+      {/* Sorties course & vélo planifiées sur carte */}
+      <PlannedRoutes />
 
       {/* Activités Samsung Health (via Health Connect) */}
       <SectionTitle
