@@ -426,6 +426,9 @@ export default function WorkoutsScreen() {
         </ScrollView>
       )}
 
+      {/* Sorties course & vélo planifiées sur carte */}
+      <PlannedRoutes />
+
       {/* Saisie de séance */}
       <SectionTitle right={<Button label="Vider" variant="ghost" small onPress={resetForm} />}>
         Nouvelle séance
@@ -626,9 +629,6 @@ export default function WorkoutsScreen() {
         <Button label="Enregistrer sans guidage" variant="success" onPress={() => handleSaveWorkout()} loading={saving} style={styles.routineBtn} />
         <Button label="Sauver comme routine" variant="secondary" onPress={handleSaveRoutine} style={styles.routineBtn} />
       </Card>
-
-      {/* Sorties course & vélo planifiées sur carte */}
-      <PlannedRoutes />
 
       {/* Activités Samsung Health (via Health Connect) */}
       <SectionTitle
