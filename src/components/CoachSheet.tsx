@@ -439,7 +439,7 @@ function ChatTab() {
   const [msgs, setMsgs] = useState<ChatMessage[]>(() => readJSON<ChatMessage[]>(CHAT_KEY) ?? []);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<any>(null);
 
   const send = async (content = text) => {
     const c = content.trim();
