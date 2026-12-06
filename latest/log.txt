@@ -48,7 +48,7 @@ OK  38-produit-actions
 OK  39a-reaction-eau
 OK  39-produit-eau
 OK  40-produit-3
-(alternative non ouverte : introuvable : ^Alternative )
+OK  40c-alternative-ouverte
 OK  41-historique-scans
 OK  23-planning-vide
 ERR planning: introuvable : Repas libre
