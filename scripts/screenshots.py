@@ -572,7 +572,7 @@ def s_sorties():
     """Planificateur de sortie : carte, tracé de 3 points, boucle, enregistrement."""
     reset()
     tab('Séances')
-    tap('^Planifier une sortie$', scroll=8, wait=10)
+    tap('^Planifier une sortie$', scroll=18, wait=10)
     raw_shot('03h-sortie-carte')
     w, h = size()
     for fx, fy in ((0.35, 0.24), (0.65, 0.30), (0.55, 0.42)):

@@ -24,6 +24,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, Chip, EmptyText, Field, Screen, SectionTitle } from '../components/ui';
 import { colors, radius, spacing } from '../theme';
 import { MEAL_TYPES, MealType, NewNutritionLog, NutritionLog } from '../types';
+import { useCompact } from '../hooks/useCompact';
 import { fmt, parseDecimal, todayISO } from '../utils/format';
 
 interface Favorite {
@@ -83,6 +84,7 @@ const MEAL_EMOJI: Record<string, string> = {
 };
 
 export default function NutritionScreen() {
+  const compact = useCompact();
   const [logs, setLogs] = useState<NutritionLog[]>([]);
   const [mealType, setMealType] = useState<MealType>('Déjeuner');
   const [foodName, setFoodName] = useState('');
@@ -248,24 +250,24 @@ export default function NutritionScreen() {
           style={({ pressed }) => [styles.analyzeBtn, styles.analyzeMain, { opacity: pressed ? 0.8 : 1 }]}
         >
           <Ionicons name="camera" size={26} color={colors.onAccent} />
-          <Text style={styles.analyzeMainText}>Photo du plat</Text>
-          <Text style={styles.analyzeSub}>reconnaissance</Text>
+          <Text style={[styles.analyzeMainText, compact && styles.analyzeCompact]}>{compact ? 'Photo' : 'Photo du plat'}</Text>
+          {compact ? null : <Text style={styles.analyzeSub}>reconnaissance</Text>}
         </Pressable>
         <Pressable
           onPress={() => setScanner({ food: null, start: null })}
           style={({ pressed }) => [styles.analyzeBtn, styles.analyzeMid, { opacity: pressed ? 0.8 : 1 }]}
         >
           <Ionicons name="scan" size={24} color={colors.accent} />
-          <Text style={styles.analyzeText}>Étiquette</Text>
-          <Text style={styles.analyzeSubDim}>tableau nutritionnel</Text>
+          <Text style={[styles.analyzeText, compact && styles.analyzeCompact]}>Étiquette</Text>
+          {compact ? null : <Text style={styles.analyzeSubDim}>tableau nutritionnel</Text>}
         </Pressable>
         <Pressable
           onPress={() => setComposer({ draft: null, photo: null })}
           style={({ pressed }) => [styles.analyzeBtn, { opacity: pressed ? 0.8 : 1 }]}
         >
           <Ionicons name="search" size={24} color={colors.accent} />
-          <Text style={styles.analyzeText}>Base d'aliments</Text>
-          <Text style={styles.analyzeSubDim}>3 484 Ciqual</Text>
+          <Text style={[styles.analyzeText, compact && styles.analyzeCompact]}>{compact ? 'Aliments' : "Base d'aliments"}</Text>
+          {compact ? null : <Text style={styles.analyzeSubDim}>3 484 Ciqual</Text>}
         </Pressable>
       </View>
 
@@ -531,6 +533,7 @@ const styles = StyleSheet.create({
   analyzeMid: { marginRight: spacing.sm },
   analyzeMainText: { color: colors.onAccent, fontWeight: '800', fontSize: 15, marginTop: 6 },
   analyzeSub: { color: colors.onAccent, fontSize: 11, opacity: 0.75 },
+  analyzeCompact: { fontSize: 13 },
   analyzeText: { color: colors.text, fontWeight: '700', fontSize: 15, marginTop: 6 },
   analyzeSubDim: { color: colors.textMuted, fontSize: 11 },
   dishRow: {
