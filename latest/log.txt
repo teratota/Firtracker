@@ -2,7 +2,10 @@ OK  00-demarrage-a
 OK  00-demarrage-b
 OK  01-accueil
 OK  02-accueil-suite
+OK  02b-hier
+OK  02c-hier-suite
 OK  03-entrainement
+OK  03a-coach-cle
 OK  03b-generateur
 OK  03b2-generateur-muscles
 OK  03c-seance-generee
@@ -11,8 +14,7 @@ OK  03e-tuto-suite
 OK  03f-guidee-serie
 OK  03g-guidee-repos
 OK  04-seance-calories
-OK  05-bibliotheque-exercices
-ERR entrainement: introuvable : Jambes
+ERR entrainement: introuvable : Ajouter un exercice
 OK  08-nutrition
 OK  09-recherche-aliments
 (brocoli non ajouté : introuvable : ^Brocoli, cuit)
