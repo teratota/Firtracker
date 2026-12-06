@@ -2,67 +2,17 @@ OK  00-demarrage-a
 OK  00-demarrage-b
 OK  01-accueil
 OK  02-accueil-suite
-OK  02b-hier
-OK  02c-hier-suite
-OK  03-entrainement
-OK  03a-coach-cle
-OK  03b-generateur
-OK  03b2-generateur-muscles
-OK  03c-seance-generee
-OK  03d-tuto-exercice
-OK  03e-tuto-suite
-OK  03f-guidee-serie
-OK  03g-guidee-repos
-OK  04-seance-calories
-ERR entrainement: introuvable : Ajouter un exercice
-OK  08-nutrition
-OK  09-recherche-aliments
-(brocoli non ajouté : introuvable : ^Brocoli, cuit)
-OK  10-plat-composition
-OK  11-plat-nutriments
-OK  12-plat-micronutriments
-OK  15-galerie
-vignettes : 1
-OK  16-analyse-photo
-OK  17-analyse-suggestions
-vignettes : 1
-OK  19-etiquette1-valeurs
-OK  19-etiquette1-valeurs-suite
-OK  19-etiquette1-quantite
-OK  19-etiquette1-texte-lu
-OK  19-etiquette1-ocr.json (2 morceaux)
-vignettes : 1
-OK  20-etiquette2-valeurs
-OK  20-etiquette2-valeurs-suite
-OK  20-etiquette2-quantite
-OK  20-etiquette2-texte-lu
-OK  20-etiquette2-ocr.json (3 morceaux)
-OK  35-scan-camera
-OK  35b-recherche-nom
-(recherche par nom : introuvable : ^Mieux notés$)
-OK  36a-reaction-nutella
-OK  36-produit-nutella
-OK  37-produit-details
-OK  38-produit-actions
-OK  39a-reaction-eau
-OK  39-produit-eau
-OK  40-produit-3
-OK  40c-alternative-ouverte
-OK  41-historique-scans
-OK  23-planning-vide
-ERR planning: introuvable : Repas libre
-OK  26-courses-vide
-OK  27-courses-liste
-OK  28-courses-coche
-OK  13-reglages
-OK  14-reglages-suite
-OK  29-mascottes-choix
-OK  29-mascotte-lapin
-OK  29-mascotte-panda-roux
-OK  29-mascotte-grenouille
-OK  29-mascotte-shiba
-OK  30-theme-apercu
-OK  31-theme-demarrage
-OK  32-theme-clair-accueil
-OK  33-theme-clair-repas
-OK  34-theme-clair-nutrition
+(jour précédent : introuvable : Jour précédent)
+ERR entrainement: introuvable : ^Séances(\s|,|$)
+ERR sorties: introuvable : ^Séances(\s|,|$)
+ERR nutrition: introuvable : ^Nutrition(\s|,|$)
+ERR photo: introuvable : ^Nutrition(\s|,|$)
+ERR etiquette 1: introuvable : ^Nutrition(\s|,|$)
+ERR etiquette 2: introuvable : ^Nutrition(\s|,|$)
+ERR codebarre: introuvable : ^Nutrition(\s|,|$)
+ERR planning: introuvable : ^Repas(\s|,|$)
+ERR courses: introuvable : ^Repas(\s|,|$)
+ERR reglages: introuvable : ^Réglages(\s|,|$)
+ERR mascottes: introuvable : ^Réglages(\s|,|$)
+ERR flip: introuvable : ^Accueil(\s|,|$)
+ERR theme: introuvable : ^Réglages(\s|,|$)
