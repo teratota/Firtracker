@@ -20,7 +20,7 @@ import { Button, Chip } from './ui';
 import MascotView from './MascotView';
 import MusclesSummary from './MusclesSummary';
 import { ChatMessage, ClaudeError, getApiKey, getModel, MODELS, saveApiKey, saveModel } from '../ai/claude';
-import { getGeminiKey, saveGeminiKey } from '../ai/gemini';
+import { getGeminiKey, saveGeminiKey, testGeminiKey } from '../ai/gemini';
 import { callLLM, getProvider, hasKey, modelLabel, Provider, saveProvider } from '../ai/llm';
 import { aiChat, aiDesignSession, aiPlanWeek, AiPlan, AiSession, WEEK_DAYS } from '../ai/coach';
 import { currentMascot } from '../mascots';
@@ -125,6 +125,7 @@ function KeySetup({ onDone }: { onDone: () => void }) {
   const [model, setModel] = useState(getModel());
   const [busy, setBusy] = useState(false);
   const [existing, setExisting] = useState(false);
+  const [step, setStep] = useState('');
 
   useEffect(() => {
     hasKey(provider).then(setExisting);
@@ -142,9 +143,14 @@ function KeySetup({ onDone }: { onDone: () => void }) {
     setBusy(true);
     const old = provider === 'gemini' ? await getGeminiKey() : await getApiKey();
     try {
-      if (provider === 'gemini') await saveGeminiKey(key);
-      else await saveApiKey(key);
-      await callLLM({ system: 'Réponds juste « OK ».', messages: [{ role: 'user', content: 'Test' }], maxTokens: 20 });
+      if (provider === 'gemini') {
+        await testGeminiKey(key, setStep);
+        await saveGeminiKey(key);
+      } else {
+        setStep('Test de la clé Claude…');
+        await saveApiKey(key);
+        await callLLM({ system: 'Réponds juste « OK ».', messages: [{ role: 'user', content: 'Test' }], maxTokens: 20, timeoutMs: 30000 });
+      }
       onDone();
     } catch (e) {
       if (provider === 'gemini') await saveGeminiKey(old);
@@ -152,6 +158,7 @@ function KeySetup({ onDone }: { onDone: () => void }) {
       Alert.alert('Clé non valide', errText(e));
     } finally {
       setBusy(false);
+      setStep('');
     }
   };
 
@@ -222,6 +229,7 @@ function KeySetup({ onDone }: { onDone: () => void }) {
         </>
       )}
       <Button label={existing && !key ? 'Continuer' : 'Enregistrer et tester'} onPress={save} loading={busy} style={{ marginTop: spacing.md }} />
+      {step ? <Text style={styles.step}>{step}</Text> : null}
       {existing ? (
         <Button
           label="Supprimer la clé"
@@ -619,5 +627,6 @@ const styles = StyleSheet.create({
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
   send: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   keyLink: { alignItems: 'center', paddingVertical: 8 },
+  step: { color: colors.accent, textAlign: 'center', marginTop: spacing.sm, fontWeight: '700' },
   keyLinkText: { color: colors.textDim, fontSize: 12 },
 });

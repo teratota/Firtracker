@@ -45,8 +45,10 @@ const version = (name: string) =>
 
 /** Modèles candidats, du meilleur au plus léger : Flash stables récents, puis Flash-Lite. */
 async function candidateModels(key: string): Promise<string[]> {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 15000);
   try {
-    const res = await fetch(`${BASE}/models?pageSize=200`, { headers: { 'x-goog-api-key': key } });
+    const res = await fetch(`${BASE}/models?pageSize=200`, { headers: { 'x-goog-api-key': key }, signal: ctrl.signal });
     if (res.status === 400 || res.status === 401 || res.status === 403)
       throw new ClaudeError('auth', 'Clé Gemini refusée : vérifie-la.');
     const json: any = await res.json();
@@ -59,6 +61,8 @@ async function candidateModels(key: string): Promise<string[]> {
     if (flash.length || lite.length) return [...flash, ...lite];
   } catch (e) {
     if (e instanceof ClaudeError) throw e;
+  } finally {
+    clearTimeout(t);
   }
   return ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-3.1-flash-lite'];
 }
@@ -153,4 +157,37 @@ export async function callGemini(o: CallOptions): Promise<{ text: string; toolIn
     throw new ClaudeError('other', lastMsg);
   }
   throw new ClaudeError('other', lastMsg);
+}
+
+/**
+ * Vérifie la clé pas à pas (liste des modèles, puis petit test sur les meilleurs candidats),
+ * avec des délais courts : ne reste jamais bloqué, et renvoie le détail des essais en cas d'échec.
+ */
+export async function testGeminiKey(key: string, onStep: (s: string) => void): Promise<string> {
+  onStep('Vérification de la clé…');
+  const models = await candidateModels(key.trim());
+  const tried: string[] = [];
+  for (const model of models.slice(0, 4)) {
+    onStep(`Test du modèle ${model}…`);
+    try {
+      const { status, json } = await once(key.trim(), model, {
+        system: 'Réponds juste OK.',
+        messages: [{ role: 'user', content: 'Test' }],
+        maxTokens: 20,
+        timeoutMs: 30000,
+      });
+      if (status === 200) {
+        saveGeminiModel(model);
+        return model;
+      }
+      const msg = String(json?.error?.message ?? `erreur ${status}`);
+      if (status === 400 && /API key/i.test(msg)) throw new ClaudeError('auth', 'Clé Gemini refusée : vérifie-la.');
+      if (status === 401 || status === 403) throw new ClaudeError('auth', `Clé Gemini refusée (${msg.slice(0, 120)})`);
+      tried.push(`${model} : ${status} ${msg.slice(0, 90)}`);
+    } catch (e) {
+      if (e instanceof ClaudeError && e.kind === 'auth') throw e;
+      tried.push(`${model} : délai dépassé ou réseau`);
+    }
+  }
+  throw new ClaudeError('other', `Aucun modèle n'a répondu :\n${tried.join('\n')}`);
 }
