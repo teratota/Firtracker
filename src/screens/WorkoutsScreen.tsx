@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { celebrate } from '../components/MascotCelebration';
 import { workoutLine } from '../mascots/reactions';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -21,12 +21,15 @@ import RestTimer from '../components/RestTimer';
 import ExercisePicker from '../components/ExercisePicker';
 import WorkoutGenerator from '../components/WorkoutGenerator';
 import GuidedSession from '../components/GuidedSession';
+import CoachSheet from '../components/CoachSheet';
+import { AiSession, sessionToSets } from '../ai/coach';
 import ExerciseGuideSheet from '../components/ExerciseGuideSheet';
 import MusclesSummary from '../components/MusclesSummary';
 import { GeneratedWorkout } from '../workouts/generator';
 import { ExerciseDef, estimateSetKcal, estimateWorkoutKcal, findExercise } from '../data/exercises';
 import HealthActivityCard from '../components/HealthActivityCard';
 import { syncActivities } from '../health/activities';
+import type { ActivitiesSync } from '../health/activities';
 import { HealthStatus, installHealthConnect, requestStepsAccess } from '../health/steps';
 import WorkoutCard, { CATEGORY_COLORS } from '../components/WorkoutCard';
 import { Button, Card, Chip, EmptyText, Field, Screen, SectionTitle } from '../components/ui';
@@ -116,6 +119,16 @@ export default function WorkoutsScreen() {
   /** null = fermé ; 'new' = ajoute un exercice ; sinon clé de la série à renommer. */
   const [pickerTarget, setPickerTarget] = useState<string | null>(null);
   const [genOpen, setGenOpen] = useState(false);
+  const [hcInfo, setHcInfo] = useState<ActivitiesSync | null>(null);
+  const [hcHelp, setHcHelp] = useState(false);
+  const [coachOpen, setCoachOpen] = useState(false);
+  const [pendingGuided, setPendingGuided] = useState(false);
+  useEffect(() => {
+    if (pendingGuided) {
+      setPendingGuided(false);
+      setTimeout(() => setGuided(true), 350);
+    }
+  }, [pendingGuided]);
   const [guided, setGuided] = useState(false);
   const [guideName, setGuideName] = useState<string | null>(null);
 
@@ -138,6 +151,7 @@ export default function WorkoutsScreen() {
     try {
       const res = await syncActivities(30);
       setHcStatus(res.status);
+      setHcInfo(res);
       if (res.status === 'ok') setHealthActs(await getRecentHealthActivities(15));
       return res;
     } finally {
@@ -417,6 +431,19 @@ export default function WorkoutsScreen() {
       </SectionTitle>
       <Card>
         <Pressable
+          onPress={() => setCoachOpen(true)}
+          accessibilityLabel="Coach IA"
+          style={({ pressed }) => [styles.coachBtn, { opacity: pressed ? 0.85 : 1 }]}
+        >
+          <Text style={styles.genEmoji}>🤖</Text>
+          <View style={styles.flex}>
+            <Text style={styles.coachTitle}>Coach IA</Text>
+            <Text style={styles.coachSub}>Séance sur mesure, programme de la semaine, questions</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={colors.text} />
+        </Pressable>
+
+        <Pressable
           onPress={() => setGenOpen(true)}
           accessibilityLabel="Créer ma séance automatiquement"
           style={({ pressed }) => [styles.genBtn, { opacity: pressed ? 0.85 : 1 }]}
@@ -618,6 +645,36 @@ export default function WorkoutsScreen() {
           />
         </Card>
       ) : null}
+      {hcInfo && hcInfo.status !== 'no_permission' ? (
+        <Pressable onPress={() => setHcHelp((v) => !v)} accessibilityLabel="Diagnostic de la synchronisation">
+          <Text style={styles.hcInfo}>
+            {hcInfo.status === 'ok'
+              ? `Health Connect : ${hcInfo.found ?? 0} activité${(hcInfo.found ?? 0) > 1 ? 's' : ''} sur 30 jours` +
+                (hcInfo.lastStart ? ` · dernière le ${new Date(hcInfo.lastStart).toLocaleDateString('fr-FR')}` : '') +
+                (hcInfo.sources && Object.keys(hcInfo.sources).length
+                  ? ` · ${Object.entries(hcInfo.sources).map(([k, v]) => `${k} ${v}`).join(', ')}`
+                  : '')
+              : `Synchronisation en erreur${hcInfo.error ? ` : ${hcInfo.error.slice(0, 80)}` : ''}`}
+            {'  '}
+            <Text style={styles.hcLink}>{hcHelp ? 'Masquer' : 'Une activité manque ?'}</Text>
+          </Text>
+          {hcHelp ? (
+            <View style={styles.hcHelp}>
+              <Text style={styles.hcHelpText}>
+                FitTracker lit les séances que Samsung Health copie dans Health Connect. Si une course n’apparaît pas :
+              </Text>
+              <Text style={styles.hcHelpText}>
+                1. Samsung Health › ⋮ › Paramètres › Health Connect : vérifie que « Exercice » est autorisé en écriture.
+              </Text>
+              <Text style={styles.hcHelpText}>
+                2. Ouvre Samsung Health pour forcer la synchro (la montre doit être synchronisée avec le téléphone).
+              </Text>
+              <Text style={styles.hcHelpText}>3. Reviens ici et appuie sur « Synchroniser ».</Text>
+              <Button label="Synchroniser" small onPress={() => sync()} loading={syncing} style={{ marginTop: spacing.sm }} />
+            </View>
+          ) : null}
+        </Pressable>
+      ) : null}
       {healthActs.length === 0 && hcStatus !== 'no_permission' && hcStatus !== 'unavailable' ? (
         <Card>
           <EmptyText>
@@ -630,6 +687,18 @@ export default function WorkoutsScreen() {
         healthActs.map((a) => <HealthActivityCard key={a.id} activity={a} />)
       )}
 
+      <CoachSheet
+        visible={coachOpen}
+        onClose={() => setCoachOpen(false)}
+        onUseSession={(ai: AiSession, startGuided: boolean) => {
+          setCoachOpen(false);
+          setTitle(ai.title);
+          setCategory(ai.category);
+          setSets(sessionToSets(ai).map(toDraft));
+          setActiveRoutineId(null);
+          if (startGuided) setPendingGuided(true);
+        }}
+      />
       <GuidedSession
         visible={guided}
         title={title}
@@ -670,6 +739,10 @@ export default function WorkoutsScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  hcInfo: { color: colors.textDim, fontSize: 12, marginBottom: spacing.sm, paddingHorizontal: spacing.xs },
+  hcLink: { color: colors.accent, fontWeight: '700' },
+  hcHelp: { backgroundColor: colors.card, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.md },
+  hcHelpText: { color: colors.textMuted, fontSize: 13, lineHeight: 19, marginBottom: 4 },
   genBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -680,6 +753,19 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   genEmoji: { fontSize: 26 },
+  coachBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.accent,
+  },
+  coachTitle: { color: colors.text, fontSize: 16, fontWeight: '800' },
+  coachSub: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
   startBtn: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -2,13 +2,13 @@
   "expo": {
     "name": "FitTracker",
     "slug": "fittracker",
-    "version": "1.16.0",
+    "version": "1.17.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "backgroundColor": "#0f172a",
     "android": {
       "package": "com.fittracker.app",
-      "versionCode": 19,
+      "versionCode": 20,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0f172a"
@@ -50,7 +50,8 @@
             "minSdkVersion": 26
           }
         }
-      ]
+      ],
+      "expo-secure-store"
     ]
   }
 }

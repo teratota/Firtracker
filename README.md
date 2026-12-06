@@ -110,6 +110,14 @@ kcal par kg et par km. Ce sont des estimations (±20-30 %), pas des mesures.
 - Depuis la fiche : ajout au journal (quantité, repas), à Mes aliments ou à la liste de courses ; produit inconnu →
   photo de l'étiquette.
 
+## Coach IA (Claude)
+- `src/ai/claude.ts` : appel direct à l'API Messages (`anthropic-version: 2026-10-21`) avec la clé de l'utilisateur,
+  stockée chiffrée (`expo-secure-store`). Modèles : Sonnet 5.5 (défaut), Haiku 5.5, Opus 5.5.
+- `src/ai/coach.ts` : contexte (séances, activités de la montre, pas, alimentation des 7 derniers jours) ;
+  séance et programme de la semaine via un outil imposé (`tool_choice`) dont le schéma limite les exercices à la bibliothèque.
+- `CoachSheet.tsx` : « Créer une séance », « Ma semaine » (programme gardé sur le téléphone, séances cochées),
+  « Discuter ». Une séance proposée se charge dans le formulaire ou démarre directement le mode guidé.
+
 ## Démonstrations d'exercices
 - Images de départ / d'arrivée de 59 exercices issues de **Free Exercise DB**
   (https://github.com/yuhonas/free-exercise-db, domaine public / Unlicense), redimensionnées dans

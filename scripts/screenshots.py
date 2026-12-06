@@ -251,11 +251,28 @@ def s_accueil():
     shot('01-accueil')
     swipe_up(0.55)
     shot('02-accueil-suite')
+    try:
+        swipe_top()
+        tap('Jour précédent', wait=2)
+        shot('02b-hier')
+        swipe_up(0.6)
+        shot('02c-hier-suite')
+        swipe_top()
+        tap("Revenir à aujourd'hui", wait=1.5)
+    except Exception as e:
+        LOG.append(f'(jour précédent : {e})')
 
 
 def s_entrainement():
     tab('Séances')
     shot('03-entrainement')
+    try:
+        tap('^Coach IA$', wait=2)
+        shot('03a-coach-cle')
+        adb('shell', 'input', 'keyevent', '4')
+        time.sleep(1.5)
+    except Exception as e:
+        LOG.append(f'(coach : {e})')
     try:
         tap('Créer ma séance automatiquement', wait=2)
         tap('^Pecs, épaules, triceps$', wait=1)

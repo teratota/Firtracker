@@ -139,6 +139,11 @@ async function sessionMetrics(
 export interface ActivitiesSync {
   status: HealthStatus;
   imported: number;
+  /** Diagnostic : séances trouvées dans Health Connect sur la période, par appli source. */
+  found?: number;
+  sources?: Record<string, number>;
+  lastStart?: string | null;
+  error?: string;
 }
 
 /**
@@ -181,7 +186,12 @@ export async function syncActivities(days = 30): Promise<ActivitiesSync> {
 
       const start = new Date(s.startTime);
       const end = new Date(s.endTime);
-      const metrics = await sessionMetrics(s.startTime, s.endTime, granted);
+      const metrics = (await safe(() => sessionMetrics(s.startTime, s.endTime, granted))) ?? {
+        distance_km: null,
+        calories: null,
+        avg_hr: null,
+        max_hr: null,
+      };
       toSave.push({
         id,
         date: localISODate(start),
@@ -198,9 +208,16 @@ export async function syncActivities(days = 30): Promise<ActivitiesSync> {
 
     await upsertHealthActivities(toSave);
     await pruneHealthActivities(localISODate(from), ids);
-    return { status: 'ok', imported: toSave.length };
+    const sources: Record<string, number> = {};
+    let lastStart: string | null = null;
+    for (const s of sessions) {
+      const label = sourceLabel(s.metadata?.dataOrigin ?? null);
+      sources[label] = (sources[label] ?? 0) + 1;
+      if (!lastStart || s.startTime > lastStart) lastStart = s.startTime;
+    }
+    return { status: 'ok', imported: toSave.length, found: sessions.length, sources, lastStart };
   } catch (e) {
     console.warn('Health Connect activities error', e);
-    return { status: 'error', imported: 0 };
+    return { status: 'error', imported: 0, error: String(e) };
   }
 }
