@@ -64,19 +64,19 @@ export default function RestTimer() {
             {finished ? 'Repos terminé !' : running ? formatClock(remaining) : '00:00'}
           </Text>
         </View>
-        <View style={styles.buttons}>
-          {PRESETS.map((s) => (
-            <Button
-              key={s}
-              label={`${s}s`}
-              small
-              variant={running && total === s ? 'primary' : 'secondary'}
-              onPress={() => start(s)}
-              style={styles.preset}
-            />
-          ))}
-          <Button label="Stop" small variant="danger" onPress={stop} disabled={!running && !finished} />
-        </View>
+        <Button label="Stop" small variant="danger" onPress={stop} disabled={!running && !finished} />
+      </View>
+      <View style={styles.buttons}>
+        {PRESETS.map((s) => (
+          <Button
+            key={s}
+            label={`${s}s`}
+            small
+            variant={running && total === s ? 'primary' : 'secondary'}
+            onPress={() => start(s)}
+            style={styles.preset}
+          />
+        ))}
       </View>
       <View style={styles.track}>
         <View style={[styles.fill, { width: `${progress * 100}%` as DimensionValue }]} />
@@ -99,8 +99,8 @@ const styles = StyleSheet.create({
   clock: { color: colors.textDim, fontSize: 30, fontWeight: '800', fontVariant: ['tabular-nums'] },
   clockRunning: { color: colors.accent },
   clockDone: { color: colors.success, fontSize: 20, paddingVertical: 6 },
-  buttons: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', flexShrink: 1, marginLeft: spacing.sm },
-  preset: { marginRight: 6 },
+  buttons: { flexDirection: 'row', gap: 8, marginTop: spacing.sm },
+  preset: { flex: 1 },
   track: {
     height: 6,
     backgroundColor: colors.background,
