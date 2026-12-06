@@ -6,22 +6,15 @@ OK  02b-hier
 OK  02c-hier-suite
 OK  03-entrainement
 OK  03a-coach-cle
-OK  03b-generateur
-OK  03b2-generateur-muscles
-OK  03c-seance-generee
-OK  03d-tuto-exercice
-OK  03e-tuto-suite
-OK  03f-guidee-serie
-OK  03g-guidee-repos
-OK  04-seance-calories
-ERR entrainement: introuvable : Ajouter un exercice
-ERR sorties: introuvable : ^Planifier une sortie$
+(générateur : introuvable : ^Pecs, épaules, triceps$)
+ERR entrainement: introuvable : Circuit Full Body
+OK  03h-sortie-carte
+OK  03i-sortie-trace
+OK  03j-sortie-boucle
+OK  03k-sortie-velo
+OK  03l-sorties-liste
 OK  08-nutrition
-OK  09-recherche-aliments
-(brocoli non ajouté : introuvable : ^Brocoli, cuit)
-OK  10-plat-composition
-OK  11-plat-nutriments
-OK  12-plat-micronutriments
+ERR nutrition: introuvable : Base d'aliments
 OK  15-galerie
 vignettes : 1
 OK  16-analyse-photo
@@ -40,7 +33,8 @@ OK  20-etiquette2-texte-lu
 OK  20-etiquette2-ocr.json (3 morceaux)
 OK  35-scan-camera
 OK  35b-recherche-nom
-(recherche par nom : introuvable : ^Mieux notés$)
+OK  35c-recherche-mieux-notes
+OK  35d-recherche-fiche
 OK  36a-reaction-nutella
 OK  36-produit-nutella
 OK  37-produit-details
