@@ -19,7 +19,9 @@ import { Storage } from 'expo-sqlite/kv-store';
 import { Button, Chip } from './ui';
 import MascotView from './MascotView';
 import MusclesSummary from './MusclesSummary';
-import { callClaude, ChatMessage, ClaudeError, getApiKey, getModel, MODELS, saveApiKey, saveModel } from '../ai/claude';
+import { ChatMessage, ClaudeError, getApiKey, getModel, MODELS, saveApiKey, saveModel } from '../ai/claude';
+import { getGeminiKey, saveGeminiKey } from '../ai/gemini';
+import { callLLM, getProvider, hasKey, modelLabel, Provider, saveProvider } from '../ai/llm';
 import { aiChat, aiDesignSession, aiPlanWeek, AiPlan, AiSession, WEEK_DAYS } from '../ai/coach';
 import { currentMascot } from '../mascots';
 import { colors, radius, spacing } from '../theme';
@@ -63,11 +65,11 @@ const errText = (e: unknown) => (e instanceof ClaudeError || e instanceof Error 
 
 /** Coach IA (Claude) : conception de séances, planification de la semaine et discussion. */
 export default function CoachSheet({ visible, onClose, onUseSession }: Props) {
-  const [hasKey, setHasKey] = useState<boolean | null>(null);
+  const [keyOk, setHasKey] = useState<boolean | null>(null);
   const [tab, setTab] = useState<Tab>('seance');
 
   useEffect(() => {
-    if (visible) getApiKey().then((k) => setHasKey(!!k));
+    if (visible) hasKey().then(setHasKey);
   }, [visible]);
 
   return (
@@ -79,9 +81,9 @@ export default function CoachSheet({ visible, onClose, onUseSession }: Props) {
             <Ionicons name="close" size={26} color={colors.text} />
           </Pressable>
         </View>
-        {hasKey === null ? (
+        {keyOk === null ? (
           <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} />
-        ) : !hasKey ? (
+        ) : !keyOk ? (
           <KeySetup onDone={() => setHasKey(true)} />
         ) : (
           <>
@@ -106,9 +108,7 @@ export default function CoachSheet({ visible, onClose, onUseSession }: Props) {
               <ChatTab />
             )}
             <Pressable onPress={() => setHasKey(false)} style={styles.keyLink} accessibilityLabel="Réglages du coach IA">
-              <Text style={styles.keyLinkText}>
-                Modèle : {MODELS.find((m) => m.id === getModel())?.label ?? getModel()} · Clé API ⚙️
-              </Text>
+              <Text style={styles.keyLinkText}>{modelLabel()} · Clé API ⚙️</Text>
             </Pressable>
           </>
         )}
@@ -120,71 +120,107 @@ export default function CoachSheet({ visible, onClose, onUseSession }: Props) {
 /* -------------------------------- Configuration de la clé -------------------------------- */
 
 function KeySetup({ onDone }: { onDone: () => void }) {
+  const [provider, setProvider] = useState<Provider>(getProvider());
   const [key, setKey] = useState('');
   const [model, setModel] = useState(getModel());
   const [busy, setBusy] = useState(false);
   const [existing, setExisting] = useState(false);
 
   useEffect(() => {
-    getApiKey().then((k) => setExisting(!!k));
-  }, []);
+    hasKey(provider).then(setExisting);
+    setKey('');
+  }, [provider]);
 
   const save = async () => {
-    saveModel(model);
+    saveProvider(provider);
+    if (provider === 'claude') saveModel(model);
     if (!key.trim()) {
       if (existing) onDone();
-      else Alert.alert('Clé manquante', 'Colle ta clé API (elle commence par « sk-ant- »).');
+      else Alert.alert('Clé manquante', provider === 'gemini' ? 'Colle ta clé Gemini (elle commence par « AIza »).' : 'Colle ta clé API (elle commence par « sk-ant- »).');
       return;
     }
     setBusy(true);
-    const old = await getApiKey();
+    const old = provider === 'gemini' ? await getGeminiKey() : await getApiKey();
     try {
-      await saveApiKey(key);
-      await callClaude({ system: 'Réponds juste « OK ».', messages: [{ role: 'user', content: 'Test' }], maxTokens: 5 });
+      if (provider === 'gemini') await saveGeminiKey(key);
+      else await saveApiKey(key);
+      await callLLM({ system: 'Réponds juste « OK ».', messages: [{ role: 'user', content: 'Test' }], maxTokens: 20 });
       onDone();
     } catch (e) {
-      await saveApiKey(old);
+      if (provider === 'gemini') await saveGeminiKey(old);
+      else await saveApiKey(old);
       Alert.alert('Clé non valide', errText(e));
     } finally {
       setBusy(false);
     }
   };
 
+  const gemini = provider === 'gemini';
   return (
     <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
       <View style={styles.center}>
         <MascotView mascot={currentMascot()} mood="content" color={colors.accent} size={110} />
       </View>
-      <Text style={styles.p}>
-        Le coach utilise <Text style={styles.b}>Claude</Text> (Anthropic). Il a besoin d’Internet et de ta propre clé API :
-      </Text>
-      <Text style={styles.p}>1. Crée un compte sur console.anthropic.com et ajoute un peu de crédit.</Text>
-      <Text style={styles.p}>2. Menu « API Keys » › « Create Key », puis copie la clé.</Text>
-      <Text style={styles.p}>3. Colle-la ci-dessous : elle reste chiffrée sur ton téléphone.</Text>
-      <Button
-        label="Ouvrir console.anthropic.com"
-        variant="secondary"
-        small
-        onPress={() => Linking.openURL('https://console.anthropic.com/settings/keys')}
-        style={{ marginVertical: spacing.sm }}
-      />
+      <Text style={styles.label}>IA utilisée</Text>
+      <View style={styles.chips}>
+        <Chip label="Gemini (gratuit)" selected={gemini} onPress={() => setProvider('gemini')} />
+        <Chip label="Claude (payant)" selected={!gemini} onPress={() => setProvider('claude')} />
+      </View>
+      {gemini ? (
+        <>
+          <Text style={styles.p}>
+            Le coach utilise <Text style={styles.b}>Gemini</Text> (Google) avec ta clé gratuite. Il faut Internet.
+          </Text>
+          <Text style={styles.p}>1. Ouvre Google AI Studio avec ton compte Google.</Text>
+          <Text style={styles.p}>2. « Create API key » (ou « Créer une clé API »), puis copie la clé.</Text>
+          <Text style={styles.p}>3. Colle-la ci-dessous : elle reste chiffrée sur ton téléphone.</Text>
+          <Button
+            label="Ouvrir Google AI Studio"
+            variant="secondary"
+            small
+            onPress={() => Linking.openURL('https://aistudio.google.com/apikey')}
+            style={{ marginVertical: spacing.sm }}
+          />
+        </>
+      ) : (
+        <>
+          <Text style={styles.p}>
+            Le coach utilise <Text style={styles.b}>Claude</Text> (Anthropic) : l’API est facturée à part de l’abonnement Claude Pro.
+          </Text>
+          <Text style={styles.p}>1. Crée un compte sur console.anthropic.com et ajoute un peu de crédit.</Text>
+          <Text style={styles.p}>2. « API Keys » › « Create Key », puis copie la clé.</Text>
+          <Button
+            label="Ouvrir console.anthropic.com"
+            variant="secondary"
+            small
+            onPress={() => Linking.openURL('https://console.anthropic.com/settings/keys')}
+            style={{ marginVertical: spacing.sm }}
+          />
+        </>
+      )}
       <TextInput
         value={key}
         onChangeText={setKey}
-        placeholder={existing ? 'Clé enregistrée — colle une nouvelle clé pour la remplacer' : 'sk-ant-…'}
+        placeholder={existing ? 'Clé enregistrée — colle une nouvelle clé pour la remplacer' : gemini ? 'AIza…' : 'sk-ant-…'}
         placeholderTextColor={colors.textDim}
         autoCapitalize="none"
         autoCorrect={false}
         secureTextEntry
         style={styles.input}
       />
-      <Text style={styles.label}>Modèle</Text>
-      <View style={styles.chips}>
-        {MODELS.map((m) => (
-          <Chip key={m.id} label={m.label} selected={model === m.id} onPress={() => setModel(m.id)} />
-        ))}
-      </View>
-      <Text style={styles.small}>{MODELS.find((m) => m.id === model)?.hint}. Une séance coûte environ 1 à 3 centimes.</Text>
+      {gemini ? (
+        <Text style={styles.small}>Le modèle est choisi automatiquement (le Gemini Flash le plus récent disponible avec ta clé).</Text>
+      ) : (
+        <>
+          <Text style={styles.label}>Modèle</Text>
+          <View style={styles.chips}>
+            {MODELS.map((m) => (
+              <Chip key={m.id} label={m.label} selected={model === m.id} onPress={() => setModel(m.id)} />
+            ))}
+          </View>
+          <Text style={styles.small}>{MODELS.find((m) => m.id === model)?.hint}. Une séance coûte environ 1 à 3 centimes.</Text>
+        </>
+      )}
       <Button label={existing && !key ? 'Continuer' : 'Enregistrer et tester'} onPress={save} loading={busy} style={{ marginTop: spacing.md }} />
       {existing ? (
         <Button
@@ -192,14 +228,16 @@ function KeySetup({ onDone }: { onDone: () => void }) {
           variant="ghost"
           small
           onPress={async () => {
-            await saveApiKey(null);
+            if (gemini) await saveGeminiKey(null);
+            else await saveApiKey(null);
             setExisting(false);
           }}
           style={{ marginTop: spacing.sm }}
         />
       ) : null}
       <Text style={styles.small}>
-        Ce qui est envoyé à Claude : ta demande et un résumé de tes séances, activités, pas et calories des derniers jours.
+        Ce qui est envoyé à l’IA : ta demande et un résumé de tes séances, activités, pas et calories des derniers jours.
+        {gemini ? ' Avec la clé gratuite, Google peut utiliser ces échanges pour améliorer ses modèles.' : ''}
       </Text>
     </ScrollView>
   );

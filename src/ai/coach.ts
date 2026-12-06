@@ -1,4 +1,5 @@
-import { callClaude, ChatMessage, ToolDef } from './claude';
+import { ChatMessage, ToolDef } from './claude';
+import { callLLM } from './llm';
 import { EXERCISES, findExercise } from '../data/exercises';
 import {
   getNutritionTotals,
@@ -147,7 +148,7 @@ export function sessionToSets(s: AiSession): NewWorkoutSet[] {
 
 export async function aiDesignSession(request: string): Promise<AiSession> {
   const ctx = await buildContext();
-  const { toolInput } = await callClaude({
+  const { toolInput } = await callLLM({
     system: `${SYSTEM_BASE}\n\nDonnées de l'utilisateur :\n${ctx}`,
     messages: [{ role: 'user', content: `Crée-moi une séance : ${request}` }],
     tool: SESSION_TOOL,
@@ -195,7 +196,7 @@ export interface AiPlan {
 
 export async function aiPlanWeek(request: string): Promise<AiPlan> {
   const ctx = await buildContext();
-  const { toolInput } = await callClaude({
+  const { toolInput } = await callLLM({
     system: `${SYSTEM_BASE}\n\nDonnées de l'utilisateur :\n${ctx}`,
     messages: [{ role: 'user', content: `Planifie ma semaine d'entraînement (du lundi au dimanche) : ${request}` }],
     tool: PLAN_TOOL,
@@ -210,7 +211,7 @@ export async function aiPlanWeek(request: string): Promise<AiPlan> {
 
 export async function aiChat(history: ChatMessage[]): Promise<string> {
   const ctx = await buildContext();
-  const { text } = await callClaude({
+  const { text } = await callLLM({
     system: `${SYSTEM_BASE}\nRéponds en quelques phrases ou une courte liste, sans tableaux.\n\nDonnées de l'utilisateur :\n${ctx}`,
     messages: history.slice(-20),
     maxTokens: 1200,

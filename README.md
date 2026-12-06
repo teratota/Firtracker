@@ -110,7 +110,11 @@ kcal par kg et par km. Ce sont des estimations (±20-30 %), pas des mesures.
 - Depuis la fiche : ajout au journal (quantité, repas), à Mes aliments ou à la liste de courses ; produit inconnu →
   photo de l'étiquette.
 
-## Coach IA (Claude)
+## Coach IA (Gemini ou Claude)
+- Par défaut **Gemini** (`src/ai/gemini.ts`) avec la clé gratuite Google AI Studio : choix automatique du
+  modèle Flash le plus récent disponible pour la clé (liste des modèles), repli sur le suivant si un modèle
+  n'existe pas ou n'a pas de quota gratuit ; schéma d'outil converti au format OpenAPI de Gemini.
+- `src/ai/llm.ts` aiguille vers Gemini ou Claude selon le choix fait dans le coach.
 - `src/ai/claude.ts` : appel direct à l'API Messages (`anthropic-version: 2026-10-21`) avec la clé de l'utilisateur,
   stockée chiffrée (`expo-secure-store`). Modèles : Sonnet 5.5 (défaut), Haiku 5.5, Opus 5.5.
 - `src/ai/coach.ts` : contexte (séances, activités de la montre, pas, alimentation des 7 derniers jours) ;
