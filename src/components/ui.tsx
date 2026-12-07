@@ -21,6 +21,8 @@ import AmbientGlow from './AmbientGlow';
 import { currentMascot } from '../mascots';
 import { colors, radius, spacing } from '../theme';
 import { useCompact } from '../hooks/useCompact';
+import { SvgXml } from 'react-native-svg';
+import { LOGO_H_RATIO, logoHorizontalSvg } from '../brand/logo';
 import { fmt } from '../utils/format';
 
 /* ------------------------------ Screen ------------------------------ */
@@ -39,6 +41,16 @@ export const TAB_BAR_SPACE = 120;
 export const TAB_BAR_SPACE_COMPACT = 76;
 
 /** Avatar en haut à droite (mascotte) : ouvre les Réglages, comme le profil de Samsung Health. */
+/** Logo FitTracker (SVG) ; le mot « TRACKER » prend la couleur du texte du thème. */
+const BrandLogo = React.memo(function BrandLogo({ height }: { height: number }) {
+  const xml = React.useMemo(() => logoHorizontalSvg(colors.text), []);
+  return (
+    <View accessible accessibilityRole="header" accessibilityLabel="FitTracker" style={{ flexShrink: 1 }}>
+      <SvgXml xml={xml} width={height * LOGO_H_RATIO} height={height} />
+    </View>
+  );
+});
+
 function HeaderAvatar({ compact }: { compact?: boolean }) {
   const nav = useNavigation<any>();
   const m = currentMascot();
@@ -65,7 +77,7 @@ export function Screen({ title, subtitle, header, children, refreshing, onRefres
       <AmbientGlow />
       <SafeAreaView edges={['top', 'left', 'right']} style={styles.flex}>
         <View style={[styles.topBar, compact && styles.topBarCompact]}>
-          <Text style={[styles.brand, compact && styles.brandCompact]}>FitTracker</Text>
+          <BrandLogo height={compact ? 22 : 30} />
           <HeaderAvatar compact={compact} />
         </View>
         {header ? <View style={styles.fixedHeader}>{header}</View> : null}
