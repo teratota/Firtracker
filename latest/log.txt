@@ -14,14 +14,13 @@ OK  03j-sortie-boucle
 OK  03k-sortie-velo
 OK  03l-sorties-liste
 OK  60-sommeil-vide
-OK  61-sommeil-nuit
-OK  62-sommeil-historique
-OK  63-sommeil-objectif
-OK  64-sommeil-journal
-OK  65-sommeil-bas
-OK  66-accueil-sommeil
+ERR sommeil: introuvable : Nuit d’avant
 OK  08-nutrition
-ERR nutrition: introuvable : Base d'aliments
+OK  09-recherche-aliments
+(brocoli non ajouté : introuvable : ^Brocoli, cuit)
+OK  10-plat-composition
+OK  11-plat-nutriments
+OK  12-plat-micronutriments
 OK  15-galerie
 vignettes : 1
 OK  16-analyse-photo
@@ -40,8 +39,7 @@ OK  20-etiquette2-texte-lu
 OK  20-etiquette2-ocr.json (3 morceaux)
 OK  35-scan-camera
 OK  35b-recherche-nom
-OK  35c-recherche-mieux-notes
-OK  35d-recherche-fiche
+(recherche par nom : introuvable : ^Mieux notés$)
 OK  36a-reaction-nutella
 OK  36-produit-nutella
 OK  37-produit-details
