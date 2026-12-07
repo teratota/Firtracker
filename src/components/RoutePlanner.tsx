@@ -66,7 +66,7 @@ interface RouteState {
 const EMPTY: RouteState = { waypoints: [], geometry: [], distance_m: 0 };
 
 export default function RoutePlanner({ visible, initial, onClose, onSaved }: Props) {
-  const web = useRef<WebView>(null);
+  const web = useRef<any>(null);
   const [ready, setReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -236,7 +236,7 @@ export default function RoutePlanner({ visible, initial, onClose, onSaved }: Pro
               ref={web}
               source={{ html: MAP_HTML, baseUrl: 'https://fittracker.local/' }}
               originWhitelist={['*']}
-              onMessage={(e) => onMessage(e.nativeEvent.data)}
+              onMessage={(e: any) => onMessage(e.nativeEvent.data)}
               onError={() => setMapError('Carte indisponible : vérifie ta connexion Internet.')}
               javaScriptEnabled
               domStorageEnabled
