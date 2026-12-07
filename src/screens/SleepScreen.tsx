@@ -246,7 +246,9 @@ export default function SleepScreen() {
               </>
             ) : (
               <>
-                <StageBar night={night} />
+                <View style={styles.mt}>
+                  <StageBar night={night} />
+                </View>
                 <Text style={styles.small}>Phases non disponibles pour cette nuit (saisie manuelle ou montre non portée).</Text>
               </>
             )}
