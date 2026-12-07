@@ -2,13 +2,13 @@
   "expo": {
     "name": "FitTracker",
     "slug": "fittracker",
-    "version": "1.20.0",
+    "version": "1.21.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "backgroundColor": "#0f172a",
     "android": {
       "package": "com.fittracker.app",
-      "versionCode": 27,
+      "versionCode": 28,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#082042"
@@ -23,7 +23,10 @@
         "android.permission.health.READ_HEART_RATE",
         "android.permission.CAMERA",
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION"
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.health.READ_SLEEP",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.SCHEDULE_EXACT_ALARM"
       ],
       "edgeToEdgeEnabled": true
     },
@@ -58,6 +61,13 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "FitTracker utilise ta position pour centrer la carte quand tu planifies une sortie."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#19C3F0"
         }
       ]
     ]

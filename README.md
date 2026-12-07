@@ -122,6 +122,19 @@ kcal par kg et par km. Ce sont des estimations (±20-30 %), pas des mesures.
 - `CoachSheet.tsx` : « Créer une séance », « Ma semaine » (programme gardé sur le téléphone, séances cochées),
   « Discuter ». Une séance proposée se charge dans le formulaire ou démarre directement le mode guidé.
 
+## Suivi du sommeil
+- Nuits lues dans **Health Connect** (`SleepSession` publié par Samsung Health / Galaxy Watch) avec les phases
+  éveil, léger, profond et paradoxal, copiées en base (`sleep_nights`) pour l'historique hors-ligne ; saisie manuelle possible.
+- **Score /100** : durée vs objectif, part de profond + paradoxal, continuité, régularité (sans phases : durée + régularité).
+- Tuile **Sommeil** sur l'accueil ; écran détaillé (`src/screens/SleepScreen.tsx`) : hypnogramme, historique 7/30 j,
+  moyenne, **dette de sommeil**, **régularité** des couchers, objectif et heure de réveil → coucher conseillé,
+  **rappel du coucher** (notification locale `expo-notifications`), siestes comptées à part.
+- **Indice de récupération** (sommeil 60 %, dette 15 %, charge d'entraînement des 2 jours précédents 25 %) ; le **coach IA**
+  le reçoit dans son contexte pour adapter les séances.
+- **Journal du soir** (café, alcool, écrans, stress, dîner tardif) et **corrélations** automatiques avec le score
+  (jours d'entraînement, dîners copieux > 900 kcal…).
+- La mascotte bâille après une nuit courte, se réjouit après une bonne nuit et passe en mode « dodo » à l'heure du coucher.
+
 ## Sorties course & vélo (tracé sur carte)
 - Onglet **Séances → Planifier une sortie** : on touche la carte pour poser le départ puis chaque étape ;
   le tracé suit les chemins (profil à pied ou vélo) ou en ligne droite. Outils : ma position, annuler, boucler

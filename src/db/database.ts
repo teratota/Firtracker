@@ -16,7 +16,7 @@ import type {
 } from '../types';
 
 export const DB_NAME = 'fittracker.db';
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 export const DEFAULT_TARGET_STEPS = 8000;
 export const DEFAULT_BODY_WEIGHT = 75;
 export const DEFAULT_REST_SECONDS = 90;
@@ -141,6 +141,32 @@ CREATE TABLE IF NOT EXISTS planned_routes (
   geometry_json TEXT NOT NULL,
   done INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sleep_nights (
+  id TEXT PRIMARY KEY,
+  date TEXT NOT NULL,
+  start_time TEXT NOT NULL,
+  end_time TEXT NOT NULL,
+  duration_min REAL NOT NULL,
+  awake_min REAL NOT NULL DEFAULT 0,
+  light_min REAL NOT NULL DEFAULT 0,
+  deep_min REAL NOT NULL DEFAULT 0,
+  rem_min REAL NOT NULL DEFAULT 0,
+  stages_json TEXT,
+  nap INTEGER NOT NULL DEFAULT 0,
+  source TEXT NOT NULL,
+  origin TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_sleep_date ON sleep_nights(date);
+
+CREATE TABLE IF NOT EXISTS sleep_journal (
+  date TEXT PRIMARY KEY,
+  caffeine INTEGER NOT NULL DEFAULT 0,
+  alcohol INTEGER NOT NULL DEFAULT 0,
+  screens INTEGER NOT NULL DEFAULT 0,
+  stress INTEGER NOT NULL DEFAULT 0,
+  late_dinner INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS scanned_products (
@@ -909,4 +935,109 @@ export async function setPlannedRouteDone(id: number, done: boolean) {
 export async function deletePlannedRoute(id: number) {
   const db = await getDb();
   await db.runAsync('DELETE FROM planned_routes WHERE id = ?', [id]);
+}
+
+// --- Sommeil (Health Connect + saisie manuelle) -------------------------------
+
+export interface SleepNightRow {
+  id: string;
+  /** Jour du réveil (YYYY-MM-DD) : la nuit du 6 au 7 est rangée le 7. */
+  date: string;
+  start_time: string;
+  end_time: string;
+  duration_min: number;
+  awake_min: number;
+  light_min: number;
+  deep_min: number;
+  rem_min: number;
+  stages_json: string | null;
+  nap: number;
+  source: 'montre' | 'manuel';
+  origin: string | null;
+}
+
+export async function upsertSleepNights(rows: SleepNightRow[]) {
+  if (!rows.length) return;
+  const db = await getDb();
+  await db.withTransactionAsync(async () => {
+    for (const r of rows) {
+      await db.runAsync(
+        `INSERT OR REPLACE INTO sleep_nights (id, date, start_time, end_time, duration_min, awake_min, light_min, deep_min, rem_min, stages_json, nap, source, origin)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [r.id, r.date, r.start_time, r.end_time, r.duration_min, r.awake_min, r.light_min, r.deep_min, r.rem_min, r.stages_json, r.nap, r.source, r.origin]
+      );
+    }
+  });
+}
+
+/** Nuits et siestes dont le réveil tombe entre `from` et `to` inclus (dates ISO). */
+export async function getSleepNights(from: string, to: string): Promise<SleepNightRow[]> {
+  const db = await getDb();
+  return db.getAllAsync<SleepNightRow>(
+    'SELECT * FROM sleep_nights WHERE date >= ? AND date <= ? ORDER BY start_time ASC',
+    [from, to]
+  );
+}
+
+export async function deleteSleepNight(id: string) {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM sleep_nights WHERE id = ?', [id]);
+}
+
+export interface SleepJournalRow {
+  date: string;
+  caffeine: number;
+  alcohol: number;
+  screens: number;
+  stress: number;
+  late_dinner: number;
+}
+
+export type SleepFactor = Exclude<keyof SleepJournalRow, 'date'>;
+
+/** Journal du soir : `date` = jour du coucher. */
+export async function getSleepJournal(from: string, to: string): Promise<SleepJournalRow[]> {
+  const db = await getDb();
+  return db.getAllAsync<SleepJournalRow>('SELECT * FROM sleep_journal WHERE date >= ? AND date <= ?', [from, to]);
+}
+
+export async function setSleepJournalFactor(date: string, factor: SleepFactor, value: boolean) {
+  const db = await getDb();
+  await db.runAsync('INSERT OR IGNORE INTO sleep_journal (date) VALUES (?)', [date]);
+  await db.runAsync(`UPDATE sleep_journal SET ${factor} = ? WHERE date = ?`, [value ? 1 : 0, date]);
+}
+
+/** Calories du dîner par jour, pour repérer les dîners copieux. */
+export async function getDinnerCalories(from: string, to: string): Promise<Record<string, number>> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ date: string; kcal: number }>(
+    "SELECT date, SUM(calories) AS kcal FROM nutrition_logs WHERE date >= ? AND date <= ? AND meal_type = 'Dîner' GROUP BY date",
+    [from, to]
+  );
+  const out: Record<string, number> = {};
+  for (const r of rows) out[r.date] = r.kcal ?? 0;
+  return out;
+}
+
+/** Minutes d'entraînement par jour (séances FitTracker estimées + activités de la montre). */
+export async function getTrainingMinutes(from: string, to: string): Promise<Record<string, number>> {
+  const db = await getDb();
+  const out: Record<string, number> = {};
+  const acts = await db.getAllAsync<{ date: string; m: number }>(
+    'SELECT date, SUM(duration_min) AS m FROM health_activities WHERE date >= ? AND date <= ? GROUP BY date',
+    [from, to]
+  );
+  for (const a of acts) out[a.date] = (out[a.date] ?? 0) + (a.m ?? 0);
+  const ws = await db.getAllAsync<{ date: string; sets: number; dur: number }>(
+    `SELECT w.date AS date, COUNT(s.id) AS sets, COALESCE(SUM(s.duration_minutes), 0) AS dur
+     FROM workouts w LEFT JOIN workout_sets s ON s.workout_id = w.id
+     WHERE substr(w.date, 1, 10) >= ? AND substr(w.date, 1, 10) <= ? GROUP BY w.id`,
+    [from, to]
+  );
+  // Une série de musculation ≈ 2,5 min (effort + repos) ; le cardio a sa propre durée.
+  for (const w of ws) {
+    const d = w.date.slice(0, 10);
+    out[d] = (out[d] ?? 0) + Math.max(w.dur, w.sets * 2.5);
+  }
+  return out;
 }

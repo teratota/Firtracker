@@ -590,6 +590,46 @@ def s_sorties():
     raw_shot('03l-sorties-liste')
 
 
+def s_sommeil():
+    """Suivi du sommeil : tuile d'accueil, écran détaillé, saisie manuelle de 2 nuits, journal, rappel."""
+    reset()
+    tab('Accueil')
+    tap('Ouvrir le suivi du sommeil', scroll=4, wait=3)
+    shot('60-sommeil-vide')
+    for chip in (None, 'Nuit d’avant'):
+        swipe_top()
+        tap('Ajouter une nuit à la main', scroll=14, wait=1.5)
+        if chip:
+            tap(chip, wait=1)
+            tap('Coucher moins', wait=0.5)
+            tap('Coucher moins', wait=0.5)
+        tap('Enregistrer la nuit', scroll=2, wait=2.5)
+    swipe_top()
+    time.sleep(1)
+    shot('61-sommeil-nuit')
+    swipe_up(0.6)
+    shot('62-sommeil-historique')
+    try:
+        tap('Rappel du coucher', pick='last', scroll=3, wait=2)
+        dismiss_system_dialogs()
+        time.sleep(1)
+    except Exception as e:
+        print('(rappel :', e, ')')
+    shot('63-sommeil-objectif')
+    try:
+        tap('Café après 16 h', scroll=3, wait=1)
+        tap('Écrans au lit', wait=1)
+    except Exception as e:
+        print('(journal :', e, ')')
+    shot('64-sommeil-journal')
+    swipe_up(0.7)
+    shot('65-sommeil-bas')
+    swipe_top()
+    tap("Retour à l'accueil", wait=3)
+    swipe_up(0.35)
+    shot('66-accueil-sommeil')
+
+
 def s_flip():
     """Simule l'écran externe du Z Flip (≈ 948 × 1048 px, densité 2,4)."""
     reset()
@@ -619,6 +659,7 @@ def s_flip():
 step('accueil', s_accueil)
 step('entrainement', s_entrainement)
 step('sorties', s_sorties)
+step('sommeil', s_sommeil)
 step('nutrition', s_nutrition)
 step('photo', s_photo)
 step('etiquette', s_label)

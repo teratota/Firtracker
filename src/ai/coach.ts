@@ -10,6 +10,7 @@ import {
 } from '../db/database';
 import { activityTitle } from '../health/activities';
 import type { NewWorkoutSet, WorkoutCategory } from '../types';
+import { sleepContextLines } from '../sleep/sleep';
 import { todayISO } from '../utils/format';
 
 /* ------------------------------ Contexte utilisateur ------------------------------ */
@@ -62,6 +63,7 @@ export async function buildContext(): Promise<string> {
         `- ${a.date} ${activityTitle(a)} ${Math.round(a.duration_min)} min${a.distance_km ? `, ${a.distance_km} km` : ''}${a.calories ? `, ${a.calories} kcal` : ''}`
       );
   }
+  lines.push(...(await sleepContextLines()));
   if (steps.length) lines.push(`Pas des derniers jours : ${steps.map((s) => `${s.date.slice(5)} ${s.steps}`).join(', ')}.`);
   if (logged.length)
     lines.push(`Alimentation (moyenne sur ${logged.length} jours notés) : ${avg('calories')} kcal, ${avg('protein_g')} g protéines.`);
@@ -70,7 +72,8 @@ export async function buildContext(): Promise<string> {
 
 const SYSTEM_BASE = `Tu es le coach sportif de l'appli FitTracker. Tu tutoies, tu réponds en français, de façon concrète, motivante et brève (sur mobile).
 Règles : sécurité d'abord (échauffement, progressivité, technique) ; tu n'es pas médecin : en cas de douleur, blessure, maladie ou grossesse, conseille d'en parler à un professionnel de santé et adapte prudemment.
-Tu t'appuies sur les données de l'utilisateur ci-dessous (séances, activités de la montre, pas, alimentation) pour personnaliser : charges et volumes réalistes par rapport à ce qu'il a déjà fait, récupération entre les groupes musculaires, équilibre de la semaine.`;
+Tu t'appuies sur les données de l'utilisateur ci-dessous (séances, activités de la montre, pas, alimentation, sommeil) pour personnaliser : charges et volumes réalistes par rapport à ce qu'il a déjà fait, récupération entre les groupes musculaires, équilibre de la semaine.
+Tiens compte du sommeil et de l'indice de récupération : après une nuit courte ou une récupération faible, propose une séance plus légère (volume et intensité réduits, mobilité) ou décale l'effort intense ; quand la récupération est au top, tu peux pousser davantage.`;
 
 /* --------------------------------- Séances (outil) --------------------------------- */
 

@@ -20,13 +20,17 @@ const TEMPO: Record<Mood, [number, number, number, number]> = {
   content: [280, 160, 300, 260],
   bof: [620, 260, 620, 200],
   beurk: [80, 0, 80, 0],
+  fatigue: [900, 500, 900, 400],
+  dodo: [1400, 300, 1400, 300],
 };
-const CYCLES: Record<Mood, number> = { joie: 6, content: 3, bof: 3, beurk: 10 };
+const CYCLES: Record<Mood, number> = { joie: 6, content: 3, bof: 3, beurk: 10, fatigue: 3, dodo: 4 };
 const FX: Record<Mood, string[]> = {
   joie: ['💚', '✨', '⭐'],
   content: ['👍'],
   bof: ['🤔'],
   beurk: ['🤢', '💦'],
+  fatigue: ['🥱'],
+  dodo: ['💤', '🌙', '⭐'],
 };
 
 /**
@@ -129,13 +133,30 @@ export default function MascotReaction({ mascot, mood, size: s, color, cycles }:
         breathe,
       ];
       break;
+    case 'fatigue': // bâillement : s'affaisse lentement, tête qui tombe
+      origin = '50% 95%';
+      transform = [
+        { scaleY: p.interpolate({ inputRange: [0, 1], outputRange: [1, 0.93] }) },
+        { rotate: p.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '7deg'] }) },
+        { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [0, 0.02 * s] }) },
+        breathe,
+      ];
+      break;
+    case 'dodo': // balancement lent, comme bercé
+      origin = '50% 90%';
+      transform = [
+        { rotate: signed.interpolate({ inputRange: [-1, 0, 1], outputRange: ['-5deg', '0deg', '5deg'] }) },
+        { scale: p.interpolate({ inputRange: [0, 1], outputRange: [1, 0.97] }) },
+        breathe,
+      ];
+      break;
   }
 
   const emojis = FX[mood];
   return (
     <View style={{ width: s, height: s * 1.06 }}>
       <Animated.View
-        style={{ width: s, height: s, transformOrigin: origin, transform, opacity: mood === 'beurk' ? 0.96 : 1 }}
+        style={{ width: s, height: s, transformOrigin: origin, transform, opacity: mood === 'beurk' ? 0.96 : mood === 'dodo' ? 0.9 : 1 }}
       >
         {xml ? <Drawing xml={xml} size={s} /> : <Mascot color={color} size={s} maxReps={0} />}
       </Animated.View>

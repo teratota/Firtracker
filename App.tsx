@@ -10,6 +10,7 @@ import DashboardScreen from './src/screens/DashboardScreen';
 import WorkoutsScreen from './src/screens/WorkoutsScreen';
 import NutritionScreen from './src/screens/NutritionScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
+import SleepScreen from './src/screens/SleepScreen';
 import MealsScreen from './src/screens/MealsScreen';
 import { Button } from './src/components/ui';
 import { colors, isLight, readSplashEnabled } from './src/theme';
@@ -23,6 +24,7 @@ type TabParamList = {
   Nutrition: { scan?: number } | undefined;
   Shopping: undefined;
   Settings: undefined;
+  Sleep: undefined;
 };
 
 const Tab = createBottomTabNavigator<TabParamList>();
@@ -51,6 +53,7 @@ const TAB_ICONS: Record<keyof TabParamList, { on: IconName; off: IconName }> = {
   Nutrition: { on: 'nutrition', off: 'nutrition-outline' },
   Shopping: { on: 'restaurant', off: 'restaurant-outline' },
   Settings: { on: 'settings', off: 'settings-outline' },
+  Sleep: { on: 'moon', off: 'moon-outline' },
 };
 
 export default function App() {
@@ -123,6 +126,7 @@ export default function App() {
           <Tab.Screen name="Nutrition" component={NutritionScreen} options={{ title: 'Nutrition' }} />
           <Tab.Screen name="Shopping" component={MealsScreen} options={{ title: 'Repas' }} />
           <Tab.Screen name="Settings" component={SettingsScreen} options={{ title: 'Réglages' }} />
+          <Tab.Screen name="Sleep" component={SleepScreen} options={{ title: 'Sommeil' }} />
         </Tab.Navigator>
       </NavigationContainer>
       ) : (

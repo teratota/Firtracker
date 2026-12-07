@@ -3,7 +3,9 @@ import MascotBubble from '../components/MascotBubble';
 import { coachMessage } from '../mascots/reactions';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import SleepCard from '../components/SleepCard';
+import { bedtimeFor, loadSleepOverview, SleepOverview, syncSleep } from '../sleep/sleep';
 import {
   getHealthActivitiesByDate,
   getNutritionLogs,
@@ -49,6 +51,8 @@ export default function DashboardScreen() {
 
   const [logs, setLogs] = useState<NutritionLog[]>([]);
   const [pastSteps, setPastSteps] = useState<number | null>(null);
+  const [sleep, setSleep] = useState<SleepOverview | null>(null);
+  const navigation = useNavigation<any>();
   const isToday = date === todayISO();
 
   const load = useCallback(async (day: string) => {
@@ -63,6 +67,14 @@ export default function DashboardScreen() {
     setWorkouts(w);
     setLogs(l);
     setActivities(await getHealthActivitiesByDate(day));
+    loadSleepOverview(todayISO(), 30)
+      .then(setSleep)
+      .catch(() => undefined);
+    syncSleep(35)
+      .then(async (r) => {
+        if (r.status === 'ok') setSleep(await loadSleepOverview(todayISO(), 30));
+      })
+      .catch(() => undefined);
     if (day !== todayISO()) {
       // Jour passé : pas depuis Health Connect (plus précis), sinon ceux gardés en base.
       setPastSteps(await getSteps(day).catch(() => 0));
@@ -115,6 +127,11 @@ export default function DashboardScreen() {
     sets: totalSets,
     sessions: sessionsCount,
     burned,
+    sleepMin: sleep?.days[sleep.days.length - 1]?.night?.duration_min ?? null,
+    sleepScore: sleep?.days[sleep.days.length - 1]?.score ?? null,
+    sleepGoal: sleep?.prefs.goalMin,
+    bedtimeMin: sleep ? bedtimeFor(sleep.prefs) : undefined,
+    dinnerKcal: Math.round(logs.filter((l) => l.meal_type === 'Dîner').reduce((t, l) => t + l.calories, 0)),
   });
 
   return (
@@ -168,6 +185,9 @@ export default function DashboardScreen() {
           </View>
         </View>
       </Card>
+
+      <SectionTitle>Sommeil</SectionTitle>
+      <SleepCard overview={sleep} date={date} onOpen={() => navigation.navigate('Sleep')} />
 
       <SectionTitle>Pas</SectionTitle>
       {isToday ? (

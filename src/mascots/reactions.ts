@@ -1,7 +1,7 @@
 /** Humeurs de la mascotte et ses répliques. */
-export type Mood = 'joie' | 'content' | 'bof' | 'beurk';
+export type Mood = 'joie' | 'content' | 'bof' | 'beurk' | 'fatigue' | 'dodo';
 
-export const MOOD_EMOJI: Record<Mood, string> = { joie: '🤩', content: '👍', bof: '🤔', beurk: '🤢' };
+export const MOOD_EMOJI: Record<Mood, string> = { joie: '🤩', content: '👍', bof: '🤔', beurk: '🤢', fatigue: '🥱', dodo: '😴' };
 
 /** Petit hachage stable : la même réplique pour le même produit (pas de changement à chaque rendu). */
 const pick = <T,>(list: T[], seed: string) => {
@@ -10,11 +10,11 @@ const pick = <T,>(list: T[], seed: string) => {
   return list[Math.abs(h) % list.length];
 };
 
-export function moodForScore(score: number): Mood {
+export function moodForScore(score: number): 'joie' | 'content' | 'bof' | 'beurk' {
   return score >= 75 ? 'joie' : score >= 50 ? 'content' : score >= 25 ? 'bof' : 'beurk';
 }
 
-const SCAN_LINES: Record<Mood, string[]> = {
+const SCAN_LINES: Record<'joie' | 'content' | 'bof' | 'beurk', string[]> = {
   joie: [
     'Excellent choix ! Du carburant de champion 💪',
     'Ça, c’est validé par le coach ! 🏆',
@@ -62,12 +62,40 @@ export interface CoachContext {
   sets: number;
   sessions: number;
   burned: number;
+  /** Dernière nuit (minutes de sommeil) et score, si connus. */
+  sleepMin?: number | null;
+  sleepScore?: number | null;
+  sleepGoal?: number;
+  /** Heure du coucher conseillée (minutes depuis minuit, peut être négative = avant minuit). */
+  bedtimeMin?: number;
+  /** Calories du dîner déjà noté. */
+  dinnerKcal?: number;
 }
+
+const fmtH = (m: number) => `${Math.floor(m / 60)} h ${String(Math.round(m % 60)).padStart(2, '0')}`;
 
 /** Message du coach sur l'écran d'accueil. */
 export function coachMessage(c: CoachContext): { mood: Mood; text: string } {
   const greet = c.hour < 5 ? 'Encore debout ?' : c.hour < 12 ? 'Bonjour !' : c.hour < 18 ? 'Salut !' : 'Bonsoir !';
   const seed = `${new Date().toDateString()}-${c.sessions}`;
+  const nowMin = c.hour * 60 + new Date().getMinutes();
+  // Soir : bientôt l'heure du coucher.
+  if (c.bedtimeMin !== undefined) {
+    const bed = ((c.bedtimeMin % 1440) + 1440) % 1440;
+    const until = (bed - nowMin + 1440) % 1440;
+    if (until <= 45 || (c.hour < 4 && until > 1200))
+      return { mood: 'dodo', text: `${greet} Bientôt l’heure de dormir (coucher conseillé à ${Math.floor(bed / 60)}h${String(bed % 60).padStart(2, '0')}) 😴` };
+  }
+  if (c.hour >= 20 && (c.dinnerKcal ?? 0) > 900)
+    return { mood: 'bof', text: `${greet} Dîner copieux ce soir (${c.dinnerKcal} kcal) : ça peut gêner ton sommeil, prends le temps de digérer 🌙` };
+  // Matin : réaction à la nuit.
+  if (c.hour < 12 && c.sessions === 0 && c.sleepMin != null && c.sleepMin > 0) {
+    const goal = c.sleepGoal ?? 450;
+    if (c.sleepMin < goal - 90 || (c.sleepScore ?? 100) < 50)
+      return { mood: 'fatigue', text: `${greet} Courte nuit (${fmtH(c.sleepMin)})… On y va doucement aujourd’hui, séance légère ? 🥱` };
+    if ((c.sleepScore ?? 0) >= 85)
+      return { mood: 'joie', text: `${greet} Super nuit (${fmtH(c.sleepMin)}, score ${c.sleepScore}) ! Tu es en pleine forme 🔋` };
+  }
   if (c.target > 0 && c.consumed > c.target * 1.1)
     return { mood: 'bof', text: `${greet} On a dépassé l’objectif calorique aujourd’hui… Une petite marche ? 🚶` };
   if (c.sessions > 0)
