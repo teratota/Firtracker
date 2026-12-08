@@ -117,7 +117,7 @@ export default function RunScreen() {
     } else go('background');
   };
 
-  if (!checked) return <Screen title="Sortie GPS" />;
+  if (!checked) return <Screen title="Sortie GPS">{null}</Screen>;
   if (state)
     return (
       <LiveRun

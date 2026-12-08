@@ -159,13 +159,23 @@ def swipe_left_at(y):
     time.sleep(1)
 
 
+def relaunch():
+    """L'appli n'est plus au premier plan (dialogue système, lanceur figé) : on la relance."""
+    dismiss_system_dialogs()
+    adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1', check=False)
+    time.sleep(10)
+    dismiss_system_dialogs()
+
+
 def reset():
     """Ferme une éventuelle fenêtre (modale, clavier) jusqu'à retrouver la barre d'onglets."""
-    for _ in range(3):
-        if find(r'^Réglages(\s|,|$)', 'last'):
-            return
-        adb('shell', 'input', 'keyevent', '4')
-        time.sleep(1.5)
+    for attempt in range(2):
+        for _ in range(3):
+            if find(r'^Réglages(\s|,|$)', 'last'):
+                return
+            adb('shell', 'input', 'keyevent', '4')
+            time.sleep(1.5)
+        relaunch()
 
 
 def type_text(t):
@@ -227,6 +237,11 @@ adb('install', '-r', '-g', APK)
 adb('shell', 'settings', 'put', 'global', 'window_animation_scale', '0')
 adb('shell', 'settings', 'put', 'global', 'transition_animation_scale', '0')
 adb('shell', 'settings', 'put', 'global', 'animator_duration_scale', '0')
+time.sleep(5)
+try:
+    dismiss_system_dialogs()
+except Exception:
+    pass
 adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
 # Animation de démarrage (mascotte) : deux images pendant les ~3 premières secondes.
 # Capture brute (sans uiautomator, qui attend la fin des animations).

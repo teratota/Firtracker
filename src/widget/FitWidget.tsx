@@ -17,7 +17,8 @@ export interface WidgetData {
   dark: boolean;
 }
 
-const C = (dark: boolean) => ({
+type Hex = `#${string}`;
+const C = (dark: boolean): Record<'bg' | 'card' | 'text' | 'muted' | 'green' | 'cyan' | 'water', Hex> => ({
   bg: dark ? '#14171c' : '#ffffff',
   card: dark ? '#1f242c' : '#eef2f6',
   text: dark ? '#ffffff' : '#0b1f44',
@@ -27,7 +28,7 @@ const C = (dark: boolean) => ({
   water: '#38bdf8',
 });
 
-function Tile({ value, label, color, c }: { value: string; label: string; color: string; c: ReturnType<typeof C> }) {
+function Tile({ value, label, color, c }: { value: string; label: string; color: Hex; c: ReturnType<typeof C> }) {
   return (
     <FlexWidget
       style={{ flex: 1, backgroundColor: c.card, borderRadius: 14, padding: 8, marginHorizontal: 3, justifyContent: 'center' }}

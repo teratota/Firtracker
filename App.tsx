@@ -108,9 +108,9 @@ export default function App() {
   }, [boot]);
 
   // Lien du widget (fittracker://scan) : ouvre directement le scanner.
-  const handleUrl = useCallback((url: string | null) => {
+  const handleUrl = useCallback((url: string | null | undefined) => {
     if (!url || !navRef.isReady()) return;
-    if (url.includes('scan')) navRef.navigate('Nutrition' as never, { scan: Date.now() } as never);
+    if (url.includes('scan')) (navRef as any).navigate('Nutrition', { scan: Date.now() });
   }, []);
   const onNavReady = useCallback(() => {
     Linking.getInitialURL().then(handleUrl).catch(() => undefined);
