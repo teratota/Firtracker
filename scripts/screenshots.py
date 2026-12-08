@@ -125,13 +125,18 @@ def find(pattern, pick='first'):
 
 def tap(pattern, pick='first', scroll=0, wait=1.5):
     dismiss_system_dialogs()
-    for i in range(scroll + 1):
-        n = find(pattern, pick)
-        if n:
-            adb('shell', 'input', 'tap', str(n[1]), str(n[2]))
-            time.sleep(wait)
-            return True
-        swipe_up()
+    # Les écrans sont longs : si l'élément n'apparaît pas en descendant, on repart du haut.
+    for rnd in range(2 if scroll else 1):
+        if rnd:
+            swipe_top()
+        for i in range(scroll + 1):
+            n = find(pattern, pick)
+            if n:
+                adb('shell', 'input', 'tap', str(n[1]), str(n[2]))
+                time.sleep(wait)
+                return True
+            if i < scroll:
+                swipe_up()
     raise RuntimeError(f'introuvable : {pattern}')
 
 
@@ -148,7 +153,7 @@ def swipe_up(fraction=0.5):
 
 def swipe_top():
     w, h = size()
-    for _ in range(4):
+    for _ in range(8):
         adb('shell', 'input', 'swipe', str(w // 2), str(int(h * 0.3)), str(w // 2), str(int(h * 0.85)), '250')
     time.sleep(1)
 
