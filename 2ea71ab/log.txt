@@ -13,8 +13,10 @@ OK  03i-sortie-trace
 OK  03j-sortie-boucle
 OK  03k-sortie-velo
 OK  03l-sorties-liste
-ERR sommeil: introuvable : Ouvrir le suivi du sommeil
-ERR nouveautes: introuvable : Ajouter un verre d'eau
+OK  60-sommeil-vide
+ERR sommeil: introuvable : Coucher moins
+OK  70-accueil-eau-motivation
+ERR nouveautes: introuvable : Ouvrir la motivation
 OK  08-nutrition
 OK  09-recherche-aliments
 (brocoli non ajouté : introuvable : ^Brocoli, cuit)
