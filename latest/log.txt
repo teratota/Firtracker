@@ -14,7 +14,12 @@ OK  03j-sortie-boucle
 OK  03k-sortie-velo
 OK  03l-sorties-liste
 OK  60-sommeil-vide
-ERR sommeil: introuvable : Coucher moins
+OK  61-sommeil-nuit
+OK  62-sommeil-historique
+OK  63-sommeil-objectif
+OK  64-sommeil-journal
+OK  65-sommeil-bas
+OK  66-accueil-sommeil
 OK  70-accueil-eau-motivation
 OK  71-motivation
 OK  72-badges
@@ -22,11 +27,7 @@ OK  73-poids
 OK  74-records
 OK  75-mobilite
 OK  76-mobilite-lecture
-OK  77-sortie-gps
-(matériel : introuvable : ^Barre de traction)
-OK  78-jeune
-OK  79-recettes-ia
-OK  80-sauvegarde
+ERR nouveautes: introuvable : ^Séances(\s|,|$)
 OK  08-nutrition
 OK  09-recherche-aliments
 (brocoli non ajouté : introuvable : ^Brocoli, cuit)
@@ -51,8 +52,7 @@ OK  20-etiquette2-texte-lu
 OK  20-etiquette2-ocr.json (3 morceaux)
 OK  35-scan-camera
 OK  35b-recherche-nom
-OK  35c-recherche-mieux-notes
-OK  35d-recherche-fiche
+(recherche par nom : introuvable : ^Mieux notés$)
 OK  36a-reaction-nutella
 OK  36-produit-nutella
 OK  37-produit-details
@@ -82,3 +82,4 @@ OK  31-theme-demarrage
 OK  32-theme-clair-accueil
 OK  33-theme-clair-repas
 OK  34-theme-clair-nutrition
+ATTENTION : 18 lignes d'erreur dans logcat (voir crash-log.txt)
