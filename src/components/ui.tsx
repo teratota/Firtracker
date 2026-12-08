@@ -354,4 +354,35 @@ export const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   muted: { color: colors.textMuted, fontSize: 13 },
   text: { color: colors.text, fontSize: 15 },
+  linkTiles: { flexDirection: 'row', gap: 8, marginBottom: spacing.md },
+  linkTile: { flex: 1, backgroundColor: colors.card, borderRadius: radius.lg, padding: 12, minHeight: 104 },
+  linkEmoji: { fontSize: 26 },
+  linkTitle: { color: colors.text, fontWeight: '800', fontSize: 14, marginTop: 4 },
+  linkSub: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
 });
+
+/* ------------------------------ LinkTiles ------------------------------ */
+
+/** Rangée de raccourcis (emoji + titre + sous-titre) vers d'autres écrans. */
+export function LinkTiles({ items }: { items: { emoji: string; title: string; sub: string; onPress: () => void }[] }) {
+  return (
+    <View style={styles.linkTiles}>
+      {items.map((it) => (
+        <Pressable
+          key={it.title}
+          onPress={it.onPress}
+          accessibilityLabel={it.title}
+          style={({ pressed }) => [styles.linkTile, { opacity: pressed ? 0.8 : 1 }]}
+        >
+          <Text style={styles.linkEmoji}>{it.emoji}</Text>
+          <Text style={styles.linkTitle} numberOfLines={2}>
+            {it.title}
+          </Text>
+          <Text style={styles.linkSub} numberOfLines={2}>
+            {it.sub}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}

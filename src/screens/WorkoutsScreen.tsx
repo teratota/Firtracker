@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { celebrate } from '../components/MascotCelebration';
 import { workoutLine } from '../mascots/reactions';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   addRoutine,
@@ -23,6 +23,7 @@ import WorkoutGenerator from '../components/WorkoutGenerator';
 import GuidedSession from '../components/GuidedSession';
 import CoachSheet from '../components/CoachSheet';
 import PlannedRoutes from '../components/PlannedRoutes';
+import { achievementsAfterWorkout } from '../motivation/achievements';
 import { AiSession, sessionToSets } from '../ai/coach';
 import ExerciseGuideSheet from '../components/ExerciseGuideSheet';
 import MusclesSummary from '../components/MusclesSummary';
@@ -33,7 +34,7 @@ import { syncActivities } from '../health/activities';
 import type { ActivitiesSync } from '../health/activities';
 import { HealthStatus, installHealthConnect, requestStepsAccess } from '../health/steps';
 import WorkoutCard, { CATEGORY_COLORS } from '../components/WorkoutCard';
-import { Button, Card, Chip, EmptyText, Field, Screen, SectionTitle } from '../components/ui';
+import { LinkTiles, Button, Card, Chip, EmptyText, Field, Screen, SectionTitle } from '../components/ui';
 import { colors, radius, spacing } from '../theme';
 import {
   HealthActivity,
@@ -104,6 +105,7 @@ function toDraft(s: NewWorkoutSet): DraftSet {
 }
 
 export default function WorkoutsScreen() {
+  const navigation = useNavigation<any>();
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<WorkoutCategory>('Musculation');
   const [notes, setNotes] = useState('');
@@ -313,7 +315,7 @@ export default function WorkoutsScreen() {
     if (!built) return;
     setSaving(true);
     try {
-      await saveWorkout(
+      const workoutId = await saveWorkout(
         {
           title: title.trim() || 'Séance guidée',
           category,
@@ -326,10 +328,15 @@ export default function WorkoutsScreen() {
       resetForm();
       await load();
       const kcal = Math.round(estimateWorkoutKcal(built, calorieParams));
+      const extra = await achievementsAfterWorkout(workoutId);
       celebrate({
         mood: 'joie',
-        title: workoutLine(String(Date.now())),
-        text: `${built.length} série${built.length > 1 ? 's' : ''} enregistrée${built.length > 1 ? 's' : ''} · ≈ ${kcal} kcal brûlées`,
+        title: extra.title ?? workoutLine(String(Date.now())),
+        text: [
+          `${built.length} série${built.length > 1 ? 's' : ''} enregistrée${built.length > 1 ? 's' : ''} · ≈ ${kcal} kcal brûlées`,
+          ...extra.lines,
+        ].join('\n'),
+        duration: extra.lines.length ? 5000 : undefined,
       });
     } catch (e) {
       Alert.alert('Erreur', `Impossible d'enregistrer la séance.\n${String(e)}`);
@@ -392,6 +399,14 @@ export default function WorkoutsScreen() {
 
   return (
     <Screen title="Entraînement" header={<RestTimer />}>
+      <LinkTiles
+        items={[
+          { emoji: '🏆', title: 'Records', sub: 'Progression et volume', onPress: () => navigation.navigate('Progress') },
+          { emoji: '📡', title: 'Sortie GPS', sub: 'Course, vélo en direct', onPress: () => navigation.navigate('Run') },
+          { emoji: '🧘', title: 'Échauffement', sub: 'Étirements guidés', onPress: () => navigation.navigate('Mobility') },
+        ]}
+      />
+
       {/* Routines en 1 clic */}
       <SectionTitle right={<Text style={styles.hint}>Appui long = supprimer</Text>}>Routines en 1 clic</SectionTitle>
       {routines.length === 0 ? (

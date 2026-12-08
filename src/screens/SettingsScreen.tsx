@@ -13,6 +13,7 @@ import {
 } from '../db/database';
 import { Button, Card, Field, Screen, SectionTitle } from '../components/ui';
 import AppearanceSettings from '../components/AppearanceSettings';
+import BackupSection from '../components/BackupSection';
 import { colors, spacing } from '../theme';
 import type { AppStats } from '../types';
 import { numToInput, parseDecimal, todayISO } from '../utils/format';
@@ -238,11 +239,13 @@ export default function SettingsScreen() {
         <Button label="Ouvrir Health Connect" variant="secondary" onPress={openHealthConnect} />
       </Card>
 
-      <SectionTitle>Export / Sauvegarde</SectionTitle>
+      <BackupSection />
+
+      <SectionTitle>Export brut</SectionTitle>
       <Card>
         <Text style={styles.text}>
-          Tes données sont stockées uniquement sur ce téléphone. Exporte-les régulièrement (Drive, mail, ordinateur…)
-          avant de réinstaller ou de mettre à jour l'APK.
+          Fichiers bruts pour un ordinateur (base SQLite ou JSON lisible). Pour changer de téléphone, utilise plutôt
+          « Sauvegarder maintenant » ci-dessus.
         </Text>
         {stats ? (
           <Text style={styles.stats}>
@@ -265,7 +268,7 @@ export default function SettingsScreen() {
         />
       </Card>
 
-      <Text style={styles.footer}>FitTracker 1.21.1 · 100 % hors-ligne · SQLite (WAL)</Text>
+      <Text style={styles.footer}>FitTracker 1.22.0 · 100 % hors-ligne · SQLite (WAL)</Text>
     </Screen>
   );
 }

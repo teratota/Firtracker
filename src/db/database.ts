@@ -16,7 +16,7 @@ import type {
 } from '../types';
 
 export const DB_NAME = 'fittracker.db';
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 export const DEFAULT_TARGET_STEPS = 8000;
 export const DEFAULT_BODY_WEIGHT = 75;
 export const DEFAULT_REST_SECONDS = 90;
@@ -167,6 +167,80 @@ CREATE TABLE IF NOT EXISTS sleep_journal (
   screens INTEGER NOT NULL DEFAULT 0,
   stress INTEGER NOT NULL DEFAULT 0,
   late_dinner INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS body_measures (
+  date TEXT PRIMARY KEY,
+  weight_kg REAL,
+  body_fat REAL,
+  waist_cm REAL,
+  hips_cm REAL,
+  chest_cm REAL,
+  arm_cm REAL,
+  thigh_cm REAL,
+  source TEXT NOT NULL DEFAULT 'manuel'
+);
+
+CREATE TABLE IF NOT EXISTS progress_photos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  date TEXT NOT NULL,
+  file TEXT NOT NULL,
+  pose TEXT NOT NULL DEFAULT 'face',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS water_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  date TEXT NOT NULL,
+  ml INTEGER NOT NULL,
+  at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_water_date ON water_logs(date);
+
+CREATE TABLE IF NOT EXISTS badges (
+  id TEXT PRIMARY KEY,
+  unlocked_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS recorded_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  workout_id INTEGER,
+  route_id INTEGER,
+  activity TEXT NOT NULL,
+  date TEXT NOT NULL,
+  start_time TEXT NOT NULL,
+  duration_s REAL NOT NULL,
+  distance_km REAL NOT NULL,
+  elevation_m REAL,
+  track_json TEXT NOT NULL,
+  splits_json TEXT
+);
+
+CREATE TABLE IF NOT EXISTS live_points (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  t REAL NOT NULL,
+  lat REAL NOT NULL,
+  lon REAL NOT NULL,
+  alt REAL,
+  acc REAL
+);
+
+CREATE TABLE IF NOT EXISTS kv_widget (
+  key TEXT PRIMARY KEY,
+  value TEXT
+);
+
+CREATE TABLE IF NOT EXISTS fasts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  start_time TEXT NOT NULL,
+  end_time TEXT,
+  target_h REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS ai_reports (
+  week TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL,
+  content_json TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS scanned_products (

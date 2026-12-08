@@ -2,13 +2,13 @@
   "expo": {
     "name": "FitTracker",
     "slug": "fittracker",
-    "version": "1.21.1",
+    "version": "1.22.0",
     "orientation": "portrait",
     "icon": "./assets/brand/icon.png",
     "backgroundColor": "#0f172a",
     "android": {
       "package": "com.fittracker.app",
-      "versionCode": 29,
+      "versionCode": 30,
       "adaptiveIcon": {
         "foregroundImage": "./assets/brand/adaptive-icon.png",
         "backgroundColor": "#082042"
@@ -26,7 +26,13 @@
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.health.READ_SLEEP",
         "android.permission.POST_NOTIFICATIONS",
-        "android.permission.SCHEDULE_EXACT_ALARM"
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.health.READ_WEIGHT",
+        "android.permission.health.READ_BODY_FAT",
+        "android.permission.health.READ_HYDRATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_LOCATION"
       ],
       "edgeToEdgeEnabled": true
     },
@@ -60,7 +66,10 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "FitTracker utilise ta position pour centrer la carte quand tu planifies une sortie."
+          "locationWhenInUsePermission": "FitTracker utilise ta position pour centrer la carte quand tu planifies une sortie.",
+          "locationAlwaysAndWhenInUsePermission": "FitTracker enregistre ton parcours GPS pendant une sortie, même écran éteint.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
         }
       ],
       [
@@ -69,7 +78,26 @@
           "icon": "./assets/brand/notification-icon.png",
           "color": "#19C3F0"
         }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "FitTracker",
+              "label": "FitTracker",
+              "description": "Pas, calories restantes, sommeil, eau et scanner",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "previewImage": "./assets/brand/widget-preview.png",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
       ]
-    ]
+    ],
+    "scheme": "fittracker"
   }
 }

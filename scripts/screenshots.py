@@ -630,6 +630,61 @@ def s_sommeil():
     shot('66-accueil-sommeil')
 
 
+def s_nouveautes():
+    """Eau, motivation, poids, records, mobilité, GPS, jeûne, recettes, sauvegarde."""
+    reset()
+    tab('Accueil')
+    for _ in range(2):
+        tap("Ajouter un verre d'eau", scroll=4, wait=1.5)
+    shot('70-accueil-eau-motivation')
+    tap('Ouvrir la motivation', scroll=3, wait=3)
+    shot('71-motivation')
+    swipe_up(0.6)
+    shot('72-badges')
+    tab('Accueil')
+    tap('Ouvrir poids et silhouette', scroll=8, wait=3)
+    tap('Poids du jour', wait=1)
+    type_text('78.4')
+    hide_keyboard()
+    tap('^Enregistrer$', wait=3)
+    shot('73-poids')
+    tab('Séances')
+    swipe_top()
+    tap('^Records$', scroll=3, wait=3)
+    shot('74-records')
+    tab('Séances')
+    swipe_top()
+    tap('^Échauffement$', scroll=3, wait=2)
+    shot('75-mobilite')
+    tap('Routine Échauffement complet', wait=4)
+    raw_shot('76-mobilite-lecture')
+    try:
+        tap('Arrêter la routine', scroll=2, wait=2)
+    except Exception:
+        pass
+    tab('Séances')
+    swipe_top()
+    tap('^Sortie GPS$', scroll=3, wait=3)
+    shot('77-sortie-gps')
+    tab('Nutrition')
+    swipe_top()
+    tap('^Jeûne$', scroll=3, wait=2)
+    tap('Démarrer un jeûne', scroll=2, wait=3)
+    dismiss_system_dialogs()
+    shot('78-jeune')
+    tab('Nutrition')
+    swipe_top()
+    tap('^Recettes IA$', scroll=3, wait=3)
+    shot('79-recettes-ia')
+    tab('Accueil')
+    tap('Réglages', pick='first', wait=3)
+    for _ in range(8):
+        if find('Restaurer une sauvegarde'):
+            break
+        swipe_up(0.5)
+    shot('80-sauvegarde')
+
+
 def s_flip():
     """Simule l'écran externe du Z Flip (≈ 948 × 1048 px, densité 2,4)."""
     reset()
@@ -660,6 +715,7 @@ step('accueil', s_accueil)
 step('entrainement', s_entrainement)
 step('sorties', s_sorties)
 step('sommeil', s_sommeil)
+step('nouveautes', s_nouveautes)
 step('nutrition', s_nutrition)
 step('photo', s_photo)
 step('etiquette', s_label)

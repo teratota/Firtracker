@@ -36,6 +36,9 @@ const READ_TYPES = [
   'TotalCaloriesBurned',
   'HeartRate',
   'SleepSession',
+  'Weight',
+  'BodyFat',
+  'Hydration',
 ] as const;
 
 export type HealthReadType = (typeof READ_TYPES)[number];

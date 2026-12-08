@@ -3,7 +3,7 @@ import { Alert, Image, Pressable, StyleSheet, Switch, Text, View } from 'react-n
 import { reloadAppAsync } from 'expo';
 import { Ionicons } from '@expo/vector-icons';
 import MascotView from './MascotView';
-import { MASCOTS, MOVE_LABEL, RANDOM, mascotById, readMascotPref, saveMascotPref } from '../mascots';
+import { MASCOTS, MOVE_LABEL, RANDOM, badgesNeeded, isMascotUnlocked, mascotById, readMascotPref, saveMascotPref } from '../mascots';
 import { Button, Card, SectionTitle } from './ui';
 import {
   ACCENTS,
@@ -76,18 +76,27 @@ export default function AppearanceSettings() {
         <View style={styles.mascots}>
           {MASCOTS.map((m) => {
             const on = mascotPref === m.id;
+            const unlocked = isMascotUnlocked(m.id);
             return (
               <Pressable
                 key={m.id}
-                onPress={() => pickMascot(m.id)}
-                accessibilityLabel={`Mascotte ${m.name}`}
+                onPress={() =>
+                  unlocked
+                    ? pickMascot(m.id)
+                    : Alert.alert(
+                        `${m.name} 🔒`,
+                        `Se débloque à ${badgesNeeded(m.id)} badge${badgesNeeded(m.id) > 1 ? 's' : ''}. Gagne des badges dans Accueil → Motivation.`
+                      )
+                }
+                accessibilityLabel={`Mascotte ${m.name}${unlocked ? '' : ' verrouillée'}`}
                 style={[styles.mascot, { borderColor: on ? colors.accent : 'transparent' }]}
               >
                 {m.thumb ? (
-                  <Image source={m.thumb} style={styles.thumb} />
+                  <Image source={m.thumb} style={[styles.thumb, !unlocked && styles.lockedImg]} />
                 ) : (
                   <MascotView mascot={m} color={colors.accent} size={50} still />
                 )}
+                {!unlocked ? <Text style={styles.lock}>🔒{badgesNeeded(m.id)}</Text> : null}
               </Pressable>
             );
           })}
@@ -211,4 +220,6 @@ const styles = StyleSheet.create({
   hint: { color: colors.textDim, fontSize: 11, marginTop: 4 },
   switchRow: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.md },
   switchLabel: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  lockedImg: { opacity: 0.25 },
+  lock: { position: 'absolute', bottom: 2, right: 2, fontSize: 11, color: colors.text, fontWeight: '800' },
 });

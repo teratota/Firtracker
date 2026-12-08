@@ -122,6 +122,31 @@ kcal par kg et par km. Ce sont des estimations (±20-30 %), pas des mesures.
 - `CoachSheet.tsx` : « Créer une séance », « Ma semaine » (programme gardé sur le téléphone, séances cochées),
   « Discuter ». Une séance proposée se charge dans le formulaire ou démarre directement le mode guidé.
 
+## Sauvegarde et restauration
+- Réglages → **Sauvegarde** : un fichier JSON complet (toutes les tables, réglages `fittracker.*`, photos de progression ;
+  jamais les clés d'IA), partageable vers Drive / mail ; **restauration** depuis un fichier (`src/backup/backup.ts`).
+- **Sauvegarde automatique hebdomadaire** dans un dossier choisi (Storage Access Framework), 6 dernières gardées.
+
+## Poids, mensurations, photos
+- Écran Poids (tuile de l'accueil) : pesées manuelles ou balance connectée (Health Connect `Weight`, `BodyFat`),
+  **tendance lissée** (moyenne exponentielle), rythme en kg/semaine, date estimée pour l'objectif,
+  **ajustement des calories** d'après la tendance réelle (1 kg ≈ 7 700 kcal), mensurations, photos avant/après.
+
+## Records et progression
+- Records par exercice (charge max estimée sur 1 rép., formule d'Epley), plus lourde série, distances et allures ;
+  fête de la mascotte quand un record tombe ; courbe par exercice ; séries par muscle et par semaine (repère 10–20).
+
+## Hydratation, motivation
+- Compteur d'eau (objectif 35 ml/kg + 500 ml par heure d'entraînement, eau de Samsung Health incluse), rappels.
+- Série de jours actifs, 26 badges, 3 défis par semaine adaptés à ton niveau, mascottes débloquées une par badge.
+
+## Widget, sortie GPS, coach IA, jeûne, mobilité
+- **Widget Android** (`react-native-android-widget`) : pas, kcal restantes, sommeil, eau, série, bouton Scanner (`fittracker://scan`).
+- **Sortie GPS en direct** (`expo-location` + `expo-task-manager`, service de premier plan) : écran éteint, allure,
+  annonces vocales au km (`expo-speech`), suivi d'une sortie planifiée, enregistrement en séance, export GPX.
+- **Bilan de la semaine** et **recettes** (calories restantes ou contenu du frigo) par le coach IA (`src/ai/insights.ts`).
+- **Jeûne intermittent** (minuteur, notification de fin, historique) ; **échauffement et étirements guidés** chronométrés.
+
 ## Suivi du sommeil
 - Nuits lues dans **Health Connect** (`SleepSession` publié par Samsung Health / Galaxy Watch) avec les phases
   éveil, léger, profond et paradoxal, copiées en base (`sleep_nights`) pour l'historique hors-ligne ; saisie manuelle possible.

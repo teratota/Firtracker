@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect, useRoute } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import {
   addNutritionLog,
   deleteNutritionLog,
@@ -21,7 +21,7 @@ import LabelScanner from '../components/LabelScanner';
 import DishComposer, { DishDraft } from '../components/DishComposer';
 import { dishTotals } from '../nutrition/foods';
 import { Ionicons } from '@expo/vector-icons';
-import { Button, Card, Chip, EmptyText, Field, Screen, SectionTitle } from '../components/ui';
+import { Button, Card, Chip, EmptyText, Field, LinkTiles, Screen, SectionTitle } from '../components/ui';
 import { colors, radius, spacing } from '../theme';
 import { MEAL_TYPES, MealType, NewNutritionLog, NutritionLog } from '../types';
 import { useCompact } from '../hooks/useCompact';
@@ -84,6 +84,7 @@ const MEAL_EMOJI: Record<string, string> = {
 };
 
 export default function NutritionScreen() {
+  const navigation = useNavigation<any>();
   const compact = useCompact();
   const [logs, setLogs] = useState<NutritionLog[]>([]);
   const [mealType, setMealType] = useState<MealType>('Déjeuner');
@@ -231,6 +232,13 @@ export default function NutritionScreen() {
 
   return (
     <Screen title="Nutrition" subtitle={lastAdded ? `✅ Ajouté : ${lastAdded}` : 'Journal alimentaire du jour'}>
+      <LinkTiles
+        items={[
+          { emoji: '⏱️', title: 'Jeûne', sub: 'Minuteur 16:8 et autres', onPress: () => navigation.navigate('Fasting') },
+          { emoji: '👨‍🍳', title: 'Recettes IA', sub: 'Selon tes calories ou ton frigo', onPress: () => navigation.navigate('Ai', { section: 'recettes' }) },
+        ]}
+      />
+
       <SectionTitle>Analyser un aliment</SectionTitle>
       <Pressable
         onPress={() => setBarcode({ code: null })}

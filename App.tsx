@@ -11,11 +11,23 @@ import WorkoutsScreen from './src/screens/WorkoutsScreen';
 import NutritionScreen from './src/screens/NutritionScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import SleepScreen from './src/screens/SleepScreen';
+import BodyScreen from './src/screens/BodyScreen';
+import ProgressScreen from './src/screens/ProgressScreen';
+import MotivationScreen from './src/screens/MotivationScreen';
+import RunScreen from './src/screens/RunScreen';
+import FastingScreen from './src/screens/FastingScreen';
+import MobilityScreen from './src/screens/MobilityScreen';
+import AiInsightsScreen from './src/screens/AiInsightsScreen';
+import { refreshWidget } from './src/widget/widgetTask';
+import { createNavigationContainerRef } from '@react-navigation/native';
+import { Linking } from 'react-native';
 import MealsScreen from './src/screens/MealsScreen';
 import { Button } from './src/components/ui';
 import { colors, isLight, readSplashEnabled } from './src/theme';
 import StartupSplash from './src/components/StartupSplash';
 import FloatingTabBar from './src/components/FloatingTabBar';
+import { runAutoBackup } from './src/backup/backup';
+import './src/notify';
 import { MascotCelebrationHost } from './src/components/MascotCelebration';
 
 type TabParamList = {
@@ -25,6 +37,13 @@ type TabParamList = {
   Shopping: undefined;
   Settings: undefined;
   Sleep: undefined;
+  Body: undefined;
+  Progress: undefined;
+  Motivation: undefined;
+  Run: undefined;
+  Fasting: undefined;
+  Mobility: undefined;
+  Ai: { section?: 'bilan' | 'recettes' } | undefined;
 };
 
 const Tab = createBottomTabNavigator<TabParamList>();
@@ -54,7 +73,16 @@ const TAB_ICONS: Record<keyof TabParamList, { on: IconName; off: IconName }> = {
   Shopping: { on: 'restaurant', off: 'restaurant-outline' },
   Settings: { on: 'settings', off: 'settings-outline' },
   Sleep: { on: 'moon', off: 'moon-outline' },
+  Body: { on: 'body', off: 'body-outline' },
+  Progress: { on: 'trophy', off: 'trophy-outline' },
+  Motivation: { on: 'flame', off: 'flame-outline' },
+  Run: { on: 'navigate', off: 'navigate-outline' },
+  Fasting: { on: 'timer', off: 'timer-outline' },
+  Mobility: { on: 'accessibility', off: 'accessibility-outline' },
+  Ai: { on: 'sparkles', off: 'sparkles-outline' },
 };
+
+const navRef = createNavigationContainerRef();
 
 export default function App() {
   const [ready, setReady] = useState(false);
@@ -65,13 +93,33 @@ export default function App() {
   const boot = useCallback(() => {
     setError(null);
     initDatabase()
-      .then(() => setReady(true))
+      .then(() => {
+        setReady(true);
+        // Sauvegarde hebdomadaire (si un dossier a été choisi) et badges, sans bloquer le démarrage.
+        setTimeout(() => {
+          runAutoBackup().catch(() => undefined);
+        }, 4000);
+      })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, []);
 
   useEffect(() => {
     boot();
   }, [boot]);
+
+  // Lien du widget (fittracker://scan) : ouvre directement le scanner.
+  const handleUrl = useCallback((url: string | null) => {
+    if (!url || !navRef.isReady()) return;
+    if (url.includes('scan')) navRef.navigate('Nutrition' as never, { scan: Date.now() } as never);
+  }, []);
+  const onNavReady = useCallback(() => {
+    Linking.getInitialURL().then(handleUrl).catch(() => undefined);
+    refreshWidget().catch(() => undefined);
+  }, [handleUrl]);
+  useEffect(() => {
+    const sub = Linking.addEventListener('url', (e) => handleUrl(e.url));
+    return () => sub.remove();
+  }, [handleUrl]);
 
   if (error || (!ready && splashDone)) {
     return (
@@ -99,7 +147,7 @@ export default function App() {
     <SafeAreaProvider>
       <StatusBar style={isLight ? 'dark' : 'light'} />
       {ready ? (
-      <NavigationContainer theme={navTheme}>
+      <NavigationContainer theme={navTheme} ref={navRef} onReady={onNavReady}>
         <Tab.Navigator
           initialRouteName="Dashboard"
           tabBar={(props) => <FloatingTabBar {...props} />}
@@ -127,6 +175,13 @@ export default function App() {
           <Tab.Screen name="Shopping" component={MealsScreen} options={{ title: 'Repas' }} />
           <Tab.Screen name="Settings" component={SettingsScreen} options={{ title: 'Réglages' }} />
           <Tab.Screen name="Sleep" component={SleepScreen} options={{ title: 'Sommeil' }} />
+          <Tab.Screen name="Body" component={BodyScreen} options={{ title: 'Poids' }} />
+          <Tab.Screen name="Progress" component={ProgressScreen} options={{ title: 'Records' }} />
+          <Tab.Screen name="Motivation" component={MotivationScreen} options={{ title: 'Motivation' }} />
+          <Tab.Screen name="Run" component={RunScreen} options={{ title: 'Sortie GPS' }} />
+          <Tab.Screen name="Fasting" component={FastingScreen} options={{ title: 'Jeûne' }} />
+          <Tab.Screen name="Mobility" component={MobilityScreen} options={{ title: 'Mobilité' }} />
+          <Tab.Screen name="Ai" component={AiInsightsScreen} options={{ title: 'Coach IA' }} />
         </Tab.Navigator>
       </NavigationContainer>
       ) : (

@@ -70,6 +70,8 @@ export interface CoachContext {
   bedtimeMin?: number;
   /** Calories du dîner déjà noté. */
   dinnerKcal?: number;
+  waterMl?: number;
+  waterGoal?: number;
 }
 
 const fmtH = (m: number) => `${Math.floor(m / 60)} h ${String(Math.round(m % 60)).padStart(2, '0')}`;
@@ -88,6 +90,9 @@ export function coachMessage(c: CoachContext): { mood: Mood; text: string } {
   }
   if (c.hour >= 20 && (c.dinnerKcal ?? 0) > 900)
     return { mood: 'bof', text: `${greet} Dîner copieux ce soir (${c.dinnerKcal} kcal) : ça peut gêner ton sommeil, prends le temps de digérer 🌙` };
+  // Après-midi : pense à boire.
+  if (c.hour >= 15 && c.hour < 21 && c.waterGoal && (c.waterMl ?? 0) < c.waterGoal * (c.hour >= 18 ? 0.6 : 0.4))
+    return { mood: 'bof', text: `${greet} Seulement ${((c.waterMl ?? 0) / 1000).toFixed(1).replace('.', ',')} L d’eau aujourd’hui… un grand verre ? 💧` };
   // Matin : réaction à la nuit.
   if (c.hour < 12 && c.sessions === 0 && c.sleepMin != null && c.sleepMin > 0) {
     const goal = c.sleepGoal ?? 450;

@@ -9,6 +9,7 @@ import { Card, SectionTitle } from './ui';
 import RoutePlanner, { ACTIVITY_INFO, formatDuration, RouteActivity } from './RoutePlanner';
 import { deletePlannedRoute, getPlannedRoutes, PlannedRoute, setPlannedRouteDone } from '../db/database';
 import { formatShortDate, todayISO } from '../utils/format';
+import { celebrateNewBadges } from '../motivation/achievements';
 import { colors, radius, spacing } from '../theme';
 
 function parseGeom(r: PlannedRoute): number[][] {
@@ -165,7 +166,7 @@ export default function PlannedRoutes() {
                   </Text>
                 </View>
                 <Pressable
-                  onPress={() => setPlannedRouteDone(r.id, !r.done).then(load)}
+                  onPress={() => setPlannedRouteDone(r.id, !r.done).then(() => { load(); if (!r.done) celebrateNewBadges().catch(() => undefined); })}
                   hitSlop={10}
                   accessibilityLabel={r.done ? 'Marquer comme à faire' : 'Marquer comme faite'}
                 >

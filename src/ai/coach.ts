@@ -11,6 +11,10 @@ import {
 import { activityTitle } from '../health/activities';
 import type { NewWorkoutSet, WorkoutCategory } from '../types';
 import { sleepContextLines } from '../sleep/sleep';
+import { getBodyMeasures, readWeightGoal, weeklyRate, weightTrend } from '../body/body';
+import { getWaterByDate } from '../water/water';
+import { loadMotivationStats } from '../motivation/motivation';
+import { getRecords } from '../progress/records';
 import { todayISO } from '../utils/format';
 
 /* ------------------------------ Contexte utilisateur ------------------------------ */
@@ -64,13 +68,33 @@ export async function buildContext(): Promise<string> {
       );
   }
   lines.push(...(await sleepContextLines()));
+  try {
+    const m = await getBodyMeasures(shiftISO(today, -60));
+    const t = weightTrend(m);
+    if (t.length) {
+      const r = weeklyRate(t);
+      const goal = await readWeightGoal();
+      lines.push(
+        `Poids (tendance lissée) : ${t[t.length - 1].trend} kg${r !== null ? `, rythme ${r > 0 ? '+' : ''}${r} kg/semaine` : ''}${goal.target ? ` ; objectif ${goal.target} kg` : ''}.`
+      );
+    }
+    const water = await getWaterByDate(shiftISO(today, -6), today);
+    const wd = Object.values(water);
+    if (wd.length) lines.push(`Eau : ${(wd.reduce((a, b) => a + b, 0) / wd.length / 1000).toFixed(1)} L par jour en moyenne (jours notés).`);
+    const mot = await loadMotivationStats();
+    lines.push(`Motivation : série de ${mot.currentStreak} jours actifs (record ${mot.bestStreak}).`);
+    const recs = (await getRecords()).filter((r) => r.kind === 'force' && r.best1rm).slice(0, 6);
+    if (recs.length) lines.push(`Records (max estimé sur 1 rép.) : ${recs.map((r) => `${r.name} ${r.best1rm} kg`).join(', ')}.`);
+  } catch {
+    /* contexte facultatif */
+  }
   if (steps.length) lines.push(`Pas des derniers jours : ${steps.map((s) => `${s.date.slice(5)} ${s.steps}`).join(', ')}.`);
   if (logged.length)
     lines.push(`Alimentation (moyenne sur ${logged.length} jours notés) : ${avg('calories')} kcal, ${avg('protein_g')} g protéines.`);
   return lines.join('\n');
 }
 
-const SYSTEM_BASE = `Tu es le coach sportif de l'appli FitTracker. Tu tutoies, tu réponds en français, de façon concrète, motivante et brève (sur mobile).
+export const SYSTEM_BASE = `Tu es le coach sportif de l'appli FitTracker. Tu tutoies, tu réponds en français, de façon concrète, motivante et brève (sur mobile).
 Règles : sécurité d'abord (échauffement, progressivité, technique) ; tu n'es pas médecin : en cas de douleur, blessure, maladie ou grossesse, conseille d'en parler à un professionnel de santé et adapte prudemment.
 Tu t'appuies sur les données de l'utilisateur ci-dessous (séances, activités de la montre, pas, alimentation, sommeil) pour personnaliser : charges et volumes réalistes par rapport à ce qu'il a déjà fait, récupération entre les groupes musculaires, équilibre de la semaine.
 Tiens compte du sommeil et de l'indice de récupération : après une nuit courte ou une récupération faible, propose une séance plus légère (volume et intensité réduits, mobilité) ou décale l'effort intense ; quand la récupération est au top, tu peux pousser davantage.`;

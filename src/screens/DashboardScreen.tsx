@@ -5,6 +5,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import SleepCard from '../components/SleepCard';
+import WaterCard from '../components/WaterCard';
+import { BodyCard, MotivationCard } from '../components/DashboardExtras';
+import { WaterDay } from '../water/water';
+import { celebrateNewBadges } from '../motivation/achievements';
 import { bedtimeFor, loadSleepOverview, SleepOverview, syncSleep } from '../sleep/sleep';
 import {
   getHealthActivitiesByDate,
@@ -52,6 +56,8 @@ export default function DashboardScreen() {
   const [logs, setLogs] = useState<NutritionLog[]>([]);
   const [pastSteps, setPastSteps] = useState<number | null>(null);
   const [sleep, setSleep] = useState<SleepOverview | null>(null);
+  const [water, setWater] = useState<WaterDay | null>(null);
+  const [focusKey, setFocusKey] = useState(0);
   const navigation = useNavigation<any>();
   const isToday = date === todayISO();
 
@@ -93,6 +99,7 @@ export default function DashboardScreen() {
   useFocusEffect(
     useCallback(() => {
       load(date).catch((e) => console.warn('Dashboard load error', e));
+      setFocusKey((k) => k + 1);
     }, [load, date])
   );
 
@@ -132,7 +139,16 @@ export default function DashboardScreen() {
     sleepGoal: sleep?.prefs.goalMin,
     bedtimeMin: sleep ? bedtimeFor(sleep.prefs) : undefined,
     dinnerKcal: Math.round(logs.filter((l) => l.meal_type === 'Dîner').reduce((t, l) => t + l.calories, 0)),
+    waterMl: water?.total,
+    waterGoal: water?.goal,
   });
+
+  const onWater = useCallback((d: WaterDay) => {
+    setWater((prev) => {
+      if (prev && prev.date === d.date && prev.total < prev.goal && d.total >= d.goal) celebrateNewBadges().catch(() => undefined);
+      return d;
+    });
+  }, []);
 
   return (
     <Screen
@@ -186,8 +202,22 @@ export default function DashboardScreen() {
         </View>
       </Card>
 
+      {isToday && [0, 1].includes(new Date().getDay()) ? (
+        <Pressable onPress={() => navigation.navigate('Ai', { section: 'bilan' })} accessibilityLabel="Bilan de la semaine" style={styles.reportBtn}>
+          <Text style={styles.reportText}>📊 Ton bilan de la semaine par le coach IA</Text>
+          <Ionicons name="chevron-forward" size={18} color={colors.text} />
+        </Pressable>
+      ) : null}
+      {isToday ? <MotivationCard onOpen={() => navigation.navigate('Motivation')} refreshKey={focusKey} /> : null}
+
+      <SectionTitle>Hydratation</SectionTitle>
+      <WaterCard key={date} date={date} onChange={onWater} />
+
       <SectionTitle>Sommeil</SectionTitle>
       <SleepCard overview={sleep} date={date} onOpen={() => navigation.navigate('Sleep')} />
+
+      <SectionTitle>Poids</SectionTitle>
+      <BodyCard onOpen={() => navigation.navigate('Body')} refreshKey={focusKey} />
 
       <SectionTitle>Pas</SectionTitle>
       {isToday ? (
@@ -349,4 +379,16 @@ const styles = StyleSheet.create({
   kcalRemaining: { fontSize: 34, fontWeight: '700' },
   summary: { color: colors.textMuted, fontSize: 13 },
   footer: { color: colors.textDim, fontSize: 12, textAlign: 'center', marginTop: spacing.md },
+  reportBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.accent,
+  },
+  reportText: { color: colors.text, fontWeight: '700' },
 });

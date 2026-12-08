@@ -73,7 +73,23 @@ function route(){
 }
 map.on('load', function(){ drawLine(); post({ type:'ready' }); });
 map.on('error', function(e){ post({ type:'maperror', message: String(e && e.error && e.error.message || e) }); });
-map.on('click', function(e){ state.wps.push([e.lngLat.lng, e.lngLat.lat]); route(); });
+map.on('click', function(e){ if (state.readonly) return; state.wps.push([e.lngLat.lng, e.lngLat.lat]); route(); });
+var me = null;
+function drawLive(coords, follow){
+  var data = { type:'Feature', geometry:{ type:'LineString', coordinates: coords.length>1 ? coords : [] } };
+  if (map.getSource('live')) map.getSource('live').setData(data);
+  else {
+    map.addSource('live', { type:'geojson', data: data });
+    map.addLayer({ id:'live-casing', type:'line', source:'live', paint:{ 'line-color':'#ffffff', 'line-width':7 }, layout:{'line-cap':'round','line-join':'round'} });
+    map.addLayer({ id:'live', type:'line', source:'live', paint:{ 'line-color':'#ef4444', 'line-width':4 }, layout:{'line-cap':'round','line-join':'round'} });
+  }
+  if (coords.length){
+    var last = coords[coords.length-1];
+    if (!me){ var el=document.createElement('div'); el.style.cssText='width:18px;height:18px;border-radius:9px;background:#3b82f6;border:3px solid #fff;box-shadow:0 0 0 6px rgba(59,130,246,.3)'; me=new maplibregl.Marker({ element: el }).setLngLat(last).addTo(map); }
+    else me.setLngLat(last);
+    if (follow) map.easeTo({ center: last, duration: 600 });
+  }
+}
 window.cmd = function(c){
   try {
     if (c.type==='undo'){ state.wps.pop(); route(); }
@@ -81,6 +97,8 @@ window.cmd = function(c){
     else if (c.type==='loop'){ if (state.wps.length>1){ state.wps.push(state.wps[0].slice()); route(); } }
     else if (c.type==='reverse'){ state.wps.reverse(); route(); }
     else if (c.type==='settings'){ state.profile=c.profile; state.snap=c.snap; state.color=c.color; drawMarkers(); if (state.wps.length>1) route(); else drawLine(); }
+    else if (c.type==='readonly'){ state.readonly = !!c.value; }
+    else if (c.type==='live'){ drawLive(c.coords||[], c.follow); }
     else if (c.type==='center'){ map.flyTo({ center:[c.lng,c.lat], zoom: c.zoom||14 }); }
     else if (c.type==='load'){
       state.wps = c.waypoints||[]; state.geom = c.geometry||[]; drawMarkers(); drawLine(); emit();

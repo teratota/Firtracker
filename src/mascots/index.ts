@@ -80,8 +80,11 @@ let sessionPick: MascotDef | null = null;
 
 export function resolveMascot(pref = readMascotPref()): MascotDef {
   if (pref === RANDOM) {
-    // Tirée une fois par ouverture de l'appli.
-    if (!sessionPick) sessionPick = MASCOTS[Math.floor(Math.random() * MASCOTS.length)];
+    // Tirée une fois par ouverture de l'appli, parmi les mascottes débloquées.
+    if (!sessionPick) {
+      const pool = MASCOTS.filter((m) => isMascotUnlocked(m.id));
+      sessionPick = pool[Math.floor(Math.random() * pool.length)] ?? MASCOTS[0];
+    }
     return sessionPick;
   }
   return mascotById(pref);
@@ -89,3 +92,29 @@ export function resolveMascot(pref = readMascotPref()): MascotDef {
 
 /** Mascotte actuellement choisie (relue à chaque appel : suit les changements dans Réglages). */
 export const currentMascot = () => resolveMascot();
+
+// --- Mascottes à débloquer avec les badges ----------------------------------
+
+/** Disponibles dès le départ ; les autres se débloquent une par badge gagné. */
+export const FREE_MASCOTS = ['tigre', 'panda', 'chat', 'shiba', 'renard', 'lapin', 'ours', 'grenouille', 'hali'];
+const LOCKED = MASCOTS.filter((m) => !FREE_MASCOTS.includes(m.id)).map((m) => m.id);
+
+/** Nombre de badges nécessaires pour cette mascotte (0 = libre). */
+export function badgesNeeded(id: string): number {
+  const i = LOCKED.indexOf(id);
+  return i === -1 ? 0 : i + 1;
+}
+
+function badgeCount(): number {
+  try {
+    return Number(Storage.getItemSync('fittracker.badges.count') ?? 0) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** La mascotte déjà choisie reste toujours disponible. */
+export function isMascotUnlocked(id: string, count = badgeCount()): boolean {
+  if (id === readMascotPref()) return true;
+  return badgesNeeded(id) <= count;
+}
