@@ -6,7 +6,12 @@ import { Button, Card, Chip, EmptyText, Field, Screen, SectionTitle } from '../c
 import LineChart from '../components/LineChart';
 import {
   BodyMeasure,
+  BodyProfile,
   calorieAdvice,
+  composition,
+  fatCategory,
+  readBodyProfile,
+  saveBodyProfile,
   deleteBodyMeasure,
   getBodyMeasures,
   goalEta,
@@ -51,9 +56,13 @@ export default function BodyScreen() {
   const [pose, setPose] = useState<Pose>('face');
   const [compare, setCompare] = useState<ProgressPhoto[]>([]);
   const [syncing, setSyncing] = useState(false);
+  const [profile, setProfile] = useState<BodyProfile>({ sex: null, heightCm: null });
+  const [heightInput, setHeightInput] = useState('');
 
   const reload = useCallback(async () => {
-    const [m, p, g, s] = await Promise.all([getBodyMeasures(), getProgressPhotos(), readWeightGoal(), getSettings()]);
+    const [m, p, g, s, prof] = await Promise.all([getBodyMeasures(), getProgressPhotos(), readWeightGoal(), getSettings(), readBodyProfile()]);
+    setProfile(prof);
+    setHeightInput(prof.heightCm ? String(prof.heightCm) : '');
     setMeasures(m);
     setPhotos(p);
     setGoal(g);
@@ -87,6 +96,12 @@ export default function BodyScreen() {
   const advice = settings ? calorieAdvice(rate, goal, settings.target_calories, trendNow) : null;
   const eta = trendNow !== null && goal.target ? goalEta(trendNow, goal.target, rate) : null;
   const inner = Math.max(200, width - spacing.md * 2);
+  const comp = useMemo(() => composition(measures, profile), [measures, profile]);
+  const updateProfile = async (patch: Partial<BodyProfile>) => {
+    const p = { ...profile, ...patch };
+    setProfile(p);
+    await saveBodyProfile(p);
+  };
 
   const xLabels = useMemo(() => {
     const step = Math.max(1, Math.round(shown.length / 5));
@@ -261,6 +276,82 @@ export default function BodyScreen() {
           )}
         </Card>
 
+        <SectionTitle>Composition corporelle</SectionTitle>
+        <Card>
+          <View style={styles.row}>
+            <Chip label="Homme" selected={profile.sex === 'homme'} onPress={() => updateProfile({ sex: 'homme' })} />
+            <Chip label="Femme" selected={profile.sex === 'femme'} onPress={() => updateProfile({ sex: 'femme' })} />
+            <Field
+              value={heightInput}
+              onChangeText={setHeightInput}
+              onEndEditing={() => updateProfile({ heightCm: parseDecimal(heightInput) })}
+              placeholder="Taille (cm)"
+              keyboardType="decimal-pad"
+              accessibilityLabel="Taille en centimètres"
+              containerStyle={styles.heightField}
+            />
+          </View>
+          {comp.fat !== null ? (
+            <View style={styles.compTop}>
+              <View style={styles.flex}>
+                <Text style={styles.muted}>Masse grasse estimée</Text>
+                <Text style={styles.big}>{String(comp.fat).replace('.', ',')} %</Text>
+                <Text style={styles.rate}>{fatCategory(comp.fat, profile.sex)}</Text>
+              </View>
+              <View style={styles.compKg}>
+                {comp.fatKg !== null ? <Text style={styles.mVal}>🟡 {String(comp.fatKg).replace('.', ',')} kg de gras</Text> : null}
+                {comp.leanKg !== null ? (
+                  <Text style={styles.mVal}>
+                    💪 {String(comp.leanKg).replace('.', ',')} kg de masse maigre{comp.leanSource === 'calcul' ? '*' : ''}
+                  </Text>
+                ) : null}
+                {comp.waterKg ? <Text style={styles.small}>💧 Eau {String(comp.waterKg.v).replace('.', ',')} kg</Text> : null}
+                {comp.bmr ? <Text style={styles.small}>🔥 Métabolisme de base {Math.round(comp.bmr.v)} kcal/j</Text> : null}
+                {comp.ffmi ? <Text style={styles.small}>Indice de masse maigre (FFMI) {String(comp.ffmi).replace('.', ',')}</Text> : null}
+              </View>
+            </View>
+          ) : null}
+          <View style={styles.sources}>
+            <Text style={styles.source}>
+              ⌚ Montre :{' '}
+              {comp.watchFat
+                ? `${String(comp.watchFat.v).replace('.', ',')} % (${formatShortDate(comp.watchFat.date)})`
+                : 'aucune mesure — Samsung Health → Composition corporelle, doigts sur les boutons de la montre'}
+            </Text>
+            <Text style={styles.source}>
+              📏 Mètre ruban (US Navy) :{' '}
+              {comp.navyFat
+                ? `${String(comp.navyFat.v).replace('.', ',')} %`
+                : !profile.sex || !profile.heightCm
+                  ? 'indique ton sexe et ta taille'
+                  : profile.sex === 'femme'
+                    ? 'ajoute tours de taille, de cou et de hanches (« + Mensurations »)'
+                    : 'ajoute tours de taille et de cou (« + Mensurations »)'}
+            </Text>
+          </View>
+          {comp.history.length > 1 ? (
+            <>
+              <LineChart
+                width={inner - spacing.md * 2}
+                height={140}
+                format={(v) => `${v.toFixed(0)} %`}
+                xLabels={comp.history
+                  .map((h, i) => ({ x: i, label: `${Number(h.date.slice(8))}/${Number(h.date.slice(5, 7))}` }))
+                  .filter((_, i, a) => a.length <= 5 || i % Math.ceil(a.length / 5) === 0)}
+                series={[
+                  { points: comp.history.map((h, i) => ({ x: i, y: h.watch })), color: colors.accent, dots: true },
+                  { points: comp.history.map((h, i) => ({ x: i, y: h.navy })), color: colors.warning, dots: true, dashed: true },
+                ]}
+              />
+              <Text style={styles.small}>Ligne pleine : montre · pointillés : mètre ruban</Text>
+            </>
+          ) : null}
+          <Text style={styles.small}>
+            {comp.leanSource === 'calcul' ? '* masse maigre = poids − masse grasse (muscles, os, organes, eau). ' : ''}
+            Mesure toujours dans les mêmes conditions (le matin à jeun, avant le sport) : c’est la tendance qui compte, pas le chiffre exact.
+          </Text>
+        </Card>
+
         <SectionTitle>Objectif</SectionTitle>
         <Card>
           <View style={styles.row}>
@@ -422,4 +513,9 @@ const styles = StyleSheet.create({
   thumbOn: { borderColor: colors.accent },
   thumb: { width: '100%', aspectRatio: 3 / 4, backgroundColor: colors.cardAlt },
   thumbLabel: { color: colors.textMuted, fontSize: 11, textAlign: 'center', paddingVertical: 2 },
+  heightField: { flex: 1, marginBottom: 0 },
+  compTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.md },
+  compKg: { flex: 1.3, gap: 3 },
+  sources: { backgroundColor: colors.cardAlt, borderRadius: radius.md, padding: 10, gap: 4, marginTop: spacing.md },
+  source: { color: colors.textMuted, fontSize: 12 },
 });

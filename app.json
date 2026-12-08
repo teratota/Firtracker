@@ -2,13 +2,13 @@
   "expo": {
     "name": "FitTracker",
     "slug": "fittracker",
-    "version": "1.23.0",
+    "version": "1.24.0",
     "orientation": "portrait",
     "icon": "./assets/brand/icon.png",
     "backgroundColor": "#0f172a",
     "android": {
       "package": "com.fittracker.app",
-      "versionCode": 33,
+      "versionCode": 34,
       "adaptiveIcon": {
         "foregroundImage": "./assets/brand/adaptive-icon.png",
         "backgroundColor": "#082042"
@@ -32,7 +32,10 @@
         "android.permission.health.READ_HYDRATION",
         "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_LOCATION"
+        "android.permission.FOREGROUND_SERVICE_LOCATION",
+        "android.permission.health.READ_LEAN_BODY_MASS",
+        "android.permission.health.READ_BODY_WATER_MASS",
+        "android.permission.health.READ_BASAL_METABOLIC_RATE"
       ],
       "edgeToEdgeEnabled": true
     },

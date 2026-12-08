@@ -16,7 +16,7 @@ import type {
 } from '../types';
 
 export const DB_NAME = 'fittracker.db';
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 export const DEFAULT_TARGET_STEPS = 8000;
 export const DEFAULT_BODY_WEIGHT = 75;
 export const DEFAULT_REST_SECONDS = 90;
@@ -178,6 +178,10 @@ CREATE TABLE IF NOT EXISTS body_measures (
   chest_cm REAL,
   arm_cm REAL,
   thigh_cm REAL,
+  neck_cm REAL,
+  lean_kg REAL,
+  water_kg REAL,
+  bmr REAL,
   source TEXT NOT NULL DEFAULT 'manuel'
 );
 
@@ -320,6 +324,11 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
     await db.execAsync(
       `ALTER TABLE user_settings ADD COLUMN rest_seconds INTEGER NOT NULL DEFAULT ${DEFAULT_REST_SECONDS};`
     );
+  }
+  // v13 : composition corporelle (cou pour la méthode US Navy, données de la montre).
+  const bcols = await db.getAllAsync<{ name: string }>('PRAGMA table_info(body_measures)');
+  for (const c of ['neck_cm', 'lean_kg', 'water_kg', 'bmr']) {
+    if (!bcols.some((x) => x.name === c)) await db.execAsync(`ALTER TABLE body_measures ADD COLUMN ${c} REAL;`);
   }
   const wcols = await db.getAllAsync<{ name: string }>('PRAGMA table_info(workouts)');
   if (!wcols.some((c) => c.name === 'calories')) {

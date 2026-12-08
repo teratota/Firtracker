@@ -12,7 +12,7 @@ import { activityTitle } from '../health/activities';
 import type { NewWorkoutSet, WorkoutCategory } from '../types';
 import { sleepContextLines } from '../sleep/sleep';
 import { homeGymSummary } from '../data/homeGym';
-import { getBodyMeasures, readWeightGoal, weeklyRate, weightTrend } from '../body/body';
+import { composition, getBodyMeasures, readBodyProfile, readWeightGoal, weeklyRate, weightTrend } from '../body/body';
 import { getWaterByDate } from '../water/water';
 import { loadMotivationStats } from '../motivation/motivation';
 import { getRecords } from '../progress/records';
@@ -85,6 +85,9 @@ export async function buildContext(): Promise<string> {
         `Poids (tendance lissée) : ${t[t.length - 1].trend} kg${r !== null ? `, rythme ${r > 0 ? '+' : ''}${r} kg/semaine` : ''}${goal.target ? ` ; objectif ${goal.target} kg` : ''}.`
       );
     }
+    const comp = composition(m, await readBodyProfile());
+    if (comp.fat !== null)
+      lines.push(`Composition : ${comp.fat} % de masse grasse${comp.leanKg ? `, ${comp.leanKg} kg de masse maigre` : ''}${comp.bmr ? `, métabolisme de base ${Math.round(comp.bmr.v)} kcal/j` : ''}.`);
     const water = await getWaterByDate(shiftISO(today, -6), today);
     const wd = Object.values(water);
     if (wd.length) lines.push(`Eau : ${(wd.reduce((a, b) => a + b, 0) / wd.length / 1000).toFixed(1)} L par jour en moyenne (jours notés).`);

@@ -38,6 +38,9 @@ const READ_TYPES = [
   'SleepSession',
   'Weight',
   'BodyFat',
+  'LeanBodyMass',
+  'BodyWaterMass',
+  'BasalMetabolicRate',
   'Hydration',
 ] as const;
 

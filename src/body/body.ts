@@ -14,13 +14,18 @@ export interface BodyMeasure {
   chest_cm: number | null;
   arm_cm: number | null;
   thigh_cm: number | null;
+  neck_cm: number | null;
+  lean_kg: number | null;
+  water_kg: number | null;
+  bmr: number | null;
   source: string;
 }
 
-export type MeasureKey = 'waist_cm' | 'hips_cm' | 'chest_cm' | 'arm_cm' | 'thigh_cm' | 'body_fat';
+export type MeasureKey = 'waist_cm' | 'hips_cm' | 'neck_cm' | 'chest_cm' | 'arm_cm' | 'thigh_cm' | 'body_fat';
 export const MEASURES: { key: MeasureKey; label: string; unit: string }[] = [
   { key: 'waist_cm', label: 'Tour de taille', unit: 'cm' },
   { key: 'hips_cm', label: 'Hanches', unit: 'cm' },
+  { key: 'neck_cm', label: 'Tour de cou', unit: 'cm' },
   { key: 'chest_cm', label: 'Poitrine', unit: 'cm' },
   { key: 'arm_cm', label: 'Bras', unit: 'cm' },
   { key: 'thigh_cm', label: 'Cuisse', unit: 'cm' },
@@ -98,6 +103,25 @@ export async function syncBodyFromHealth(days = 120): Promise<number> {
           `INSERT INTO body_measures (date, body_fat, source) VALUES (?, ?, 'montre')
            ON CONFLICT(date) DO UPDATE SET body_fat = COALESCE(body_measures.body_fat, excluded.body_fat)`,
           [day(r.time), Math.round(pct * 10) / 10]
+        );
+      }
+    }
+    // Composition corporelle de la montre (Samsung Health → Health Connect).
+    const extra: { type: 'LeanBodyMass' | 'BodyWaterMass' | 'BasalMetabolicRate'; col: string; val: (r: any) => number | null }[] = [
+      { type: 'LeanBodyMass', col: 'lean_kg', val: (r) => r.mass?.inKilograms ?? null },
+      { type: 'BodyWaterMass', col: 'water_kg', val: (r) => r.mass?.inKilograms ?? null },
+      { type: 'BasalMetabolicRate', col: 'bmr', val: (r) => r.basalMetabolicRate?.inKilocaloriesPerDay ?? null },
+    ];
+    for (const x of extra) {
+      if (!granted.has(x.type)) continue;
+      const res: any = await readRecords(x.type, { timeRangeFilter });
+      for (const r of res.records ?? []) {
+        const v = x.val(r);
+        if (typeof v !== 'number' || !isFinite(v) || v <= 0) continue;
+        await db.runAsync(
+          `INSERT INTO body_measures (date, ${x.col}, source) VALUES (?, ?, 'montre')
+           ON CONFLICT(date) DO UPDATE SET ${x.col} = excluded.${x.col}`,
+          [day(r.time), Math.round(v * 10) / 10]
         );
       }
     }
@@ -223,4 +247,121 @@ export function goalEta(trendNow: number, target: number, rate: number | null): 
   if (weeks <= 0 || weeks > 104) return null;
   const d = new Date(Date.now() + weeks * 7 * dayMs);
   return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+// ----- Composition corporelle ----------------------------------------------------------------
+
+export interface BodyProfile {
+  sex: 'homme' | 'femme' | null;
+  heightCm: number | null;
+}
+
+const PROFILE_KEY = 'fittracker.body.profile';
+
+export async function readBodyProfile(): Promise<BodyProfile> {
+  try {
+    const raw = await Storage.getItem(PROFILE_KEY);
+    return raw ? { sex: null, heightCm: null, ...JSON.parse(raw) } : { sex: null, heightCm: null };
+  } catch {
+    return { sex: null, heightCm: null };
+  }
+}
+
+export async function saveBodyProfile(p: BodyProfile) {
+  await Storage.setItem(PROFILE_KEY, JSON.stringify(p));
+}
+
+/**
+ * Masse grasse par la méthode de l'US Navy (mètre ruban) :
+ * homme : cou, taille ; femme : cou, taille, hanches ; + la taille (hauteur).
+ * Précision habituelle : ± 3 à 4 points par rapport à une mesure de référence.
+ */
+export function navyBodyFat(p: BodyProfile, waist: number | null, neck: number | null, hips: number | null): number | null {
+  if (!p.sex || !p.heightCm || !waist || !neck) return null;
+  const h = p.heightCm;
+  let bf: number;
+  if (p.sex === 'homme') {
+    if (waist - neck <= 0) return null;
+    bf = 495 / (1.0324 - 0.19077 * Math.log10(waist - neck) + 0.15456 * Math.log10(h)) - 450;
+  } else {
+    if (!hips || waist + hips - neck <= 0) return null;
+    bf = 495 / (1.29579 - 0.35004 * Math.log10(waist + hips - neck) + 0.221 * Math.log10(h)) - 450;
+  }
+  return bf > 2 && bf < 60 ? Math.round(bf * 10) / 10 : null;
+}
+
+/** Dernière valeur connue d'une colonne (et sa date). */
+export function lastOf<K extends keyof BodyMeasure>(m: BodyMeasure[], k: K): { v: number; date: string } | null {
+  for (let i = m.length - 1; i >= 0; i--) {
+    const v = m[i][k];
+    if (typeof v === 'number') return { v, date: m[i].date };
+  }
+  return null;
+}
+
+export interface Composition {
+  weight: number | null;
+  watchFat: { v: number; date: string } | null;
+  navyFat: { v: number; date: string } | null;
+  /** Estimation combinée (moyenne des sources disponibles, montre pondérée ×2). */
+  fat: number | null;
+  fatKg: number | null;
+  leanKg: number | null;
+  leanSource: 'montre' | 'calcul' | null;
+  waterKg: { v: number; date: string } | null;
+  bmr: { v: number; date: string } | null;
+  ffmi: number | null;
+  history: { date: string; watch: number | null; navy: number | null }[];
+}
+
+export function composition(m: BodyMeasure[], p: BodyProfile): Composition {
+  const weightRow = lastOf(m, 'weight_kg');
+  const weight = weightRow?.v ?? null;
+  const watchFat = lastOf(m, 'body_fat');
+  // US Navy avec les dernières mensurations connues.
+  const waist = lastOf(m, 'waist_cm');
+  const neck = lastOf(m, 'neck_cm');
+  const hips = lastOf(m, 'hips_cm');
+  const navyV = navyBodyFat(p, waist?.v ?? null, neck?.v ?? null, hips?.v ?? null);
+  const navyFat = navyV !== null ? { v: navyV, date: [waist?.date, neck?.date].sort().pop()! } : null;
+  const parts: number[] = [];
+  if (watchFat) parts.push(watchFat.v, watchFat.v);
+  if (navyFat) parts.push(navyFat.v);
+  const fat = parts.length ? Math.round((parts.reduce((a, b) => a + b, 0) / parts.length) * 10) / 10 : null;
+  const fatKg = fat !== null && weight ? Math.round(((weight * fat) / 100) * 10) / 10 : null;
+  const watchLean = lastOf(m, 'lean_kg');
+  const leanKg = watchLean ? watchLean.v : fatKg !== null && weight ? Math.round((weight - fatKg) * 10) / 10 : null;
+  const ffmi = leanKg && p.heightCm ? Math.round((leanKg / (p.heightCm / 100) ** 2) * 10) / 10 : null;
+
+  // Historique : masse grasse montre et US Navy (mensurations du jour ou dernières connues).
+  const history: Composition['history'] = [];
+  let w: number | null = null;
+  let n: number | null = null;
+  let h: number | null = null;
+  for (const row of m) {
+    if (row.waist_cm) w = row.waist_cm;
+    if (row.neck_cm) n = row.neck_cm;
+    if (row.hips_cm) h = row.hips_cm;
+    const navy = row.waist_cm || row.neck_cm || row.hips_cm ? navyBodyFat(p, w, n, h) : null;
+    if (row.body_fat || navy) history.push({ date: row.date, watch: row.body_fat, navy });
+  }
+  return {
+    weight,
+    watchFat,
+    navyFat,
+    fat,
+    fatKg,
+    leanKg,
+    leanSource: watchLean ? 'montre' : leanKg ? 'calcul' : null,
+    waterKg: lastOf(m, 'water_kg'),
+    bmr: lastOf(m, 'bmr'),
+    ffmi,
+    history,
+  };
+}
+
+/** Repères indicatifs de masse grasse (adulte). */
+export function fatCategory(fat: number, sex: BodyProfile['sex']): string {
+  const t = sex === 'femme' ? [14, 21, 25, 32] : [6, 14, 18, 25];
+  return fat < t[0] ? 'Très sec' : fat < t[1] ? 'Athlétique' : fat < t[2] ? 'Forme' : fat < t[3] ? 'Moyenne' : 'Élevée';
 }
