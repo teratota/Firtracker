@@ -28,6 +28,7 @@ import { colors, isLight, readSplashEnabled } from './src/theme';
 import StartupSplash from './src/components/StartupSplash';
 import FloatingTabBar from './src/components/FloatingTabBar';
 import { runAutoBackup } from './src/backup/backup';
+import { initWearSync } from './src/wear/wearSync';
 import './src/notify';
 import { MascotCelebrationHost } from './src/components/MascotCelebration';
 
@@ -102,6 +103,7 @@ export default function App() {
         setTimeout(() => {
           runAutoBackup().catch(() => undefined);
         }, 4000);
+        initWearSync();
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, []);

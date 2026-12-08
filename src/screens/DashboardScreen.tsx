@@ -9,6 +9,7 @@ import WaterCard from '../components/WaterCard';
 import { BodyCard, MotivationCard } from '../components/DashboardExtras';
 import { WaterDay } from '../water/water';
 import { celebrateNewBadges } from '../motivation/achievements';
+import { pushWatchState } from '../wear/wearSync';
 import { bedtimeFor, loadSleepOverview, SleepOverview, syncSleep } from '../sleep/sleep';
 import {
   getHealthActivitiesByDate,
@@ -100,6 +101,7 @@ export default function DashboardScreen() {
     useCallback(() => {
       load(date).catch((e) => console.warn('Dashboard load error', e));
       setFocusKey((k) => k + 1);
+      pushWatchState();
     }, [load, date])
   );
 

@@ -145,6 +145,15 @@ kcal par kg et par km. Ce sont des estimations (±20-30 %), pas des mesures.
   élastiques, TRX, cardio…). Le générateur « 🏠 Mon matériel » ne garde que les exercices faisables
   (`src/data/homeGym.ts`, alternatives par exercice) et plafonne les charges ; le coach IA reçoit l'inventaire.
 
+## Appli Galaxy Watch (Wear OS)
+- Projet Kotlin / Compose for Wear OS dans `wear/`, compilé par la CI (artefact « FitTracker-Montre-APK »), même
+  identifiant `com.fittracker.app` et même clé que l'APK du téléphone (obligatoire pour le Data Layer).
+- Liaison Bluetooth via le **Data Layer** : le téléphone publie `/state` (pas, kcal restantes, eau, temps de repos,
+  séance en préparation + routines) avec le module natif `modules/wear-link` ; la montre envoie des événements
+  `/event/…` (verre d'eau) reçus par un `WearableListenerService`, même appli fermée (`src/wear/wearSync.ts`).
+- Montre : +1 verre d'eau, minuteur de repos avec vibrations, séances prêtes. Installation : mode développeur +
+  débogage sans fil, puis Bugjaeger / Wear Installer.
+
 ## Widget, sortie GPS, coach IA, jeûne, mobilité
 - **Widget Android** (`react-native-android-widget`) : pas, kcal restantes, sommeil, eau, série, bouton Scanner (`fittracker://scan`).
 - **Sortie GPS en direct** (`expo-location` + `expo-task-manager`, service de premier plan) : écran éteint, allure,

@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- Reçoit les actions faites sur la montre (verre d'eau, séries…), même appli fermée. -->
+    <service
+      android:name="expo.modules.wearlink.WearEventService"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+        <data android:scheme="wear" android:host="*" android:pathPrefix="/event" />
+      </intent-filter>
+    </service>
+  </application>
+</manifest>

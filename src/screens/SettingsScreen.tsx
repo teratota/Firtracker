@@ -14,6 +14,7 @@ import {
 import { Button, Card, Field, Screen, SectionTitle } from '../components/ui';
 import AppearanceSettings from '../components/AppearanceSettings';
 import BackupSection from '../components/BackupSection';
+import WatchStatus from '../components/WatchStatus';
 import { colors, spacing } from '../theme';
 import type { AppStats } from '../types';
 import { numToInput, parseDecimal, todayISO } from '../utils/format';
@@ -239,6 +240,8 @@ export default function SettingsScreen() {
         <Button label="Ouvrir Health Connect" variant="secondary" onPress={openHealthConnect} />
       </Card>
 
+      <WatchStatus />
+
       <BackupSection />
 
       <SectionTitle>Export brut</SectionTitle>
@@ -268,7 +271,7 @@ export default function SettingsScreen() {
         />
       </Card>
 
-      <Text style={styles.footer}>FitTracker 1.24.0 · 100 % hors-ligne · SQLite (WAL)</Text>
+      <Text style={styles.footer}>FitTracker 1.25.0 · 100 % hors-ligne · SQLite (WAL)</Text>
     </Screen>
   );
 }

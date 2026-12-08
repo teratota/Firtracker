@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, DeviceEventEmitter, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { pushWatchState, WEAR_CHANGED } from '../wear/wearSync';
 import { Ionicons } from '@expo/vector-icons';
 import { Chip } from './ui';
 import { addWater, loadWaterDay, readWaterPrefs, saveWaterPrefs, undoWater, WaterDay, WaterPrefs } from '../water/water';
@@ -30,15 +31,20 @@ export default function WaterCard({ date, onChange }: Props) {
 
   useEffect(() => {
     load().catch(() => undefined);
+    // Verre ajouté depuis la montre : on recharge.
+    const sub = DeviceEventEmitter.addListener(WEAR_CHANGED, () => load().catch(() => undefined));
+    return () => sub.remove();
   }, [load]);
 
   const add = async () => {
     await addWater(date, prefs.glassMl);
     await load();
+    pushWatchState();
   };
   const undo = async () => {
     await undoWater(date);
     await load();
+    pushWatchState();
   };
   const updatePrefs = async (p: WaterPrefs) => {
     setPrefs(p);

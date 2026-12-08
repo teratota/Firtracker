@@ -24,6 +24,7 @@ import GuidedSession from '../components/GuidedSession';
 import CoachSheet from '../components/CoachSheet';
 import PlannedRoutes from '../components/PlannedRoutes';
 import { achievementsAfterWorkout } from '../motivation/achievements';
+import { setWatchDraft } from '../wear/wearSync';
 import { AiSession, sessionToSets } from '../ai/coach';
 import ExerciseGuideSheet from '../components/ExerciseGuideSheet';
 import MusclesSummary from '../components/MusclesSummary';
@@ -296,6 +297,12 @@ export default function WorkoutsScreen() {
       duration_minutes: parseDecimal(s.min),
     }));
   };
+
+  // La séance en préparation est envoyée à la montre (si une Galaxy Watch est liée).
+  useEffect(() => {
+    setWatchDraft(title, buildSets(sets));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [title, sets]);
 
   const validate = (list: DraftSet[] = sets, requireTitle = true): NewWorkoutSet[] | null => {
     if (requireTitle && !title.trim()) {
