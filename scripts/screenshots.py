@@ -686,6 +686,16 @@ def s_nouveautes():
     swipe_top()
     tap('^Sortie GPS$', scroll=3, wait=3)
     shot('77-sortie-gps')
+    tab('Séances')
+    swipe_top()
+    try:
+        tap('^Matériel$', scroll=3, wait=2)
+        for item in ('^Haltères', '^Banc plat', '^Barre de traction', '^Élastiques'):
+            tap(item, scroll=4, wait=0.8)
+        swipe_top()
+        shot('77b-materiel')
+    except Exception as e:
+        LOG.append(f'(matériel : {e})')
     tab('Nutrition')
     swipe_top()
     tap('^Jeûne$', scroll=3, wait=2)

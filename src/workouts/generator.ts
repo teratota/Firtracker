@@ -1,5 +1,6 @@
 import { EXERCISES } from '../data/exercises';
 import type { ExerciseDef, MuscleGroup } from '../data/exercises';
+import { canDo, capWeight, HomeGym, readHomeGym } from '../data/homeGym';
 import type { NewWorkoutSet } from '../types';
 
 /**
@@ -9,7 +10,7 @@ import type { NewWorkoutSet } from '../types';
 
 export type Goal = 'muscle' | 'force' | 'endurance' | 'seche';
 export type Focus = 'full' | 'haut' | 'bas' | 'push' | 'pull' | 'abdos';
-export type Gear = 'salle' | 'halteres' | 'pdc';
+export type Gear = 'salle' | 'maison' | 'halteres' | 'pdc';
 
 export const GOALS: { key: Goal; label: string; emoji: string; hint: string }[] = [
   { key: 'muscle', label: 'Prise de muscle', emoji: '💪', hint: '4 × 10, repos 90 s' },
@@ -29,6 +30,7 @@ export const FOCUSES: { key: Focus; label: string }[] = [
 
 export const GEARS: { key: Gear; label: string }[] = [
   { key: 'salle', label: 'Salle de sport' },
+  { key: 'maison', label: '🏠 Mon matériel' },
   { key: 'halteres', label: 'Haltères à la maison' },
   { key: 'pdc', label: 'Sans matériel' },
 ];
@@ -47,6 +49,7 @@ const PLAN: Record<Focus, MuscleGroup[]> = {
 
 const GEAR_OK: Record<Gear, ExerciseDef['equipment'][]> = {
   salle: ['Barre', 'Haltères', 'Machine', 'Poulie', 'Poids du corps', 'Kettlebell', 'Autre'],
+  maison: [],
   halteres: ['Haltères', 'Poids du corps', 'Kettlebell'],
   pdc: ['Poids du corps'],
 };
@@ -81,6 +84,8 @@ export interface GenOptions {
   seed: number;
   /** Dernière charge connue pour un exercice (historique), pour pré-remplir les poids. */
   lastWeight?: (name: string) => number | null;
+  /** Inventaire pour « Mon matériel » (lu dans les réglages si absent). */
+  homeGym?: HomeGym;
 }
 
 export interface GeneratedWorkout {
@@ -92,8 +97,11 @@ export interface GeneratedWorkout {
 export function generateWorkout(o: GenOptions): GeneratedWorkout {
   const rand = rng(o.seed);
   const allowed = new Set(GEAR_OK[o.gear]);
-  // Sans matériel : pas d'exercice lesté.
-  const pool = EXERCISES.filter((e) => allowed.has(e.equipment) && !(o.gear === 'pdc' && /lest/i.test(e.name)));
+  const gym = o.gear === 'maison' ? o.homeGym ?? readHomeGym() : null;
+  // Mon matériel : uniquement les exercices faisables avec l'inventaire. Sans matériel : pas d'exercice lesté.
+  const pool = EXERCISES.filter((e) =>
+    gym ? canDo(e.name, gym) : allowed.has(e.equipment) && !(o.gear === 'pdc' && /lest/i.test(e.name))
+  );
   const count = Math.max(3, Math.min(8, Math.round(o.minutes / MIN_PER_EXERCISE[o.goal])));
   const used = new Set<string>();
   const picked: ExerciseDef[] = [];
@@ -136,7 +144,8 @@ export function generateWorkout(o: GenOptions): GeneratedWorkout {
     const nb = e.group === 'Abdos' || e.timed ? Math.min(3, sc.sets) : sc.sets;
     const reps =
       e.group === 'Abdos' ? Math.max(sc.reps, 15) : e.equipment === 'Poids du corps' && o.goal === 'force' ? 8 : sc.reps;
-    const w = e.equipment === 'Poids du corps' || e.timed ? null : o.lastWeight?.(e.name) ?? null;
+    const raw = e.equipment === 'Poids du corps' || e.timed ? null : o.lastWeight?.(e.name) ?? null;
+    const w = gym ? capWeight(e.name, raw, gym) : raw;
     for (let n = 1; n <= nb; n++) {
       sets.push({
         exercise_name: e.name,

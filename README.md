@@ -140,6 +140,11 @@ kcal par kg et par km. Ce sont des estimations (±20-30 %), pas des mesures.
 - Compteur d'eau (objectif 35 ml/kg + 500 ml par heure d'entraînement, eau de Samsung Health incluse), rappels.
 - Série de jours actifs, 26 badges, 3 défis par semaine adaptés à ton niveau, mascottes débloquées une par badge.
 
+## Mon matériel (maison)
+- Séances → **Matériel** : inventaire coché (haltères, barre, kettlebell avec charge max ; bancs, rack, barre de traction,
+  élastiques, TRX, cardio…). Le générateur « 🏠 Mon matériel » ne garde que les exercices faisables
+  (`src/data/homeGym.ts`, alternatives par exercice) et plafonne les charges ; le coach IA reçoit l'inventaire.
+
 ## Widget, sortie GPS, coach IA, jeûne, mobilité
 - **Widget Android** (`react-native-android-widget`) : pas, kcal restantes, sommeil, eau, série, bouton Scanner (`fittracker://scan`).
 - **Sortie GPS en direct** (`expo-location` + `expo-task-manager`, service de premier plan) : écran éteint, allure,

@@ -18,6 +18,7 @@ import RunScreen from './src/screens/RunScreen';
 import FastingScreen from './src/screens/FastingScreen';
 import MobilityScreen from './src/screens/MobilityScreen';
 import AiInsightsScreen from './src/screens/AiInsightsScreen';
+import HomeGymScreen from './src/screens/HomeGymScreen';
 import { refreshWidget } from './src/widget/widgetTask';
 import { createNavigationContainerRef } from '@react-navigation/native';
 import { Linking } from 'react-native';
@@ -44,6 +45,7 @@ type TabParamList = {
   Fasting: undefined;
   Mobility: undefined;
   Ai: { section?: 'bilan' | 'recettes' } | undefined;
+  HomeGym: undefined;
 };
 
 const Tab = createBottomTabNavigator<TabParamList>();
@@ -80,6 +82,7 @@ const TAB_ICONS: Record<keyof TabParamList, { on: IconName; off: IconName }> = {
   Fasting: { on: 'timer', off: 'timer-outline' },
   Mobility: { on: 'accessibility', off: 'accessibility-outline' },
   Ai: { on: 'sparkles', off: 'sparkles-outline' },
+  HomeGym: { on: 'barbell', off: 'barbell-outline' },
 };
 
 const navRef = createNavigationContainerRef();
@@ -182,6 +185,7 @@ export default function App() {
           <Tab.Screen name="Fasting" component={FastingScreen} options={{ title: 'Jeûne' }} />
           <Tab.Screen name="Mobility" component={MobilityScreen} options={{ title: 'Mobilité' }} />
           <Tab.Screen name="Ai" component={AiInsightsScreen} options={{ title: 'Coach IA' }} />
+          <Tab.Screen name="HomeGym" component={HomeGymScreen} options={{ title: 'Mon matériel' }} />
         </Tab.Navigator>
       </NavigationContainer>
       ) : (

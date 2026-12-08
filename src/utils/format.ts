@@ -88,3 +88,9 @@ export function formatClock(totalSeconds: number): string {
   const s = Math.max(0, totalSeconds);
   return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
 }
+
+/** Date courte sans « Aujourd'hui / Hier » : « lun. 7 déc. ». */
+export function formatDayMonth(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+}

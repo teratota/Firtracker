@@ -3,6 +3,8 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Storage } from 'expo-sqlite/kv-store';
+import { useNavigation } from '@react-navigation/native';
+import { homeGymSummary } from '../data/homeGym';
 import { Button, Chip } from './ui';
 import MusclesSummary from './MusclesSummary';
 import { colors, radius, spacing } from '../theme';
@@ -42,9 +44,11 @@ function readPrefs(): Prefs {
 export default function WorkoutGenerator({ visible, onClose, onUse, lastWeight }: Props) {
   const [p, setP] = useState<Prefs>(readPrefs);
   const [seed, setSeed] = useState(() => Date.now() % 100000);
+  const navigation = useNavigation<any>();
+  const gymSummary = useMemo(() => (visible ? homeGymSummary() : null), [visible]);
   const set = <K extends keyof Prefs>(k: K, v: Prefs[K]) => setP((x) => ({ ...x, [k]: v }));
 
-  const w = useMemo(() => generateWorkout({ ...p, seed, lastWeight }), [p, seed, lastWeight]);
+  const w = useMemo(() => generateWorkout({ ...p, seed, lastWeight }), [p, seed, lastWeight, gymSummary]);
   const exercises = useMemo(() => {
     const m = new Map<string, { n: number; reps: number | null; min: number | null; kg: number | null }>();
     for (const s of w.sets) {
@@ -114,6 +118,21 @@ export default function WorkoutGenerator({ visible, onClose, onUse, lastWeight }
               <Chip key={g.key} label={g.label} selected={p.gear === g.key} onPress={() => set('gear', g.key)} />
             ))}
           </View>
+          {p.gear === 'maison' ? (
+            <Pressable
+              onPress={() => {
+                onClose();
+                navigation.navigate('HomeGym');
+              }}
+              accessibilityLabel="Modifier mon matériel"
+              style={styles.gymLink}
+            >
+              <Text style={styles.gymText}>
+                {gymSummary ? `🏠 ${gymSummary}` : '🏠 Aucun matériel renseigné : seulement des exercices au poids du corps.'}
+              </Text>
+              <Text style={styles.gymEdit}>Modifier mon matériel ›</Text>
+            </Pressable>
+          ) : null}
 
           <View style={styles.preview}>
             <View style={styles.previewHead}>
@@ -208,4 +227,7 @@ const styles = StyleSheet.create({
   exScheme: { color: colors.textMuted, fontSize: 13, fontWeight: '700', marginLeft: 8 },
   note: { color: colors.textDim, fontSize: 12, marginTop: spacing.md },
   footer: { padding: spacing.lg, paddingTop: spacing.sm },
+  gymLink: { backgroundColor: colors.cardAlt, borderRadius: radius.md, padding: 10, marginTop: 8, gap: 4 },
+  gymText: { color: colors.textMuted, fontSize: 12 },
+  gymEdit: { color: colors.accent, fontWeight: '700', fontSize: 13 },
 });

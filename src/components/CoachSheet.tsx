@@ -254,6 +254,7 @@ function KeySetup({ onDone }: { onDone: () => void }) {
 /* ----------------------------------- Créer une séance ----------------------------------- */
 
 const IDEAS = [
+  'Séance à la maison avec mon matériel, 45 min',
   'Haut du corps, 45 min, salle',
   'Jambes, genou un peu sensible',
   'Séance courte sans matériel, 20 min',

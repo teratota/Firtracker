@@ -11,6 +11,7 @@ import {
 import { activityTitle } from '../health/activities';
 import type { NewWorkoutSet, WorkoutCategory } from '../types';
 import { sleepContextLines } from '../sleep/sleep';
+import { homeGymSummary } from '../data/homeGym';
 import { getBodyMeasures, readWeightGoal, weeklyRate, weightTrend } from '../body/body';
 import { getWaterByDate } from '../water/water';
 import { loadMotivationStats } from '../motivation/motivation';
@@ -67,6 +68,12 @@ export async function buildContext(): Promise<string> {
         `- ${a.date} ${activityTitle(a)} ${Math.round(a.duration_min)} min${a.distance_km ? `, ${a.distance_km} km` : ''}${a.calories ? `, ${a.calories} kcal` : ''}`
       );
   }
+  const gym = homeGymSummary();
+  lines.push(
+    gym
+      ? `Matériel disponible à la maison : ${gym}. Pour une séance à la maison, n'utilise que ce matériel (et le poids du corps) et ne dépasse pas les charges max indiquées.`
+      : "Matériel à la maison : non renseigné (pour une séance à la maison, privilégie le poids du corps)."
+  );
   lines.push(...(await sleepContextLines()));
   try {
     const m = await getBodyMeasures(shiftISO(today, -60));

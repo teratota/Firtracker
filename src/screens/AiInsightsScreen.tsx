@@ -12,7 +12,7 @@ import { cancelTag, ensureChannel, ensureNotifyPermission } from '../notify';
 import * as Notifications from 'expo-notifications';
 import { MEAL_TYPES, MealType } from '../types';
 import { colors, radius, spacing } from '../theme';
-import { formatShortDate } from '../utils/format';
+import { formatDayMonth } from '../utils/format';
 
 const REMIND_KEY = 'fittracker.report.reminder';
 const TAG = 'fittracker-bilan';
@@ -146,7 +146,7 @@ export default function AiInsightsScreen() {
       <SectionTitle>Bilan de la semaine</SectionTitle>
       <Card>
         <Text style={styles.muted}>
-          Semaine du {formatShortDate(week.monday)} au {formatShortDate(week.sunday)} : entraînement, alimentation, sommeil, poids… et 3 objectifs.
+          Semaine du {formatDayMonth(week.monday)} au {formatDayMonth(week.sunday)} : entraînement, alimentation, sommeil, poids… et 3 objectifs.
         </Text>
         <Button
           label={hasThisWeek ? '🔄 Refaire le bilan' : '📊 Faire mon bilan'}
@@ -169,7 +169,7 @@ export default function AiInsightsScreen() {
       {reports.map((r) => (
         <Card key={r.week}>
           <Pressable onPress={() => setOpen((o) => (o === r.week ? null : r.week))} style={styles.row} accessibilityLabel={`Bilan du ${r.week}`}>
-            <Text style={[styles.title, styles.flex]}>Semaine du {formatShortDate(r.week)}</Text>
+            <Text style={[styles.title, styles.flex]}>Semaine du {formatDayMonth(r.week)}</Text>
             <Ionicons name={open === r.week ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textMuted} />
           </Pressable>
           {open === r.week ? <ReportView r={r.report} /> : <Text style={styles.small}>{r.report.title}</Text>}

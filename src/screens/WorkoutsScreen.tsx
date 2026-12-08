@@ -404,6 +404,7 @@ export default function WorkoutsScreen() {
           { emoji: '🏆', title: 'Records', sub: 'Progression et volume', onPress: () => navigation.navigate('Progress') },
           { emoji: '📡', title: 'Sortie GPS', sub: 'Course, vélo en direct', onPress: () => navigation.navigate('Run') },
           { emoji: '🧘', title: 'Échauffement', sub: 'Étirements guidés', onPress: () => navigation.navigate('Mobility') },
+          { emoji: '🏠', title: 'Matériel', sub: 'Mon équipement', onPress: () => navigation.navigate('HomeGym') },
         ]}
       />
 

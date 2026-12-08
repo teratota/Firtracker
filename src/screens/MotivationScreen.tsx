@@ -14,7 +14,7 @@ import {
 } from '../motivation/motivation';
 import { badgesNeeded, FREE_MASCOTS, MASCOTS } from '../mascots';
 import { colors, radius, spacing } from '../theme';
-import { formatShortDate } from '../utils/format';
+import { formatDayMonth, formatShortDate } from '../utils/format';
 
 export function ChallengeRow({ c }: { c: Challenge }) {
   const pct = Math.min(1, c.value / Math.max(c.target, 1));
@@ -83,7 +83,7 @@ export default function MotivationScreen() {
         {week ? (
           <>
             <Text style={styles.small}>
-              Du {formatShortDate(week.monday)} au {formatShortDate(week.sunday)} · adaptés à tes dernières semaines
+              Du {formatDayMonth(week.monday)} au {formatDayMonth(week.sunday)} · adaptés à tes dernières semaines
             </Text>
             {week.list.map((c) => (
               <ChallengeRow key={c.id} c={c} />
