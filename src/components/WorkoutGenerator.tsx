@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import { activePains } from '../pain/store';
+import { riskFor, zoneOf } from '../pain/zones';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -48,7 +50,12 @@ export default function WorkoutGenerator({ visible, onClose, onUse, lastWeight }
   const gymSummary = useMemo(() => (visible ? homeGymSummary() : null), [visible]);
   const set = <K extends keyof Prefs>(k: K, v: Prefs[K]) => setP((x) => ({ ...x, [k]: v }));
 
-  const w = useMemo(() => generateWorkout({ ...p, seed, lastWeight }), [p, seed, lastWeight, gymSummary]);
+  // Douleurs en cours : les exercices qui sollicitent la zone sont écartés.
+  const pains = useMemo(() => (visible ? activePains() : []), [visible]);
+  const w = useMemo(
+    () => generateWorkout({ ...p, seed, lastWeight, avoid: pains.length ? (n) => !!riskFor(n, pains) : undefined }),
+    [p, seed, lastWeight, gymSummary, pains]
+  );
   const exercises = useMemo(() => {
     const m = new Map<string, { n: number; reps: number | null; min: number | null; kg: number | null }>();
     for (const s of w.sets) {
@@ -132,6 +139,12 @@ export default function WorkoutGenerator({ visible, onClose, onUse, lastWeight }
               </Text>
               <Text style={styles.gymEdit}>Modifier mon matériel ›</Text>
             </Pressable>
+          ) : null}
+
+          {pains.length ? (
+            <Text style={styles.gymText}>
+              🩹 Douleur en cours ({pains.map((x) => zoneOf(x.zone).label.toLowerCase()).join(', ')}) : les exercices qui la sollicitent sont écartés.
+            </Text>
           ) : null}
 
           <View style={styles.preview}>

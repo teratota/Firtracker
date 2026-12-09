@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { microsOf } from '../nutrition/micros';
 import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -419,6 +420,7 @@ function ProductSheet({
         protein_g: Math.round((v.prot ?? 0) * k * 10) / 10,
         carbs_g: Math.round((v.gluc ?? 0) * k * 10) / 10,
         fats_g: Math.round((v.lip ?? 0) * k * 10) / 10,
+        micros: microsOf(v, k),
       });
     });
   };

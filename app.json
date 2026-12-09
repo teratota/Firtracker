@@ -44,6 +44,13 @@
     "plugins": [
       "react-native-health-connect",
       [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "FitTracker utilise le micro pour la saisie vocale des repas.",
+          "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox", "com.google.android.as", "com.samsung.android.bixby.agent"]
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "FitTracker utilise tes photos pour reconnaître les plats et calculer leurs nutriments.",
@@ -96,6 +103,17 @@
               "minWidth": "250dp",
               "minHeight": "110dp",
               "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "previewImage": "./assets/brand/widget-preview.png",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "FitSeance",
+              "label": "Séance du jour",
+              "description": "Prochaine séance du programme et forme du jour",
+              "minWidth": "180dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 3,
               "targetCellHeight": 2,
               "previewImage": "./assets/brand/widget-preview.png",
               "updatePeriodMillis": 1800000

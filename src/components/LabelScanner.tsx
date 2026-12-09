@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { microsOf } from '../nutrition/micros';
 import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -145,6 +146,7 @@ export default function LabelScanner({ visible, initial, startWith, onClose, onC
         protein_g: Math.round(amount('prot') * 10) / 10,
         carbs_g: Math.round(amount('gluc') * 10) / 10,
         fats_g: Math.round(amount('lip') * 10) / 10,
+        micros: microsOf(Object.fromEntries(Object.keys(values).map((key) => [key, toNum(values[key as LabelKey])])), g / 100),
       });
       onChanged();
       onClose();

@@ -1,0 +1,13 @@
+import { analyzeMicros, microsOf, worstMicros } from '../src/nutrition/micros.ts';
+const m = microsOf({ kcal: 100, fer: 2, calcium: null, vitD: 0.5 }, 1.5)!;
+if (m.fer !== 3 || m.calcium !== undefined || m.vitD !== 0.75) throw new Error(JSON.stringify(m));
+const days = Array.from({ length: 5 }, (_, i) => ({ date: `2026-12-0${i + 1}`, kcal: 2000, knownKcal: 1600, micros: { fer: 6, fibres: 28, sel: 7, calcium: 900 } }));
+days.push({ date: '2026-12-06', kcal: 500, knownKcal: 500, micros: { fer: 100, fibres: 1, sel: 0, calcium: 0 } });
+const a = analyzeMicros(days, 'femme');
+const fer = a.find((x) => x.def.key === 'fer')!;
+if (fer.days !== 5 || Math.round(fer.avg * 10) !== 75 || fer.badDays !== 5) throw new Error(JSON.stringify(fer));
+const worst = worstMicros(a).map((x) => x.def.key);
+if (worst.includes('sel') || worst.includes('fibres')) throw new Error(worst.join());
+const sel = a.find((x) => x.def.key === 'sel')!;
+if (sel.badDays !== 5) throw new Error('sel');
+console.log('OK', worst);

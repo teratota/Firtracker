@@ -15,6 +15,10 @@ export async function readProgram(): Promise<ProgramProgress | null> {
 export async function saveProgram(p: ProgramProgress | null) {
   if (p) await Storage.setItem(KEY, JSON.stringify(p));
   else await Storage.removeItem(KEY);
+  // Le widget « séance du jour » suit le programme (import différé : le widget importe ce module).
+  require('../widget/widgetTask')
+    .refreshWidget()
+    .catch(() => undefined);
 }
 
 /** Marque une séance du programme comme faite. */

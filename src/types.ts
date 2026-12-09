@@ -59,7 +59,10 @@ export interface NutritionLog {
   fats_g: number;
 }
 
-export type NewNutritionLog = Omit<NutritionLog, 'id'>;
+export type NewNutritionLog = Omit<NutritionLog, 'id'> & {
+  /** Micronutriments de la portion (fibres, fer, calcium…), quand on les connaît. */
+  micros?: Partial<Record<string, number>>;
+};
 
 export interface NutritionTotals {
   calories: number;

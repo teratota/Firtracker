@@ -24,6 +24,9 @@ import RemindersScreen from './src/screens/RemindersScreen';
 import RecapScreen from './src/screens/RecapScreen';
 import SupplementsScreen from './src/screens/SupplementsScreen';
 import ProfilesScreen from './src/screens/ProfilesScreen';
+import ChallengeScreen from './src/screens/ChallengeScreen';
+import PainScreen from './src/screens/PainScreen';
+import IntervalScreen from './src/screens/IntervalScreen';
 import { PROFILE_CHANGED } from './src/profiles/profiles';
 import { initReminders } from './src/reminders/reminders';
 import { refreshWidget } from './src/widget/widgetTask';
@@ -60,6 +63,9 @@ type TabParamList = {
   Recap: undefined;
   Supplements: undefined;
   Profiles: undefined;
+  Intervals: undefined;
+  Pain: undefined;
+  Challenge: undefined;
 };
 
 const Tab = createBottomTabNavigator<TabParamList>();
@@ -102,6 +108,9 @@ const TAB_ICONS: Record<keyof TabParamList, { on: IconName; off: IconName }> = {
   Recap: { on: 'stats-chart', off: 'stats-chart-outline' },
   Supplements: { on: 'medkit', off: 'medkit-outline' },
   Profiles: { on: 'people', off: 'people-outline' },
+  Intervals: { on: 'stopwatch', off: 'stopwatch-outline' },
+  Pain: { on: 'bandage', off: 'bandage-outline' },
+  Challenge: { on: 'podium', off: 'podium-outline' },
 };
 
 const navRef = createNavigationContainerRef();
@@ -151,6 +160,7 @@ export default function App() {
   const handleUrl = useCallback((url: string | null | undefined) => {
     if (!url || !navRef.isReady()) return;
     if (url.includes('scan')) (navRef as any).navigate('Nutrition', { scan: Date.now() });
+    else if (url.includes('seance')) (navRef as any).navigate('Workouts', { loadProgram: Date.now() });
   }, []);
   const onNavReady = useCallback(() => {
     Linking.getInitialURL().then(handleUrl).catch(() => undefined);
@@ -228,6 +238,9 @@ export default function App() {
           <Tab.Screen name="Recap" component={RecapScreen} options={{ title: 'Bilan' }} />
           <Tab.Screen name="Supplements" component={SupplementsScreen} options={{ title: 'Compléments' }} />
           <Tab.Screen name="Profiles" component={ProfilesScreen} options={{ title: 'Profils' }} />
+          <Tab.Screen name="Challenge" component={ChallengeScreen} options={{ title: 'Défi' }} />
+          <Tab.Screen name="Pain" component={PainScreen} options={{ title: 'Douleurs' }} />
+          <Tab.Screen name="Intervals" component={IntervalScreen} options={{ title: 'Intervalles' }} />
         </Tab.Navigator>
       </NavigationContainer>
       ) : (

@@ -22,6 +22,8 @@ import DishComposer, { DishDraft } from '../components/DishComposer';
 import { dishTotals } from '../nutrition/foods';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, Chip, EmptyText, Field, LinkTiles, Screen, SectionTitle } from '../components/ui';
+import MicrosCard from '../components/MicrosCard';
+import VoiceMealSheet from '../components/VoiceMealSheet';
 import { colors, radius, spacing } from '../theme';
 import { MEAL_TYPES, MealType, NewNutritionLog, NutritionLog } from '../types';
 import { useCompact } from '../hooks/useCompact';
@@ -94,6 +96,7 @@ export default function NutritionScreen() {
   const [carbs, setCarbs] = useState('');
   const [fats, setFats] = useState('');
   const [busy, setBusy] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
   const [lastAdded, setLastAdded] = useState<string | null>(null);
   const [dishes, setDishes] = useState<SavedDish[]>([]);
   const [customFoods, setCustomFoods] = useState<CustomFood[]>([]);
@@ -252,6 +255,15 @@ export default function NutritionScreen() {
           <Text style={styles.barcodeSub}>Infos produit + note santé /100 · Open Food Facts</Text>
         </View>
         <Ionicons name="chevron-forward" size={22} color={colors.onSuccess} />
+      </Pressable>
+      <Pressable
+        onPress={() => setVoiceOpen(true)}
+        accessibilityLabel="Dire mon repas"
+        style={({ pressed }) => [styles.voiceBtn, { opacity: pressed ? 0.85 : 1 }]}
+      >
+        <Ionicons name="mic" size={22} color={colors.accent} />
+        <Text style={styles.voiceText}>Dire mon repas</Text>
+        <Text style={styles.voiceSub}>« 150 g de riz et une pomme »</Text>
       </Pressable>
       <View style={styles.analyzeRow}>
         <Pressable
@@ -510,11 +522,25 @@ export default function NutritionScreen() {
           ))
         )}
       </Card>
+
+      <MicrosCard refreshKey={logs.length} />
+      <VoiceMealSheet visible={voiceOpen} defaultMeal={mealType} onClose={() => setVoiceOpen(false)} onChanged={() => load()} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  voiceBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  voiceText: { color: colors.text, fontWeight: '700', fontSize: 15 },
+  voiceSub: { color: colors.textDim, fontSize: 12, flex: 1, textAlign: 'right' },
   flex: { flex: 1 },
   barcodeBtn: {
     flexDirection: 'row',
