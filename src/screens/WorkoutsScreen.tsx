@@ -19,6 +19,7 @@ import {
   saveWorkout,
 } from '../db/database';
 import RestTimer from '../components/RestTimer';
+import PlateLine from '../components/PlateLine';
 import ExercisePicker from '../components/ExercisePicker';
 import WorkoutGenerator from '../components/WorkoutGenerator';
 import GuidedSession from '../components/GuidedSession';
@@ -710,6 +711,10 @@ export default function WorkoutsScreen() {
                     </Pressable>
                   ) : null}
                 </View>
+              ) : null}
+
+              {def?.equipment === 'Barre' ? (
+                <PlateLine kg={Math.max(0, ...g.sets.map((x) => parseDecimal(x.weight) ?? 0)) || null} />
               ) : null}
 
               <View style={styles.colHead}>
