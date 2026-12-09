@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
+import { microsOf } from '../nutrition/micros';
 import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -96,6 +97,16 @@ export default function MealPlanScreen({ header }: { header?: React.ReactNode })
       return { kcal: (f.per100.kcal ?? 0) * k, prot: (f.per100.prot ?? 0) * k, gluc: (f.per100.gluc ?? 0) * k, lip: (f.per100.lip ?? 0) * k };
     }
     return null;
+  };
+
+  /** Micronutriments d'un repas planifié (plat composé ou aliment). */
+  const microsOfPlanned = (m: PlannedMeal) => {
+    if (m.dish_id) {
+      const d = dishes.find((x) => x.id === m.dish_id);
+      return d ? microsOf(dishTotals(d.ingredients).totals, m.servings) : undefined;
+    }
+    const f = m.food_id ? foods.find((x) => x.id === m.food_id) : null;
+    return f ? microsOf(f.per100 as Record<string, number | null>, m.servings) : undefined;
   };
 
   const qtyText = (m: PlannedMeal) =>
@@ -217,6 +228,7 @@ export default function MealPlanScreen({ header }: { header?: React.ReactNode })
       protein_g: Math.round((n?.prot ?? 0) * 10) / 10,
       carbs_g: Math.round((n?.gluc ?? 0) * 10) / 10,
       fats_g: Math.round((n?.lip ?? 0) * 10) / 10,
+      micros: microsOfPlanned(m),
     });
     setEditing(null);
     Alert.alert('Ajouté au journal ✅', `${m.label} dans le ${m.meal_type.toLowerCase()} d’aujourd’hui.`);

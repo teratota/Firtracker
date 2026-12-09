@@ -22,6 +22,7 @@ import DishComposer, { DishDraft } from '../components/DishComposer';
 import { dishTotals } from '../nutrition/foods';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, Chip, EmptyText, Field, LinkTiles, Screen, SectionTitle } from '../components/ui';
+import MicrosCard from '../components/MicrosCard';
 import { colors, radius, spacing } from '../theme';
 import { MEAL_TYPES, MealType, NewNutritionLog, NutritionLog } from '../types';
 import { useCompact } from '../hooks/useCompact';
@@ -510,6 +511,8 @@ export default function NutritionScreen() {
           ))
         )}
       </Card>
+
+      <MicrosCard refreshKey={logs.length} />
     </Screen>
   );
 }

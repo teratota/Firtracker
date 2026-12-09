@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { microsOf } from '../nutrition/micros';
 import { ActivityIndicator, Alert, Image, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -120,6 +121,7 @@ export default function DishComposer({ visible, initial, startWithPhoto, default
         protein_g: Math.round((totals.prot ?? 0) * 10) / 10,
         carbs_g: Math.round((totals.gluc ?? 0) * 10) / 10,
         fats_g: Math.round((totals.lip ?? 0) * 10) / 10,
+        micros: microsOf(totals),
       });
       onChanged();
       onClose();

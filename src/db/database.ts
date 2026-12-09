@@ -17,7 +17,7 @@ import type {
 } from '../types';
 
 export const DB_NAME = 'fittracker.db';
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 export const DEFAULT_TARGET_STEPS = 8000;
 export const DEFAULT_BODY_WEIGHT = 75;
 export const DEFAULT_REST_SECONDS = 90;
@@ -376,6 +376,9 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
   for (const c of ['neck_cm', 'lean_kg', 'water_kg', 'bmr']) {
     if (!bcols.some((x) => x.name === c)) await db.execAsync(`ALTER TABLE body_measures ADD COLUMN ${c} REAL;`);
   }
+  // v15 : micronutriments de chaque aliment du journal.
+  const ncols = await db.getAllAsync<{ name: string }>('PRAGMA table_info(nutrition_logs)');
+  if (!ncols.some((c) => c.name === 'micros_json')) await db.execAsync('ALTER TABLE nutrition_logs ADD COLUMN micros_json TEXT;');
   const wcols = await db.getAllAsync<{ name: string }>('PRAGMA table_info(workouts)');
   if (!wcols.some((c) => c.name === 'calories')) {
     await db.execAsync('ALTER TABLE workouts ADD COLUMN calories REAL;');
@@ -492,6 +495,34 @@ export async function getDailyCalories(from: string, to: string): Promise<Record
   return out;
 }
 
+/** Calories et micronutriments par jour (pour l'analyse des micronutriments). */
+export async function getMicrosByDay(
+  from: string,
+  to: string
+): Promise<{ date: string; kcal: number; knownKcal: number; micros: Record<string, number> }[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ date: string; calories: number; micros_json: string | null }>(
+    'SELECT date, calories, micros_json FROM nutrition_logs WHERE date >= ? AND date <= ?',
+    [from, to]
+  );
+  const days = new Map<string, { date: string; kcal: number; knownKcal: number; micros: Record<string, number> }>();
+  for (const r of rows) {
+    const d = days.get(r.date) ?? { date: r.date, kcal: 0, knownKcal: 0, micros: {} };
+    d.kcal += r.calories;
+    if (r.micros_json) {
+      try {
+        const m = JSON.parse(r.micros_json) as Record<string, number>;
+        d.knownKcal += r.calories;
+        for (const [k, v] of Object.entries(m)) if (typeof v === 'number') d.micros[k] = (d.micros[k] ?? 0) + v;
+      } catch {
+        // ligne ignorée
+      }
+    }
+    days.set(r.date, d);
+  }
+  return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
 /** Écouteurs appelés après chaque ajout au journal (ex. rappels de repas à reprogrammer). */
 const nutritionListeners = new Set<(date: string) => void>();
 export function onNutritionLogged(fn: (date: string) => void): () => void {
@@ -502,9 +533,18 @@ export function onNutritionLogged(fn: (date: string) => void): () => void {
 export async function addNutritionLog(log: NewNutritionLog): Promise<number> {
   const db = await getDb();
   const res = await db.runAsync(
-    `INSERT INTO nutrition_logs (date, meal_type, food_name, calories, protein_g, carbs_g, fats_g)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [log.date, log.meal_type, log.food_name, Math.round(log.calories), log.protein_g, log.carbs_g, log.fats_g]
+    `INSERT INTO nutrition_logs (date, meal_type, food_name, calories, protein_g, carbs_g, fats_g, micros_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      log.date,
+      log.meal_type,
+      log.food_name,
+      Math.round(log.calories),
+      log.protein_g,
+      log.carbs_g,
+      log.fats_g,
+      log.micros && Object.keys(log.micros).length ? JSON.stringify(log.micros) : null,
+    ]
   );
   for (const fn of nutritionListeners) {
     try {
