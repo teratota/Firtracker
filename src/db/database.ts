@@ -840,6 +840,36 @@ export async function deleteWorkout(id: number): Promise<void> {
   await db.runAsync('DELETE FROM workouts WHERE id = ?', [id]);
 }
 
+/**
+ * Dernière séance de chaque exercice (clé = nom en minuscules) : date et séries,
+ * pour la suggestion de charge (surcharge progressive).
+ */
+export async function getLastPerformances(): Promise<
+  Map<string, { date: string; sets: { reps: number | null; weight_kg: number | null }[] }>
+> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ wid: number; date: string; name: string; reps: number | null; weight_kg: number | null }>(
+    `SELECT w.id AS wid, w.date AS date, s.exercise_name AS name, s.reps AS reps, s.weight_kg AS weight_kg
+     FROM workout_sets s JOIN workouts w ON w.id = s.workout_id
+     WHERE s.reps IS NOT NULL
+     ORDER BY w.date DESC, w.id DESC, s.set_number ASC
+     LIMIT 4000`
+  );
+  const out = new Map<string, { date: string; sets: { reps: number | null; weight_kg: number | null }[] }>();
+  const owner = new Map<string, number>();
+  for (const r of rows) {
+    const k = r.name.trim().toLowerCase();
+    const wid = owner.get(k);
+    if (wid === undefined) {
+      owner.set(k, r.wid);
+      out.set(k, { date: r.date, sets: [{ reps: r.reps, weight_kg: r.weight_kg }] });
+    } else if (wid === r.wid) {
+      out.get(k)!.sets.push({ reps: r.reps, weight_kg: r.weight_kg });
+    }
+  }
+  return out;
+}
+
 /* ------------------------------------------------------------------ */
 /* Routines                                                            */
 /* ------------------------------------------------------------------ */

@@ -12,6 +12,7 @@ import {
   getRecentWorkouts,
   getRoutines,
   getSettings,
+  getLastPerformances,
   DEFAULT_BODY_WEIGHT,
   DEFAULT_REST_SECONDS,
   parseRoutineSets,
@@ -29,6 +30,7 @@ import { AiSession, sessionToSets } from '../ai/coach';
 import ExerciseGuideSheet from '../components/ExerciseGuideSheet';
 import MusclesSummary from '../components/MusclesSummary';
 import { GeneratedWorkout } from '../workouts/generator';
+import { LoadKind, overloadHint, Performance } from '../workouts/overload';
 import { ExerciseDef, estimateSetKcal, estimateWorkoutKcal, findExercise } from '../data/exercises';
 import HealthActivityCard from '../components/HealthActivityCard';
 import { syncActivities } from '../health/activities';
@@ -135,14 +137,17 @@ export default function WorkoutsScreen() {
   }, [pendingGuided]);
   const [guided, setGuided] = useState(false);
   const [guideName, setGuideName] = useState<string | null>(null);
+  const [perfs, setPerfs] = useState<Map<string, Performance>>(new Map());
 
   const load = useCallback(async () => {
-    const [r, w, h, st] = await Promise.all([
+    const [r, w, h, st, pf] = await Promise.all([
       getRoutines(),
       getRecentWorkouts(10),
       getRecentHealthActivities(15),
       getSettings(),
+      getLastPerformances(),
     ]);
+    setPerfs(pf);
     setWeightKg(st.body_weight_kg);
     setRestSec(st.rest_seconds);
     setRoutines(r);
@@ -200,10 +205,13 @@ export default function WorkoutsScreen() {
 
   /** 3 séries pré-remplies (10 reps ou 1 min, dernière charge connue). */
   const defaultSeries = (ex: ExerciseDef): DraftSet[] => {
-    const kg = ex.equipment === 'Poids du corps' || ex.timed ? '' : numToInput(lastWeight(ex.name));
+    // Suggestion de surcharge progressive d'après la dernière séance, sinon dernière charge connue.
+    const kind: LoadKind = ex.equipment === 'Poids du corps' ? 'corps' : ex.equipment === 'Barre' || ex.equipment === 'Machine' ? 'barre' : 'petit';
+    const next = ex.timed ? null : overloadHint(perfs.get(normalize(ex.name)), kind)?.next ?? null;
+    const kg = ex.equipment === 'Poids du corps' || ex.timed ? '' : numToInput(next?.weight ?? lastWeight(ex.name));
     return [1, 2, 3].map(() => ({
       ...emptySet(ex.name),
-      reps: ex.timed ? '' : '10',
+      reps: ex.timed ? '' : String(next?.reps ?? 10),
       min: ex.timed ? '1' : '',
       weight: kg,
     }));
@@ -235,6 +243,14 @@ export default function WorkoutsScreen() {
   const renameGroup = (keys: string[], name: string) => {
     const k = new Set(keys);
     setSets((prev) => prev.map((s) => (k.has(s.key) ? { ...s, exercise_name: name } : s)));
+  };
+
+  /** Applique la suggestion de surcharge progressive à toutes les séries du bloc. */
+  const applyHint = (keys: string[], reps: number, weight: number | null) => {
+    const k = new Set(keys);
+    setSets((prev) =>
+      prev.map((s) => (k.has(s.key) ? { ...s, reps: String(reps), weight: weight !== null ? numToInput(weight) : s.weight } : s))
+    );
   };
 
   const removeGroup = (keys: string[]) => {
@@ -518,6 +534,12 @@ export default function WorkoutsScreen() {
           const kcal = g.name.trim()
             ? g.sets.reduce((t, x) => t + estimateSetKcal(draftToSetLike(x), calorieParams), 0)
             : 0;
+          const kind: LoadKind =
+            !def || def.equipment === 'Poids du corps' ? (def ? 'corps' : 'petit') : def.equipment === 'Barre' || def.equipment === 'Machine' ? 'barre' : 'petit';
+          const hint = g.name.trim() && !timed && !cardio ? overloadHint(perfs.get(normalize(g.name)), kind) : null;
+          const applied =
+            !!hint?.next &&
+            g.sets.every((x) => parseInteger(x.reps) === hint.next!.reps && (hint.next!.weight === null || parseDecimal(x.weight) === hint.next!.weight));
           return (
             <View key={g.sets[0].key} style={styles.setBox}>
               <View style={styles.nameRow}>
@@ -556,6 +578,26 @@ export default function WorkoutsScreen() {
                   <Ionicons name="trash-outline" size={19} color={colors.danger} />
                 </Pressable>
               </View>
+
+              {hint ? (
+                <View style={[styles.hintBox, hint.increase && styles.hintBoxUp]}>
+                  <Ionicons name={hint.increase ? 'trending-up' : 'time-outline'} size={16} color={hint.increase ? colors.success : colors.textMuted} />
+                  <View style={styles.flex}>
+                    <Text style={styles.hintLast}>La dernière fois : {hint.last}</Text>
+                    <Text style={styles.hintText}>{hint.text}</Text>
+                  </View>
+                  {hint.next && !applied ? (
+                    <Pressable
+                      onPress={() => applyHint(keys, hint.next!.reps, hint.next!.weight)}
+                      hitSlop={6}
+                      accessibilityLabel="Appliquer la suggestion"
+                      style={({ pressed }) => [styles.hintBtn, { opacity: pressed ? 0.7 : 1 }]}
+                    >
+                      <Text style={styles.hintBtnText}>Appliquer</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              ) : null}
 
               <View style={styles.colHead}>
                 <Text style={[styles.colLabel, styles.colSet]}>Série</Text>
@@ -828,6 +870,22 @@ const styles = StyleSheet.create({
   },
   addSerieText: { color: colors.accent, fontWeight: '800', fontSize: 13 },
   hint: { color: colors.textDim, fontSize: 11 },
+  hintBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.background,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 8,
+    marginBottom: 8,
+  },
+  hintBoxUp: { borderColor: colors.success },
+  hintLast: { color: colors.textMuted, fontSize: 11, fontWeight: '600' },
+  hintText: { color: colors.text, fontSize: 12, marginTop: 1 },
+  hintBtn: { backgroundColor: colors.accent, borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: 6 },
+  hintBtnText: { color: colors.onAccent, fontSize: 12, fontWeight: '700' },
   routineList: { marginBottom: spacing.sm },
   routineCard: {
     width: 150,
