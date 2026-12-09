@@ -30,6 +30,7 @@ React Native 0.88 + Expo SDK 58 (TypeScript, Node.js 26 LTS) · SQLite local (`e
 - **Widget « Séance du jour »** : prochaine séance du programme et forme du jour.
 - **Saisie vocale des repas** (Nutrition → Dire mon repas) : « 150 g de riz et une pomme » → aliments Ciqual.
 - **Défi de la semaine** entre profils (Profils → Défi).
+- **Analyse de technique** (Séances → Analyse de technique) : filme une série de profil (développé militaire / push press, squat, soulevé de terre, pompes) ; squelette superposé image par image, trajectoire et vitesse de barre (m/s), phases, score /100 par répétition, contrôles chiffrés et conseil. Détection de pose ML Kit sur le téléphone, hors-ligne (module `modules/pose-analysis`).
 
 Astuces : appui long sur une routine ou une séance de l'historique pour la supprimer.
 

@@ -27,6 +27,7 @@ import ProfilesScreen from './src/screens/ProfilesScreen';
 import ChallengeScreen from './src/screens/ChallengeScreen';
 import PainScreen from './src/screens/PainScreen';
 import IntervalScreen from './src/screens/IntervalScreen';
+import FormCheckScreen from './src/screens/FormCheckScreen';
 import { PROFILE_CHANGED } from './src/profiles/profiles';
 import { initReminders } from './src/reminders/reminders';
 import { refreshWidget } from './src/widget/widgetTask';
@@ -66,6 +67,7 @@ type TabParamList = {
   Intervals: undefined;
   Pain: undefined;
   Challenge: undefined;
+  FormCheck: undefined;
 };
 
 const Tab = createBottomTabNavigator<TabParamList>();
@@ -111,6 +113,7 @@ const TAB_ICONS: Record<keyof TabParamList, { on: IconName; off: IconName }> = {
   Intervals: { on: 'stopwatch', off: 'stopwatch-outline' },
   Pain: { on: 'bandage', off: 'bandage-outline' },
   Challenge: { on: 'podium', off: 'podium-outline' },
+  FormCheck: { on: 'videocam', off: 'videocam-outline' },
 };
 
 const navRef = createNavigationContainerRef();
@@ -241,6 +244,7 @@ export default function App() {
           <Tab.Screen name="Challenge" component={ChallengeScreen} options={{ title: 'Défi' }} />
           <Tab.Screen name="Pain" component={PainScreen} options={{ title: 'Douleurs' }} />
           <Tab.Screen name="Intervals" component={IntervalScreen} options={{ title: 'Intervalles' }} />
+          <Tab.Screen name="FormCheck" component={FormCheckScreen} options={{ title: 'Technique' }} />
         </Tab.Navigator>
       </NavigationContainer>
       ) : (
