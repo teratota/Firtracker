@@ -16,7 +16,7 @@ import type {
 } from '../types';
 
 export const DB_NAME = 'fittracker.db';
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 export const DEFAULT_TARGET_STEPS = 8000;
 export const DEFAULT_BODY_WEIGHT = 75;
 export const DEFAULT_REST_SECONDS = 90;
@@ -261,6 +261,27 @@ CREATE TABLE IF NOT EXISTS heart_daily (
   rhr REAL,
   hrv REAL
 );
+
+CREATE TABLE IF NOT EXISTS supplements (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  dose TEXT,
+  kind TEXT NOT NULL DEFAULT 'complément',
+  slots_json TEXT NOT NULL,
+  reminder INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS supplement_intakes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  supplement_id INTEGER NOT NULL REFERENCES supplements(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  slot TEXT NOT NULL,
+  at TEXT NOT NULL,
+  UNIQUE (supplement_id, date, slot)
+);
+CREATE INDEX IF NOT EXISTS idx_supplement_intakes_date ON supplement_intakes(date);
 
 INSERT OR IGNORE INTO user_settings (id, target_calories, target_protein, target_carbs, target_fats)
 VALUES (1, 2500, 160, 270, 75);

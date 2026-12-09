@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import SleepCard from '../components/SleepCard';
 import WaterCard from '../components/WaterCard';
+import SupplementsCard from '../components/SupplementsCard';
 import { BodyCard, MotivationCard } from '../components/DashboardExtras';
 import { WaterDay } from '../water/water';
 import { celebrateNewBadges } from '../motivation/achievements';
@@ -216,6 +217,7 @@ export default function DashboardScreen() {
 
       <SectionTitle>Hydratation</SectionTitle>
       <WaterCard key={date} date={date} onChange={onWater} />
+      <SupplementsCard date={date} onOpen={() => navigation.navigate('Supplements')} refreshKey={focusKey} />
 
       <SectionTitle>Sommeil</SectionTitle>
       <SleepCard overview={sleep} date={date} onOpen={() => navigation.navigate('Sleep')} />
