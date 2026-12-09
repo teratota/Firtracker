@@ -157,6 +157,7 @@ export default function App() {
   const handleUrl = useCallback((url: string | null | undefined) => {
     if (!url || !navRef.isReady()) return;
     if (url.includes('scan')) (navRef as any).navigate('Nutrition', { scan: Date.now() });
+    else if (url.includes('seance')) (navRef as any).navigate('Workouts', { loadProgram: Date.now() });
   }, []);
   const onNavReady = useCallback(() => {
     Linking.getInitialURL().then(handleUrl).catch(() => undefined);

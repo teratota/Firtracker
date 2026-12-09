@@ -20,6 +20,7 @@ import {
 } from '../db/database';
 import RestTimer from '../components/RestTimer';
 import PlateLine from '../components/PlateLine';
+import { refreshWidget } from '../widget/widgetTask';
 import { activePains } from '../pain/store';
 import { Pain, riskFor, zoneOf } from '../pain/zones';
 import ExercisePicker from '../components/ExercisePicker';
@@ -399,6 +400,7 @@ export default function WorkoutsScreen() {
         built
       );
       if (programKey && list === sets) await markProgramSession(programKey);
+      refreshWidget().catch(() => undefined);
       resetForm();
       await load();
       const kcal = Math.round(estimateWorkoutKcal(built, calorieParams));

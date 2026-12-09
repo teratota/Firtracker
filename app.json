@@ -99,6 +99,17 @@
               "targetCellHeight": 2,
               "previewImage": "./assets/brand/widget-preview.png",
               "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "FitSeance",
+              "label": "Séance du jour",
+              "description": "Prochaine séance du programme et forme du jour",
+              "minWidth": "180dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 3,
+              "targetCellHeight": 2,
+              "previewImage": "./assets/brand/widget-preview.png",
+              "updatePeriodMillis": 1800000
             }
           ]
         }
