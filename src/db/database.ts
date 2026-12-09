@@ -434,6 +434,18 @@ export async function getNutritionTotals(date: string): Promise<NutritionTotals>
   return row ?? { calories: 0, protein_g: 0, carbs_g: 0, fats_g: 0 };
 }
 
+/** Calories mangées par jour sur une période (jours sans saisie absents). */
+export async function getDailyCalories(from: string, to: string): Promise<Record<string, number>> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ date: string; kcal: number }>(
+    'SELECT date, SUM(calories) AS kcal FROM nutrition_logs WHERE date >= ? AND date <= ? GROUP BY date',
+    [from, to]
+  );
+  const out: Record<string, number> = {};
+  for (const r of rows) out[r.date] = r.kcal;
+  return out;
+}
+
 export async function addNutritionLog(log: NewNutritionLog): Promise<number> {
   const db = await getDb();
   const res = await db.runAsync(

@@ -30,7 +30,8 @@ import FloatingTabBar from './src/components/FloatingTabBar';
 import { runAutoBackup } from './src/backup/backup';
 import { initWearSync } from './src/wear/wearSync';
 import './src/notify';
-import { MascotCelebrationHost } from './src/components/MascotCelebration';
+import { celebrate, MascotCelebrationHost } from './src/components/MascotCelebration';
+import { runAdaptiveAuto } from './src/nutrition/adaptiveAuto';
 
 type TabParamList = {
   Dashboard: undefined;
@@ -102,6 +103,12 @@ export default function App() {
         // Sauvegarde hebdomadaire (si un dossier a été choisi) et badges, sans bloquer le démarrage.
         setTimeout(() => {
           runAutoBackup().catch(() => undefined);
+          // Objectif calorique adaptatif : réajustement hebdomadaire (si activé).
+          runAdaptiveAuto()
+            .then((c) => {
+              if (c) celebrate({ mood: 'joie', title: 'Objectif calorique réajusté', text: `${c.from} → ${c.to} kcal par jour, d'après ta dépense réelle.` });
+            })
+            .catch(() => undefined);
         }, 4000);
         initWearSync();
       })
