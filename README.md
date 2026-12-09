@@ -23,6 +23,13 @@ React Native 0.88 + Expo SDK 58 (TypeScript, Node.js 26 LTS) · SQLite local (`e
 - **Bilan de la semaine** en image PNG à partager (accueil).
 - **Compléments et médicaments** : prises du jour à cocher sur l'accueil, séries, rappels.
 - **Profils** (Réglages → Profils) : une base par personne ; Health Connect et la montre restent sur le profil principal.
+- **Minuteur d'intervalles** (Séances) : Tabata, EMOM, AMRAP, circuit, avec annonces vocales.
+- **Calculateur de disques** sous chaque exercice à la barre (barre et disques réglables).
+- **Micronutriments** (Nutrition) : fibres, fer, calcium, magnésium, potassium, vitamines C/D/B12 et sel sur 7 jours, avec les manques.
+- **Journal des douleurs** (Séances → Douleurs) : les exercices qui sollicitent la zone sont écartés du générateur et signalés.
+- **Widget « Séance du jour »** : prochaine séance du programme et forme du jour.
+- **Saisie vocale des repas** (Nutrition → Dire mon repas) : « 150 g de riz et une pomme » → aliments Ciqual.
+- **Défi de la semaine** entre profils (Profils → Défi).
 
 Astuces : appui long sur une routine ou une séance de l'historique pour la supprimer.
 

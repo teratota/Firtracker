@@ -96,6 +96,10 @@ export default function ProfilesScreen() {
         );
       })}
 
+      {list.length > 1 && !edit ? (
+        <Button label="🏆 Défi de la semaine entre profils" variant="secondary" onPress={() => navigation.navigate('Challenge')} style={styles.challengeBtn} />
+      ) : null}
+
       {edit ? (
         <Card>
           <Field label="Prénom" placeholder="Ex. Léa" value={edit.name} onChangeText={(name) => setEdit({ ...edit, name })} />
@@ -129,6 +133,7 @@ const styles = StyleSheet.create({
   backText: { color: colors.accent, fontWeight: '600' },
   flex: { flex: 1 },
   row: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  challengeBtn: { marginBottom: spacing.md },
   item: {
     flexDirection: 'row',
     alignItems: 'center',

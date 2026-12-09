@@ -167,11 +167,16 @@ export default function DashboardScreen() {
       onRefresh={onRefresh}
     >
       {profile ? (
-        <Pressable onPress={() => navigation.navigate('Profiles')} accessibilityLabel="Changer de profil" style={styles.profileChip}>
-          <Text style={styles.profileText}>
-            {profile.emoji} {profile.name} · changer
-          </Text>
-        </Pressable>
+        <View style={styles.profileRow}>
+          <Pressable onPress={() => navigation.navigate('Profiles')} accessibilityLabel="Changer de profil" style={styles.profileChip}>
+            <Text style={styles.profileText}>
+              {profile.emoji} {profile.name} · changer
+            </Text>
+          </Pressable>
+          <Pressable onPress={() => navigation.navigate('Challenge')} accessibilityLabel="Défi de la semaine" style={styles.profileChip}>
+            <Text style={styles.profileText}>🏆 Défi</Text>
+          </Pressable>
+        </View>
       ) : null}
       <View style={styles.dayNav}>
         <Pressable onPress={() => goDay(-1)} accessibilityLabel="Jour précédent" style={styles.dayBtn}>
@@ -369,6 +374,7 @@ export default function DashboardScreen() {
 }
 
 const styles = StyleSheet.create({
+  profileRow: { flexDirection: 'row', gap: 8 },
   profileChip: {
     alignSelf: 'flex-start',
     backgroundColor: colors.card,
