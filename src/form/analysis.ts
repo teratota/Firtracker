@@ -776,3 +776,16 @@ export function liveValues(a: Analysis, frameIndex: number, refIndex: number): {
 export function statusColor(s: Status | 'wait'): string {
   return s === 'ok' ? '#a3e635' : s === 'warn' ? '#f59e0b' : s === 'bad' ? '#f43f5e' : '#64748b';
 }
+
+/** Exercice analysable correspondant à un exercice du catalogue (séance guidée), sinon null. */
+export function formExerciseFor(name: string): ExerciseId | null {
+  const n = name
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '');
+  if (/developpe (militaire|epaules)|overhead|push press|\bohp\b/.test(n)) return 'press';
+  if (/souleve de terre|deadlift|\brdl\b/.test(n)) return 'deadlift';
+  if (/pompes?|push.?up/.test(n)) return 'pushup';
+  if (/squat|thruster/.test(n) && !/bulgare|hack/.test(n)) return 'squat';
+  return null;
+}

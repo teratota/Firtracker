@@ -1,5 +1,5 @@
 // Analyse de mouvement : vidéos synthétiques (vue de profil, personne tournée vers la droite).
-import { analyzePoses, detectReps, liveValues } from '../src/form/analysis.ts';
+import { analyzePoses, detectReps, formExerciseFor, liveValues } from '../src/form/analysis.ts';
 import type { InputFrame, Joint } from '../src/form/analysis.ts';
 
 const IDX: Record<Joint, [number, number]> = {
@@ -120,5 +120,11 @@ try {
   threw = true;
 }
 if (!threw) throw new Error('personne absente');
+
+const map: [string, string | null][] = [
+  ['Développé militaire', 'press'], ['Développé épaules haltères', 'press'], ['Squats', 'squat'], ['Squat goblet', 'squat'],
+  ['Squat bulgare', null], ['Soulevé de terre roumain', 'deadlift'], ['Pompes lestées', 'pushup'], ['Développé couché', null], ['Curl barre', null],
+];
+for (const [n, id] of map) if (formExerciseFor(n) !== id) throw new Error(`correspondance ${n} → ${formExerciseFor(n)}`);
 
 console.log('OK', a.reps.map((r) => r.score), s.reps.map((r) => r.score));
