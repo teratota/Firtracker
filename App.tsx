@@ -24,6 +24,7 @@ import RemindersScreen from './src/screens/RemindersScreen';
 import RecapScreen from './src/screens/RecapScreen';
 import SupplementsScreen from './src/screens/SupplementsScreen';
 import ProfilesScreen from './src/screens/ProfilesScreen';
+import IntervalScreen from './src/screens/IntervalScreen';
 import { PROFILE_CHANGED } from './src/profiles/profiles';
 import { initReminders } from './src/reminders/reminders';
 import { refreshWidget } from './src/widget/widgetTask';
@@ -60,6 +61,7 @@ type TabParamList = {
   Recap: undefined;
   Supplements: undefined;
   Profiles: undefined;
+  Intervals: undefined;
 };
 
 const Tab = createBottomTabNavigator<TabParamList>();
@@ -102,6 +104,7 @@ const TAB_ICONS: Record<keyof TabParamList, { on: IconName; off: IconName }> = {
   Recap: { on: 'stats-chart', off: 'stats-chart-outline' },
   Supplements: { on: 'medkit', off: 'medkit-outline' },
   Profiles: { on: 'people', off: 'people-outline' },
+  Intervals: { on: 'stopwatch', off: 'stopwatch-outline' },
 };
 
 const navRef = createNavigationContainerRef();
@@ -228,6 +231,7 @@ export default function App() {
           <Tab.Screen name="Recap" component={RecapScreen} options={{ title: 'Bilan' }} />
           <Tab.Screen name="Supplements" component={SupplementsScreen} options={{ title: 'Compléments' }} />
           <Tab.Screen name="Profiles" component={ProfilesScreen} options={{ title: 'Profils' }} />
+          <Tab.Screen name="Intervals" component={IntervalScreen} options={{ title: 'Intervalles' }} />
         </Tab.Navigator>
       </NavigationContainer>
       ) : (

@@ -478,6 +478,19 @@ export default function WorkoutsScreen() {
         ]}
       />
 
+      <Pressable
+        onPress={() => navigation.navigate('Intervals')}
+        accessibilityLabel="Minuteur d'intervalles"
+        style={({ pressed }) => [styles.progEmpty, { opacity: pressed ? 0.85 : 1 }]}
+      >
+        <Text style={styles.progEmoji}>⏱️</Text>
+        <View style={styles.flex}>
+          <Text style={styles.progTitle}>Minuteur d'intervalles</Text>
+          <Text style={styles.hint}>Tabata, EMOM, AMRAP, circuit, avec la voix</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+      </Pressable>
+
       {/* Programme en cours */}
       {program ? (
         <Card>
