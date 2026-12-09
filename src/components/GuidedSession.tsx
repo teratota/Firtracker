@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, BackHandler, Modal, Pressable, ScrollView, StyleSheet, Text, Vibration, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, Vibration, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useKeepAwake } from 'expo-keep-awake';
@@ -9,6 +9,12 @@ import ExerciseGuideSheet from './ExerciseGuideSheet';
 import MascotView from './MascotView';
 import MusclesSummary from './MusclesSummary';
 import { Button } from './ui';
+import { FormCheckPlayer } from './FormCheckPlayer';
+import { cancelAnalysis, poseAvailable } from '../../modules/pose-analysis';
+import { Analysis, EXERCISES, formExerciseFor } from '../form/analysis';
+import { recordAndAnalyze } from '../form/run';
+import { saveFormCheck } from '../form/store';
+import { todayISO } from '../utils/format';
 import { findExercise } from '../data/exercises';
 import { exerciseLevels } from '../data/muscles';
 import { currentMascot } from '../mascots';
@@ -54,6 +60,10 @@ export default function GuidedSession({ visible, title, sets, restSec, onFinish,
   const [restLeft, setRestLeft] = useState(0);
   const [guide, setGuide] = useState<string | null>(null);
   const startedAt = useRef(Date.now());
+  // Analyse de technique de la série en cours (vidéo filmée pendant la séance).
+  const [form, setForm] = useState<{ progress: number; analysis: Analysis | null } | null>(null);
+  const [formScores, setFormScores] = useState<Record<string, number>>({});
+  const { width: winW, height: winH } = useWindowDimensions();
 
   useEffect(() => {
     if (!visible) return;
@@ -61,6 +71,7 @@ export default function GuidedSession({ visible, title, sets, restSec, onFinish,
     setIdx(0);
     setDone(new Set());
     setPhase('work');
+    setFormScores({});
     startedAt.current = Date.now();
   }, [visible, sets]);
 
@@ -146,6 +157,36 @@ export default function GuidedSession({ visible, title, sets, restSec, onFinish,
       setPhase('work');
     }
   };
+
+  const formEx = cur ? formExerciseFor(cur.exercise_name) : null;
+
+  const filmSet = async () => {
+    if (!formEx || !cur) return;
+    const key = cur.key;
+    try {
+      const a = await recordAndAnalyze(
+        'camera',
+        formEx,
+        () => setForm({ progress: 0, analysis: null }),
+        (d, t) => setForm({ progress: d / Math.max(1, t), analysis: null })
+      );
+      if (!a) return;
+      setForm({ progress: 1, analysis: a });
+      if (a.reps.length) {
+        saveFormCheck(a, todayISO());
+        setFormScores((m) => ({ ...m, [key]: a.averageScore }));
+      } else {
+        Alert.alert('Aucune répétition repérée', `Filme bien de profil, le corps entier dans le cadre (${EXERCISES[formEx].label}).`);
+      }
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      setForm(null);
+      if (!/annul/i.test(msg)) Alert.alert('Analyse impossible', msg);
+    }
+  };
+
+  /** Reporte le nombre de répétitions détectées dans la série en cours. */
+  const applyReps = (n: number) => setPlan((p) => p.map((s, i) => (i === idx ? { ...s, reps: String(n) } : s)));
 
   const doneSets = plan.filter((s) => done.has(s.key));
   const minutes = Math.max(1, Math.round((Date.now() - startedAt.current) / 60000));
@@ -234,7 +275,20 @@ export default function GuidedSession({ visible, title, sets, restSec, onFinish,
                 </>
               )}
               <Text style={styles.hint}>Les +/- s’appliquent aussi aux séries suivantes de cet exercice.</Text>
+              {formScores[cur.key] !== undefined ? (
+                <Text style={styles.formScore}>🎥 Technique de cette série : {formScores[cur.key]}/100</Text>
+              ) : null}
             </View>
+
+            {formEx && poseAvailable && !timed ? (
+              <Button
+                label="🎥  Filmer ma série (analyse de technique)"
+                variant="secondary"
+                small
+                onPress={filmSet}
+                style={{ marginBottom: spacing.md }}
+              />
+            ) : null}
 
             <Button label="✓  Série terminée" variant="success" onPress={finishSet} />
             <View style={styles.row}>
@@ -255,6 +309,42 @@ export default function GuidedSession({ visible, title, sets, restSec, onFinish,
         )}
       </SafeAreaView>
       <ExerciseGuideSheet name={guide} onClose={() => setGuide(null)} />
+      <Modal visible={!!form} animationType="slide" onRequestClose={() => (form?.analysis ? setForm(null) : cancelAnalysis())}>
+        <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+          <View style={styles.header}>
+            <Pressable
+              onPress={() => (form?.analysis ? setForm(null) : cancelAnalysis())}
+              hitSlop={12}
+              accessibilityLabel="Fermer l'analyse"
+            >
+              <Ionicons name="close" size={26} color={colors.text} />
+            </Pressable>
+            <Text style={styles.headTitle} numberOfLines={1}>
+              Technique · {cur?.exercise_name}
+            </Text>
+          </View>
+          {form?.analysis ? (
+            <ScrollView contentContainerStyle={styles.body}>
+              <FormCheckPlayer a={form.analysis} width={winW - 2 * spacing.lg} maxH={winH * 0.55} />
+              {form.analysis.reps.length && cur && String(form.analysis.reps.length) !== cur.reps ? (
+                <Button
+                  label={`Noter ${form.analysis.reps.length} répétitions pour cette série`}
+                  variant="secondary"
+                  onPress={() => applyReps(form.analysis!.reps.length)}
+                  style={{ marginTop: spacing.md }}
+                />
+              ) : null}
+              <Button label="Retour à la séance" onPress={() => setForm(null)} style={{ marginTop: spacing.sm }} />
+            </ScrollView>
+          ) : (
+            <View style={styles.restWrap}>
+              <ActivityIndicator color={colors.accent} size="large" />
+              <Text style={styles.sub}>Analyse sur le téléphone… {Math.round((form?.progress ?? 0) * 100)} %</Text>
+              <Button label="Annuler" variant="ghost" small onPress={cancelAnalysis} style={{ marginTop: spacing.md }} />
+            </View>
+          )}
+        </SafeAreaView>
+      </Modal>
     </Modal>
   );
 }
@@ -310,6 +400,7 @@ const styles = StyleSheet.create({
   stepUnit: { color: colors.textMuted, fontSize: 13, marginTop: -4 },
   hint: { color: colors.textDim, fontSize: 11, textAlign: 'center', marginTop: spacing.sm },
   row: { alignItems: 'center', marginTop: spacing.sm },
+  formScore: { color: colors.accent, fontWeight: '800', textAlign: 'center', marginTop: spacing.sm },
   nextUp: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.md, fontSize: 14 },
   restWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
   restLabel: { color: colors.textMuted, fontSize: 18, fontWeight: '700', marginTop: spacing.md },

@@ -509,6 +509,19 @@ export default function WorkoutsScreen() {
           </View>
         </Pressable>
       </View>
+      <View style={styles.toolRow}>
+        <Pressable
+          onPress={() => navigation.navigate('FormCheck')}
+          accessibilityLabel="Analyse de mouvement par vidéo"
+          style={({ pressed }) => [styles.toolBtn, { opacity: pressed ? 0.85 : 1 }]}
+        >
+          <Text style={styles.progEmoji}>🎥</Text>
+          <View style={styles.flex}>
+            <Text style={styles.progTitle}>Analyse de technique</Text>
+            <Text style={styles.hint}>Filme une série : squelette, vitesse de barre, score et conseils</Text>
+          </View>
+        </Pressable>
+      </View>
 
       {/* Programme en cours */}
       {program ? (
