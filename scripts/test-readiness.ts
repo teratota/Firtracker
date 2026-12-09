@@ -1,0 +1,11 @@
+import { heartSignal, restingFromSamples } from '../src/health/readiness.ts';
+const base = Array.from({ length: 20 }, (_, i) => ({ date: `2026-11-${String(i + 1).padStart(2, '0')}`, rhr: 55 + (i % 3) - 1, hrv: 50 + (i % 5) - 2 }));
+const good = heartSignal([...base, { date: '2026-12-01', rhr: 52, hrv: 62 }])!;
+const bad = heartSignal([...base, { date: '2026-12-01', rhr: 62, hrv: 35 }])!;
+console.log(good, bad);
+if (!(good.hrvPart! > 0.8 && good.rhrPart! > 0.7)) throw new Error('bonne forme');
+if (!(bad.hrvPart! < 0.2 && bad.rhrPart! < 0.2 && bad.note)) throw new Error('fatigue');
+if (heartSignal(base.slice(0, 3)) !== null) throw new Error('trop peu d’historique');
+const r = restingFromSamples([...Array(90).fill(70), ...Array(10).fill(50), 200]);
+if (r !== 50) throw new Error('fc repos ' + r);
+console.log('OK');

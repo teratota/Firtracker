@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Button, Card, Chip, EmptyText, Field, Screen, SectionTitle } from '../components/ui';
@@ -31,6 +31,7 @@ import { colors, radius, spacing } from '../theme';
 import { formatShortDate, numToInput, parseDecimal, todayISO } from '../utils/format';
 import type { UserSettings } from '../types';
 import { celebrateNewBadges } from '../motivation/achievements';
+import { AdaptivePrefs, AdaptiveState, applyCalorieTarget, computeAdaptive, readAdaptivePrefs, saveAdaptivePrefs } from '../nutrition/adaptiveAuto';
 
 const RANGES = [
   { id: 30, label: '30 j' },
@@ -58,6 +59,8 @@ export default function BodyScreen() {
   const [syncing, setSyncing] = useState(false);
   const [profile, setProfile] = useState<BodyProfile>({ sex: null, heightCm: null });
   const [heightInput, setHeightInput] = useState('');
+  const [adaptive, setAdaptive] = useState<AdaptiveState | null>(null);
+  const [adaptivePrefs, setAdaptivePrefs] = useState<AdaptivePrefs | null>(null);
 
   const reload = useCallback(async () => {
     const [m, p, g, s, prof] = await Promise.all([getBodyMeasures(), getProgressPhotos(), readWeightGoal(), getSettings(), readBodyProfile()]);
@@ -68,6 +71,8 @@ export default function BodyScreen() {
     setGoal(g);
     setGoalInput(g.target ? String(g.target).replace('.', ',') : '');
     setSettings(s);
+    computeAdaptive().then(setAdaptive).catch(() => setAdaptive(null));
+    readAdaptivePrefs().then(setAdaptivePrefs).catch(() => undefined);
     const today = m.find((x) => x.date === todayISO());
     setWeight(today?.weight_kg ? String(today.weight_kg).replace('.', ',') : '');
   }, []);
@@ -147,6 +152,19 @@ export default function BodyScreen() {
     });
     Alert.alert('Objectif mis à jour', `Nouvel objectif : ${advice.suggested} kcal par jour.`);
     await reload();
+  };
+
+  const applyAdaptive = async () => {
+    if (!settings || !adaptive?.advice) return;
+    await applyCalorieTarget(settings, adaptive.advice.target);
+    Alert.alert('Objectif mis à jour', `Nouvel objectif : ${adaptive.advice.target} kcal par jour.`);
+    await reload();
+  };
+
+  const toggleAuto = async (auto: boolean) => {
+    const p = { ...(adaptivePrefs ?? { auto: false, lastWeek: null, lastChange: null }), auto, lastWeek: null };
+    setAdaptivePrefs(p);
+    await saveAdaptivePrefs(p);
   };
 
   const addPhoto = async (source: 'camera' | 'galerie') => {
@@ -371,7 +389,33 @@ export default function BodyScreen() {
             ))}
           </View>
           {eta ? <Text style={styles.eta}>🎯 Au rythme actuel : objectif atteint vers le {eta}</Text> : null}
-          {advice ? (
+          {adaptive?.advice && settings ? (
+            <View style={styles.advice}>
+              <Text style={styles.title}>🔥 Objectif adaptatif</Text>
+              <Text style={styles.muted}>{adaptive.advice.text}</Text>
+              {Math.abs(adaptive.advice.target - settings.target_calories) >= 50 ? (
+                <Button label={`Passer à ${adaptive.advice.target} kcal`} small onPress={applyAdaptive} style={styles.mt} />
+              ) : (
+                <Text style={[styles.small, styles.mt]}>Ton objectif actuel ({settings.target_calories} kcal) est déjà le bon.</Text>
+              )}
+            </View>
+          ) : null}
+          <View style={[styles.autoRow, styles.mt]}>
+            <View style={styles.flex}>
+              <Text style={styles.title}>Réajuster tout seul chaque semaine</Text>
+              <Text style={styles.small}>
+                {adaptivePrefs?.lastChange
+                  ? `Dernier réajustement le ${formatShortDate(adaptivePrefs.lastChange.date)} : ${adaptivePrefs.lastChange.from} → ${adaptivePrefs.lastChange.to} kcal.`
+                  : "Le lundi, l'objectif suit ta dépense réelle (±250 kcal au plus par semaine)."}
+              </Text>
+            </View>
+            <Switch
+              value={!!adaptivePrefs?.auto}
+              onValueChange={(v) => toggleAuto(v).catch(() => undefined)}
+              trackColor={{ true: colors.accent, false: colors.border }}
+            />
+          </View>
+          {adaptive?.advice ? null : advice ? (
             <View style={styles.advice}>
               <Text style={styles.title}>🍽️ Ajustement des calories</Text>
               <Text style={styles.muted}>{advice.text}</Text>
@@ -381,7 +425,7 @@ export default function BodyScreen() {
             </View>
           ) : (
             <Text style={styles.small}>
-              Après ~2 semaines de pesées, l'appli compare ta tendance réelle à l'objectif et propose d'ajuster tes calories.
+              Après ~2 semaines de pesées et de repas saisis, l'appli calcule ta dépense réelle et propose l'objectif calorique qui colle à ton rythme.
             </Text>
           )}
         </Card>
@@ -483,6 +527,7 @@ export default function BodyScreen() {
 }
 
 const styles = StyleSheet.create({
+  autoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   flex: { flex: 1 },
   back: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm },
   backText: { color: colors.accent, fontWeight: '600' },

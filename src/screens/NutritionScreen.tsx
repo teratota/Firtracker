@@ -236,6 +236,7 @@ export default function NutritionScreen() {
         items={[
           { emoji: '⏱️', title: 'Jeûne', sub: 'Minuteur 16:8 et autres', onPress: () => navigation.navigate('Fasting') },
           { emoji: '👨‍🍳', title: 'Recettes IA', sub: 'Selon tes calories ou ton frigo', onPress: () => navigation.navigate('Ai', { section: 'recettes' }) },
+          { emoji: '💊', title: 'Compléments', sub: 'Prises du jour et rappels', onPress: () => navigation.navigate('Supplements') },
         ]}
       />
 

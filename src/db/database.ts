@@ -1,4 +1,5 @@
 import * as SQLite from 'expo-sqlite';
+import { activeProfileId, dbNameFor } from '../profiles/active';
 import type {
   AppStats,
   HealthActivity,
@@ -16,7 +17,7 @@ import type {
 } from '../types';
 
 export const DB_NAME = 'fittracker.db';
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 export const DEFAULT_TARGET_STEPS = 8000;
 export const DEFAULT_BODY_WEIGHT = 75;
 export const DEFAULT_REST_SECONDS = 90;
@@ -256,6 +257,33 @@ CREATE TABLE IF NOT EXISTS scanned_products (
   scanned_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS heart_daily (
+  date TEXT PRIMARY KEY,
+  rhr REAL,
+  hrv REAL
+);
+
+CREATE TABLE IF NOT EXISTS supplements (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  dose TEXT,
+  kind TEXT NOT NULL DEFAULT 'complément',
+  slots_json TEXT NOT NULL,
+  reminder INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS supplement_intakes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  supplement_id INTEGER NOT NULL REFERENCES supplements(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  slot TEXT NOT NULL,
+  at TEXT NOT NULL,
+  UNIQUE (supplement_id, date, slot)
+);
+CREATE INDEX IF NOT EXISTS idx_supplement_intakes_date ON supplement_intakes(date);
+
 INSERT OR IGNORE INTO user_settings (id, target_calories, target_protein, target_carbs, target_fats)
 VALUES (1, 2500, 160, 270, 75);
 `;
@@ -297,9 +325,27 @@ const SEED_ROUTINES: { name: string; category: WorkoutCategory; sets: NewWorkout
 ];
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+/** Base du profil actif (une base par profil). */
+let activeDbName = dbNameFor(activeProfileId());
+
+export const currentDbName = () => activeDbName;
+
+/** Ferme la base courante et bascule sur celle d'un autre profil (ouverte au prochain getDb). */
+export async function switchDatabase(name: string): Promise<void> {
+  if (dbPromise) {
+    try {
+      const db = await dbPromise;
+      await db.closeAsync();
+    } catch {
+      // base déjà fermée ou jamais ouverte
+    }
+  }
+  dbPromise = null;
+  activeDbName = name;
+}
 
 async function openAndInitialize(): Promise<SQLite.SQLiteDatabase> {
-  const db = await SQLite.openDatabaseAsync(DB_NAME);
+  const db = await SQLite.openDatabaseAsync(activeDbName);
   await db.execAsync(SCHEMA_SQL);
   await migrate(db);
   await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
@@ -434,6 +480,25 @@ export async function getNutritionTotals(date: string): Promise<NutritionTotals>
   return row ?? { calories: 0, protein_g: 0, carbs_g: 0, fats_g: 0 };
 }
 
+/** Calories mangées par jour sur une période (jours sans saisie absents). */
+export async function getDailyCalories(from: string, to: string): Promise<Record<string, number>> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ date: string; kcal: number }>(
+    'SELECT date, SUM(calories) AS kcal FROM nutrition_logs WHERE date >= ? AND date <= ? GROUP BY date',
+    [from, to]
+  );
+  const out: Record<string, number> = {};
+  for (const r of rows) out[r.date] = r.kcal;
+  return out;
+}
+
+/** Écouteurs appelés après chaque ajout au journal (ex. rappels de repas à reprogrammer). */
+const nutritionListeners = new Set<(date: string) => void>();
+export function onNutritionLogged(fn: (date: string) => void): () => void {
+  nutritionListeners.add(fn);
+  return () => nutritionListeners.delete(fn);
+}
+
 export async function addNutritionLog(log: NewNutritionLog): Promise<number> {
   const db = await getDb();
   const res = await db.runAsync(
@@ -441,6 +506,13 @@ export async function addNutritionLog(log: NewNutritionLog): Promise<number> {
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
     [log.date, log.meal_type, log.food_name, Math.round(log.calories), log.protein_g, log.carbs_g, log.fats_g]
   );
+  for (const fn of nutritionListeners) {
+    try {
+      fn(log.date);
+    } catch {
+      // un écouteur en erreur ne bloque pas la saisie
+    }
+  }
   return res.lastInsertRowId;
 }
 
@@ -838,6 +910,36 @@ export async function saveWorkout(workout: NewWorkout, sets: NewWorkoutSet[]): P
 export async function deleteWorkout(id: number): Promise<void> {
   const db = await getDb();
   await db.runAsync('DELETE FROM workouts WHERE id = ?', [id]);
+}
+
+/**
+ * Dernière séance de chaque exercice (clé = nom en minuscules) : date et séries,
+ * pour la suggestion de charge (surcharge progressive).
+ */
+export async function getLastPerformances(): Promise<
+  Map<string, { date: string; sets: { reps: number | null; weight_kg: number | null }[] }>
+> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ wid: number; date: string; name: string; reps: number | null; weight_kg: number | null }>(
+    `SELECT w.id AS wid, w.date AS date, s.exercise_name AS name, s.reps AS reps, s.weight_kg AS weight_kg
+     FROM workout_sets s JOIN workouts w ON w.id = s.workout_id
+     WHERE s.reps IS NOT NULL
+     ORDER BY w.date DESC, w.id DESC, s.set_number ASC
+     LIMIT 4000`
+  );
+  const out = new Map<string, { date: string; sets: { reps: number | null; weight_kg: number | null }[] }>();
+  const owner = new Map<string, number>();
+  for (const r of rows) {
+    const k = r.name.trim().toLowerCase();
+    const wid = owner.get(k);
+    if (wid === undefined) {
+      owner.set(k, r.wid);
+      out.set(k, { date: r.date, sets: [{ reps: r.reps, weight_kg: r.weight_kg }] });
+    } else if (wid === r.wid) {
+      out.get(k)!.sets.push({ reps: r.reps, weight_kg: r.weight_kg });
+    }
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ */

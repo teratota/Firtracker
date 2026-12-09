@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { celebrate } from '../components/MascotCelebration';
 import { workoutLine } from '../mascots/reactions';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   addRoutine,
@@ -12,6 +12,7 @@ import {
   getRecentWorkouts,
   getRoutines,
   getSettings,
+  getLastPerformances,
   DEFAULT_BODY_WEIGHT,
   DEFAULT_REST_SECONDS,
   parseRoutineSets,
@@ -29,6 +30,10 @@ import { AiSession, sessionToSets } from '../ai/coach';
 import ExerciseGuideSheet from '../components/ExerciseGuideSheet';
 import MusclesSummary from '../components/MusclesSummary';
 import { GeneratedWorkout } from '../workouts/generator';
+import { LoadKind, overloadHint, Performance } from '../workouts/overload';
+import { deloadWeight, findProgram, nextSession, NextSession, ProgramTemplate, sessionSets, totalSessions } from '../programs/programs';
+import { markProgramSession, readProgram } from '../programs/store';
+import { loadSleepOverview, Recovery } from '../sleep/sleep';
 import { ExerciseDef, estimateSetKcal, estimateWorkoutKcal, findExercise } from '../data/exercises';
 import HealthActivityCard from '../components/HealthActivityCard';
 import { syncActivities } from '../health/activities';
@@ -107,6 +112,7 @@ function toDraft(s: NewWorkoutSet): DraftSet {
 
 export default function WorkoutsScreen() {
   const navigation = useNavigation<any>();
+  const route = useRoute<any>();
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<WorkoutCategory>('Musculation');
   const [notes, setNotes] = useState('');
@@ -135,14 +141,27 @@ export default function WorkoutsScreen() {
   }, [pendingGuided]);
   const [guided, setGuided] = useState(false);
   const [guideName, setGuideName] = useState<string | null>(null);
+  const [perfs, setPerfs] = useState<Map<string, Performance>>(new Map());
+  const [form, setForm] = useState<Recovery | null>(null);
+  const [program, setProgram] = useState<{ t: ProgramTemplate; next: NextSession | null; done: number } | null>(null);
+  /** Séance du programme chargée dans le formulaire (cochée à l'enregistrement). */
+  const [programKey, setProgramKey] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const [r, w, h, st] = await Promise.all([
+    const [r, w, h, st, pf] = await Promise.all([
       getRoutines(),
       getRecentWorkouts(10),
       getRecentHealthActivities(15),
       getSettings(),
+      getLastPerformances(),
     ]);
+    setPerfs(pf);
+    loadSleepOverview(todayISO(), 7)
+      .then((o) => setForm(o.recovery))
+      .catch(() => setForm(null));
+    const prog = await readProgram();
+    const t = prog ? findProgram(prog.templateId) : null;
+    setProgram(t && prog ? { t, next: nextSession(t, prog), done: prog.done.length } : null);
     setWeightKg(st.body_weight_kg);
     setRestSec(st.rest_seconds);
     setRoutines(r);
@@ -200,10 +219,13 @@ export default function WorkoutsScreen() {
 
   /** 3 séries pré-remplies (10 reps ou 1 min, dernière charge connue). */
   const defaultSeries = (ex: ExerciseDef): DraftSet[] => {
-    const kg = ex.equipment === 'Poids du corps' || ex.timed ? '' : numToInput(lastWeight(ex.name));
+    // Suggestion de surcharge progressive d'après la dernière séance, sinon dernière charge connue.
+    const kind: LoadKind = ex.equipment === 'Poids du corps' ? 'corps' : ex.equipment === 'Barre' || ex.equipment === 'Machine' ? 'barre' : 'petit';
+    const next = ex.timed ? null : overloadHint(perfs.get(normalize(ex.name)), kind)?.next ?? null;
+    const kg = ex.equipment === 'Poids du corps' || ex.timed ? '' : numToInput(next?.weight ?? lastWeight(ex.name));
     return [1, 2, 3].map(() => ({
       ...emptySet(ex.name),
-      reps: ex.timed ? '' : '10',
+      reps: ex.timed ? '' : String(next?.reps ?? 10),
       min: ex.timed ? '1' : '',
       weight: kg,
     }));
@@ -224,6 +246,36 @@ export default function WorkoutsScreen() {
     });
   };
 
+  /** Charge la prochaine séance du programme, avec la charge suggérée pour chaque exercice. */
+  const loadProgramSession = useCallback(() => {
+    if (!program?.next) return;
+    const { next, t } = program;
+    const drafts = sessionSets(next.day, next.deload).map((st) => {
+      const d = toDraft(st);
+      const def = findExercise(st.exercise_name);
+      if (!def || def.timed || def.equipment === 'Poids du corps') return d;
+      const kind: LoadKind = def.equipment === 'Barre' || def.equipment === 'Machine' ? 'barre' : 'petit';
+      const h = overloadHint(perfs.get(normalize(st.exercise_name)), kind)?.next;
+      const kg = h?.weight ?? lastWeight(st.exercise_name);
+      return { ...d, weight: kg ? numToInput(next.deload ? deloadWeight(kg) : kg) : '' };
+    });
+    setTitle(`${t.name} · S${next.week} ${next.day.name}${next.deload ? ' (décharge)' : ''}`);
+    setCategory('Musculation');
+    setSets(drafts.length ? drafts : [emptySet()]);
+    setActiveRoutineId(null);
+    setProgramKey(next.key);
+  }, [program, perfs, lastWeight]);
+
+  // Bouton « Faire cette séance » de l'écran Programme.
+  const loadReq = route.params?.loadProgram as number | undefined;
+  const [handledReq, setHandledReq] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    if (loadReq && loadReq !== handledReq && program?.next) {
+      setHandledReq(loadReq);
+      loadProgramSession();
+    }
+  }, [loadReq, handledReq, program, loadProgramSession]);
+
   const applyGenerated = (w: GeneratedWorkout) => {
     setGenOpen(false);
     setTitle(w.title);
@@ -235,6 +287,14 @@ export default function WorkoutsScreen() {
   const renameGroup = (keys: string[], name: string) => {
     const k = new Set(keys);
     setSets((prev) => prev.map((s) => (k.has(s.key) ? { ...s, exercise_name: name } : s)));
+  };
+
+  /** Applique la suggestion de surcharge progressive à toutes les séries du bloc. */
+  const applyHint = (keys: string[], reps: number, weight: number | null) => {
+    const k = new Set(keys);
+    setSets((prev) =>
+      prev.map((s) => (k.has(s.key) ? { ...s, reps: String(reps), weight: weight !== null ? numToInput(weight) : s.weight } : s))
+    );
   };
 
   const removeGroup = (keys: string[]) => {
@@ -283,6 +343,7 @@ export default function WorkoutsScreen() {
     setCategory('Musculation');
     setSets([emptySet()]);
     setActiveRoutineId(null);
+    setProgramKey(null);
   };
 
   const buildSets = (list: DraftSet[] = sets): NewWorkoutSet[] => {
@@ -332,6 +393,7 @@ export default function WorkoutsScreen() {
         },
         built
       );
+      if (programKey && list === sets) await markProgramSession(programKey);
       resetForm();
       await load();
       const kcal = Math.round(estimateWorkoutKcal(built, calorieParams));
@@ -372,6 +434,7 @@ export default function WorkoutsScreen() {
     setCategory(WORKOUT_CATEGORIES.includes(r.category) ? r.category : 'Musculation');
     setSets(parsed.length ? parsed.map(toDraft) : [emptySet()]);
     setActiveRoutineId(r.id);
+    setProgramKey(null);
   };
 
   const confirmDeleteRoutine = (r: RoutineTemplate) => {
@@ -415,6 +478,44 @@ export default function WorkoutsScreen() {
         ]}
       />
 
+      {/* Programme en cours */}
+      {program ? (
+        <Card>
+          <View style={styles.progHead}>
+            <Text style={styles.progEmoji}>📅</Text>
+            <View style={styles.flex}>
+              <Text style={styles.progTitle}>{program.t.name}</Text>
+              <Text style={styles.hint}>
+                {program.next
+                  ? `Semaine ${program.next.week}/${program.t.weeks} · séance ${program.next.day.name}${program.next.deload ? ' · décharge' : ''} · ${program.done}/${totalSessions(program.t)} faites`
+                  : 'Programme terminé 🎉'}
+              </Text>
+            </View>
+            <Button label="Voir" variant="ghost" small onPress={() => navigation.navigate('Program')} />
+          </View>
+          {program.next ? (
+            programKey === program.next.key ? (
+              <Text style={[styles.hint, styles.progLoaded]}>Séance chargée ci-dessous : elle sera cochée à l'enregistrement.</Text>
+            ) : (
+              <Button label="Charger la séance du jour" small onPress={loadProgramSession} style={styles.progBtn} />
+            )
+          ) : null}
+        </Card>
+      ) : (
+        <Pressable
+          onPress={() => navigation.navigate('Program')}
+          accessibilityLabel="Choisir un programme"
+          style={({ pressed }) => [styles.progEmpty, { opacity: pressed ? 0.85 : 1 }]}
+        >
+          <Text style={styles.progEmoji}>📅</Text>
+          <View style={styles.flex}>
+            <Text style={styles.progTitle}>Suivre un programme</Text>
+            <Text style={styles.hint}>Full body, Haut/Bas, PPL, maison… sur 6 à 8 semaines</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+        </Pressable>
+      )}
+
       {/* Routines en 1 clic */}
       <SectionTitle right={<Text style={styles.hint}>Appui long = supprimer</Text>}>Routines en 1 clic</SectionTitle>
       {routines.length === 0 ? (
@@ -457,6 +558,21 @@ export default function WorkoutsScreen() {
         Nouvelle séance
       </SectionTitle>
       <Card>
+        {form ? (
+          <Pressable
+            onPress={() => navigation.navigate('Sleep')}
+            accessibilityLabel="Forme du jour"
+            style={[styles.formBox, { borderColor: form.level === 'repos' ? colors.danger : form.level === 'léger' ? colors.warning : colors.success }]}
+          >
+            <Text style={styles.formScore}>{form.score}</Text>
+            <View style={styles.flex}>
+              <Text style={styles.progTitle}>Forme du jour · {form.label}</Text>
+              <Text style={styles.hint}>{form.advice}</Text>
+              {form.heart?.note ? <Text style={styles.hint}>❤️ {form.heart.note}</Text> : null}
+            </View>
+          </Pressable>
+        ) : null}
+
         <Pressable
           onPress={() => setCoachOpen(true)}
           accessibilityLabel="Coach IA"
@@ -518,6 +634,12 @@ export default function WorkoutsScreen() {
           const kcal = g.name.trim()
             ? g.sets.reduce((t, x) => t + estimateSetKcal(draftToSetLike(x), calorieParams), 0)
             : 0;
+          const kind: LoadKind =
+            !def || def.equipment === 'Poids du corps' ? (def ? 'corps' : 'petit') : def.equipment === 'Barre' || def.equipment === 'Machine' ? 'barre' : 'petit';
+          const hint = g.name.trim() && !timed && !cardio ? overloadHint(perfs.get(normalize(g.name)), kind) : null;
+          const applied =
+            !!hint?.next &&
+            g.sets.every((x) => parseInteger(x.reps) === hint.next!.reps && (hint.next!.weight === null || parseDecimal(x.weight) === hint.next!.weight));
           return (
             <View key={g.sets[0].key} style={styles.setBox}>
               <View style={styles.nameRow}>
@@ -556,6 +678,26 @@ export default function WorkoutsScreen() {
                   <Ionicons name="trash-outline" size={19} color={colors.danger} />
                 </Pressable>
               </View>
+
+              {hint ? (
+                <View style={[styles.hintBox, hint.increase && styles.hintBoxUp]}>
+                  <Ionicons name={hint.increase ? 'trending-up' : 'time-outline'} size={16} color={hint.increase ? colors.success : colors.textMuted} />
+                  <View style={styles.flex}>
+                    <Text style={styles.hintLast}>La dernière fois : {hint.last}</Text>
+                    <Text style={styles.hintText}>{hint.text}</Text>
+                  </View>
+                  {hint.next && !applied ? (
+                    <Pressable
+                      onPress={() => applyHint(keys, hint.next!.reps, hint.next!.weight)}
+                      hitSlop={6}
+                      accessibilityLabel="Appliquer la suggestion"
+                      style={({ pressed }) => [styles.hintBtn, { opacity: pressed ? 0.7 : 1 }]}
+                    >
+                      <Text style={styles.hintBtnText}>Appliquer</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              ) : null}
 
               <View style={styles.colHead}>
                 <Text style={[styles.colLabel, styles.colSet]}>Série</Text>
@@ -828,6 +970,46 @@ const styles = StyleSheet.create({
   },
   addSerieText: { color: colors.accent, fontWeight: '800', fontSize: 13 },
   hint: { color: colors.textDim, fontSize: 11 },
+  progHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  progEmoji: { fontSize: 24 },
+  formBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  formScore: { color: colors.text, fontSize: 24, fontWeight: '800', minWidth: 40, textAlign: 'center' },
+  progEmpty: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  progTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
+  progLoaded: { marginTop: spacing.sm },
+  progBtn: { marginTop: spacing.sm },
+  hintBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.background,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 8,
+    marginBottom: 8,
+  },
+  hintBoxUp: { borderColor: colors.success },
+  hintLast: { color: colors.textMuted, fontSize: 11, fontWeight: '600' },
+  hintText: { color: colors.text, fontSize: 12, marginTop: 1 },
+  hintBtn: { backgroundColor: colors.accent, borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: 6 },
+  hintBtnText: { color: colors.onAccent, fontSize: 12, fontWeight: '700' },
   routineList: { marginBottom: spacing.sm },
   routineCard: {
     width: 150,

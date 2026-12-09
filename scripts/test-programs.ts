@@ -1,0 +1,15 @@
+import { PROGRAMS, nextSession, sessionSets, isDeloadWeek, deloadWeight } from '../src/programs/programs.ts';
+import { EXERCISES } from '../src/data/exercises.ts';
+const names = new Set(EXERCISES.map((e) => e.name));
+for (const t of PROGRAMS) for (const d of t.days) for (const e of d.exercises) if (!names.has(e.name)) throw new Error(`Exercice inconnu : ${e.name} (${t.name})`);
+const t = PROGRAMS[0];
+let n = nextSession(t, { templateId: t.id, startDate: '2026-12-01', done: [] })!;
+if (n.key !== '1-0' || n.deload) throw new Error('première séance');
+n = nextSession(t, { templateId: t.id, startDate: '', done: ['1-0', '1-1', '1-2', '2-0', '2-1', '2-2', '3-0', '3-1', '3-2'] })!;
+if (n.key !== '4-0' || !n.deload || !isDeloadWeek(t, 4)) throw new Error('décharge semaine 4');
+const sets = sessionSets(n.day, true);
+if (sets.filter((s) => s.exercise_name === 'Squats').length !== 2) throw new Error('une série de moins');
+if (deloadWeight(62.5) !== 56.5) throw new Error('charge décharge ' + deloadWeight(62.5));
+const all = Array.from({ length: t.weeks }, (_, w) => t.days.map((_, d) => `${w + 1}-${d}`)).flat();
+if (nextSession(t, { templateId: t.id, startDate: '', done: all }) !== null) throw new Error('fin');
+console.log('OK', PROGRAMS.length, 'programmes');

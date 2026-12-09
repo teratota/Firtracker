@@ -37,6 +37,12 @@ export function todayISO(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+/** Date locale d'il y a `n` jours (négatif = dans le futur), au format YYYY-MM-DD. */
+export function isoDaysAgo(n: number, from: Date = new Date()): string {
+  const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() - n);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 function parseISO(iso: string): Date {
   const [y, m, d] = iso.split('-').map((p) => parseInt(p, 10));
   return new Date(y, (m || 1) - 1, d || 1);

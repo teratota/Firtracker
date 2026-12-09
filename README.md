@@ -13,6 +13,17 @@ React Native 0.88 + Expo SDK 58 (TypeScript, Node.js 26 LTS) · SQLite local (`e
 | 🍽 Repas | **Planning de la semaine** (plats enregistrés, aliments, repas libres, portions, kcal/jour), **partage du menu**, copie de la semaine précédente, génération de la liste de courses ; liste de courses classée par rayon (via Ciqual), ajout des ingrédients d'un plat, cases à cocher, **partage** (WhatsApp, SMS, mail…) |
 | ⚙️ Réglages | **Apparence** : mode Sombre / Noir AMOLED / Clair, 9 couleurs d'accent avec aperçu, animation de démarrage (mascotte Hali) ; Objectifs journaliers (dont pas), accès Health Connect, export du fichier brut `fittracker.db` et export JSON complet |
 
+### Nouveautés
+
+- **Suggestion de charge** : sous chaque exercice, « la dernière fois : 3×8 à 60 kg » et la charge ou les reps à viser (double progression), bouton *Appliquer*.
+- **Objectif calorique adaptatif** (écran Poids) : dépense réelle calculée à partir des repas saisis et de la tendance du poids, objectif conseillé, réajustement automatique hebdomadaire en option (±250 kcal max).
+- **Programmes** sur 6 à 8 semaines (Full body, Haut/Bas, PPL, haltères, poids du corps) avec semaine de décharge ; la séance du jour se charge en 1 clic dans Séances.
+- **Forme du jour** : FC repos et VFC (Health Connect, ou FC repos estimée pendant la nuit) comparées à ta moyenne, ajoutées à l'indice de récupération.
+- **Rappels** (Réglages → Rappels) : pesée, séance les jours choisis, repas non noté, photo de progression.
+- **Bilan de la semaine** en image PNG à partager (accueil).
+- **Compléments et médicaments** : prises du jour à cocher sur l'accueil, séries, rappels.
+- **Profils** (Réglages → Profils) : une base par personne ; Health Connect et la montre restent sur le profil principal.
+
 Astuces : appui long sur une routine ou une séance de l'historique pour la supprimer.
 
 ## Arborescence

@@ -1,6 +1,7 @@
 import { AppState, DeviceEventEmitter } from 'react-native';
 import { connectedWatches, drainEvents, onWearEvent, putState, wearAvailable } from '../../modules/wear-link';
 import { getNutritionTotals, getRoutines, getSettings, getSteps, parseRoutineSets } from '../db/database';
+import { isMainProfile } from '../profiles/active';
 import { addWater, getWaterByDate, readWaterPrefs, waterGoal } from '../water/water';
 import { todayISO } from '../utils/format';
 import type { NewWorkoutSet } from '../types';
@@ -68,6 +69,7 @@ async function buildState() {
 
 /** Envoie l'état à la montre (regroupé sur 1,5 s pour éviter les rafales). */
 export function pushWatchState() {
+  if (!isMainProfile()) return;
   if (!wearAvailable) return;
   if (timer) clearTimeout(timer);
   timer = setTimeout(async () => {
@@ -82,6 +84,8 @@ export function pushWatchState() {
 
 /** Applique les actions faites sur la montre pendant que l'appli était fermée ou ouverte. */
 export async function processWatchEvents(): Promise<number> {
+  // La montre appartient au profil principal : ses verres d'eau attendent qu'il soit actif.
+  if (!isMainProfile()) return 0;
   const events = await drainEvents();
   let n = 0;
   for (const e of events) {
