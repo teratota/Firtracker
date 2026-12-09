@@ -1,4 +1,5 @@
 import * as SQLite from 'expo-sqlite';
+import { activeProfileId, dbNameFor } from '../profiles/active';
 import type {
   AppStats,
   HealthActivity,
@@ -324,9 +325,27 @@ const SEED_ROUTINES: { name: string; category: WorkoutCategory; sets: NewWorkout
 ];
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+/** Base du profil actif (une base par profil). */
+let activeDbName = dbNameFor(activeProfileId());
+
+export const currentDbName = () => activeDbName;
+
+/** Ferme la base courante et bascule sur celle d'un autre profil (ouverte au prochain getDb). */
+export async function switchDatabase(name: string): Promise<void> {
+  if (dbPromise) {
+    try {
+      const db = await dbPromise;
+      await db.closeAsync();
+    } catch {
+      // base déjà fermée ou jamais ouverte
+    }
+  }
+  dbPromise = null;
+  activeDbName = name;
+}
 
 async function openAndInitialize(): Promise<SQLite.SQLiteDatabase> {
-  const db = await SQLite.openDatabaseAsync(DB_NAME);
+  const db = await SQLite.openDatabaseAsync(activeDbName);
   await db.execAsync(SCHEMA_SQL);
   await migrate(db);
   await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);

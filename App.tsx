@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, DeviceEventEmitter, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { DarkTheme, DefaultTheme, NavigationContainer, Theme } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -23,6 +23,8 @@ import ProgramScreen from './src/screens/ProgramScreen';
 import RemindersScreen from './src/screens/RemindersScreen';
 import RecapScreen from './src/screens/RecapScreen';
 import SupplementsScreen from './src/screens/SupplementsScreen';
+import ProfilesScreen from './src/screens/ProfilesScreen';
+import { PROFILE_CHANGED } from './src/profiles/profiles';
 import { initReminders } from './src/reminders/reminders';
 import { refreshWidget } from './src/widget/widgetTask';
 import { createNavigationContainerRef } from '@react-navigation/native';
@@ -57,6 +59,7 @@ type TabParamList = {
   Reminders: undefined;
   Recap: undefined;
   Supplements: undefined;
+  Profiles: undefined;
 };
 
 const Tab = createBottomTabNavigator<TabParamList>();
@@ -98,6 +101,7 @@ const TAB_ICONS: Record<keyof TabParamList, { on: IconName; off: IconName }> = {
   Reminders: { on: 'notifications', off: 'notifications-outline' },
   Recap: { on: 'stats-chart', off: 'stats-chart-outline' },
   Supplements: { on: 'medkit', off: 'medkit-outline' },
+  Profiles: { on: 'people', off: 'people-outline' },
 };
 
 const navRef = createNavigationContainerRef();
@@ -132,6 +136,16 @@ export default function App() {
   useEffect(() => {
     boot();
   }, [boot]);
+
+  // Changement de profil : toute la navigation est recréée sur la nouvelle base (retour à l'accueil).
+  const [navKey, setNavKey] = useState(0);
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener(PROFILE_CHANGED, () => {
+      setNavKey((k) => k + 1);
+      refreshWidget().catch(() => undefined);
+    });
+    return () => sub.remove();
+  }, []);
 
   // Lien du widget (fittracker://scan) : ouvre directement le scanner.
   const handleUrl = useCallback((url: string | null | undefined) => {
@@ -173,7 +187,7 @@ export default function App() {
     <SafeAreaProvider>
       <StatusBar style={isLight ? 'dark' : 'light'} />
       {ready ? (
-      <NavigationContainer theme={navTheme} ref={navRef} onReady={onNavReady}>
+      <NavigationContainer key={navKey} theme={navTheme} ref={navRef} onReady={onNavReady}>
         <Tab.Navigator
           initialRouteName="Dashboard"
           tabBar={(props) => <FloatingTabBar {...props} />}
@@ -213,6 +227,7 @@ export default function App() {
           <Tab.Screen name="Reminders" component={RemindersScreen} options={{ title: 'Rappels' }} />
           <Tab.Screen name="Recap" component={RecapScreen} options={{ title: 'Bilan' }} />
           <Tab.Screen name="Supplements" component={SupplementsScreen} options={{ title: 'Compléments' }} />
+          <Tab.Screen name="Profiles" component={ProfilesScreen} options={{ title: 'Profils' }} />
         </Tab.Navigator>
       </NavigationContainer>
       ) : (

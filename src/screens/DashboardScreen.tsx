@@ -7,6 +7,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import SleepCard from '../components/SleepCard';
 import WaterCard from '../components/WaterCard';
 import SupplementsCard from '../components/SupplementsCard';
+import { activeProfile, getProfiles, Profile } from '../profiles/profiles';
 import { BodyCard, MotivationCard } from '../components/DashboardExtras';
 import { WaterDay } from '../water/water';
 import { celebrateNewBadges } from '../motivation/achievements';
@@ -60,6 +61,8 @@ export default function DashboardScreen() {
   const [sleep, setSleep] = useState<SleepOverview | null>(null);
   const [water, setWater] = useState<WaterDay | null>(null);
   const [focusKey, setFocusKey] = useState(0);
+  /** Profil actif, affiché seulement s'il y a plusieurs profils. */
+  const [profile, setProfile] = useState<Profile | null>(null);
   const navigation = useNavigation<any>();
   const isToday = date === todayISO();
 
@@ -103,6 +106,9 @@ export default function DashboardScreen() {
       load(date).catch((e) => console.warn('Dashboard load error', e));
       setFocusKey((k) => k + 1);
       pushWatchState();
+      Promise.all([getProfiles(), activeProfile()])
+        .then(([all, cur]) => setProfile(all.length > 1 ? cur : null))
+        .catch(() => undefined);
     }, [load, date])
   );
 
@@ -160,6 +166,13 @@ export default function DashboardScreen() {
       refreshing={refreshing}
       onRefresh={onRefresh}
     >
+      {profile ? (
+        <Pressable onPress={() => navigation.navigate('Profiles')} accessibilityLabel="Changer de profil" style={styles.profileChip}>
+          <Text style={styles.profileText}>
+            {profile.emoji} {profile.name} · changer
+          </Text>
+        </Pressable>
+      ) : null}
       <View style={styles.dayNav}>
         <Pressable onPress={() => goDay(-1)} accessibilityLabel="Jour précédent" style={styles.dayBtn}>
           <Ionicons name="chevron-back" size={22} color={colors.text} />
@@ -356,6 +369,15 @@ export default function DashboardScreen() {
 }
 
 const styles = StyleSheet.create({
+  profileChip: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.card,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    marginBottom: spacing.sm,
+  },
+  profileText: { color: colors.text, fontSize: 13, fontWeight: '700' },
   coach: { marginBottom: spacing.md },
   dayNav: {
     flexDirection: 'row',

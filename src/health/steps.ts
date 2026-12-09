@@ -11,6 +11,7 @@ import {
 } from 'react-native-health-connect';
 import { saveSteps } from '../db/database';
 import { todayISO } from '../utils/format';
+import { isMainProfile } from '../profiles/active';
 
 /**
  * Pas lus dans Health Connect (Android).
@@ -52,6 +53,8 @@ let initialized = false;
 
 export async function ensureClient(): Promise<HealthStatus> {
   if (Platform.OS !== 'android') return 'unavailable';
+  // Les données Health Connect sont celles du propriétaire du téléphone.
+  if (!isMainProfile()) return 'unavailable';
   const sdk = await getSdkStatus();
   if (sdk === SdkAvailabilityStatus.SDK_UNAVAILABLE) return 'unavailable';
   if (sdk === SdkAvailabilityStatus.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED) return 'update_required';

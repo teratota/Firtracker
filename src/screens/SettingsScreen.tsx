@@ -5,7 +5,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import {
-  DB_NAME,
+  currentDbName,
   exportAllAsJson,
   getSettings,
   getStats,
@@ -31,10 +31,10 @@ async function resolveDatabaseUri(): Promise<string> {
   const primary = await prepareDatabaseFileForExport();
   const info = await FileSystem.getInfoAsync(primary);
   if (info.exists) return primary;
-  const fallback = `${FileSystem.documentDirectory ?? ''}SQLite/${DB_NAME}`;
+  const fallback = `${FileSystem.documentDirectory ?? ''}SQLite/${currentDbName()}`;
   const fbInfo = await FileSystem.getInfoAsync(fallback);
   if (fbInfo.exists) return fallback;
-  throw new Error(`Fichier ${DB_NAME} introuvable.`);
+  throw new Error(`Fichier ${currentDbName()} introuvable.`);
 }
 
 export default function SettingsScreen() {
@@ -158,6 +158,19 @@ export default function SettingsScreen() {
   return (
     <Screen title="Réglages" subtitle="Objectifs & sauvegarde">
       <AppearanceSettings />
+
+      <Pressable
+        onPress={() => navigation.navigate('Profiles')}
+        accessibilityLabel="Profils"
+        style={({ pressed }) => [styles.linkRow, { opacity: pressed ? 0.85 : 1 }]}
+      >
+        <Text style={styles.linkEmoji}>👥</Text>
+        <View style={styles.linkBody}>
+          <Text style={styles.linkTitle}>Profils</Text>
+          <Text style={styles.linkSub}>Plusieurs personnes sur le même téléphone</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+      </Pressable>
 
       <Pressable
         onPress={() => navigation.navigate('Reminders')}
