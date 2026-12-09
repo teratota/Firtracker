@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import {
@@ -15,7 +16,7 @@ import { Button, Card, Field, Screen, SectionTitle } from '../components/ui';
 import AppearanceSettings from '../components/AppearanceSettings';
 import BackupSection from '../components/BackupSection';
 import WatchStatus from '../components/WatchStatus';
-import { colors, spacing } from '../theme';
+import { colors, radius, spacing } from '../theme';
 import type { AppStats } from '../types';
 import { numToInput, parseDecimal, todayISO } from '../utils/format';
 import { openHealthConnect, requestStepsAccess } from '../health/steps';
@@ -37,6 +38,7 @@ async function resolveDatabaseUri(): Promise<string> {
 }
 
 export default function SettingsScreen() {
+  const navigation = useNavigation<any>();
   const [calories, setCalories] = useState('');
   const [protein, setProtein] = useState('');
   const [carbs, setCarbs] = useState('');
@@ -156,6 +158,19 @@ export default function SettingsScreen() {
   return (
     <Screen title="Réglages" subtitle="Objectifs & sauvegarde">
       <AppearanceSettings />
+
+      <Pressable
+        onPress={() => navigation.navigate('Reminders')}
+        accessibilityLabel="Rappels"
+        style={({ pressed }) => [styles.linkRow, { opacity: pressed ? 0.85 : 1 }]}
+      >
+        <Text style={styles.linkEmoji}>🔔</Text>
+        <View style={styles.linkBody}>
+          <Text style={styles.linkTitle}>Rappels</Text>
+          <Text style={styles.linkSub}>Pesée, séance, repas non noté, photo de progression</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+      </Pressable>
 
       <SectionTitle>Objectifs journaliers</SectionTitle>
       <Card>
@@ -277,6 +292,19 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
+  linkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  linkEmoji: { fontSize: 24 },
+  linkBody: { flex: 1 },
+  linkTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
+  linkSub: { color: colors.textDim, fontSize: 12, marginTop: 2 },
   row: { flexDirection: 'row' },
   cell: { flex: 1, marginRight: 6 },
   cellLast: { marginRight: 0 },

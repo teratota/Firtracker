@@ -50,3 +50,11 @@ export async function scheduleAt(tag: string, channelId: string, date: Date, tit
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId },
   });
 }
+
+/** Rappel hebdomadaire ; `weekday` : 1 = dimanche … 7 = samedi (convention expo-notifications). */
+export async function scheduleWeekly(tag: string, channelId: string, weekday: number, hour: number, minute: number, title: string, body: string) {
+  await Notifications.scheduleNotificationAsync({
+    content: { title, body, data: { tag } },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday, hour, minute, channelId },
+  });
+}

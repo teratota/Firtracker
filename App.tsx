@@ -20,6 +20,8 @@ import MobilityScreen from './src/screens/MobilityScreen';
 import AiInsightsScreen from './src/screens/AiInsightsScreen';
 import HomeGymScreen from './src/screens/HomeGymScreen';
 import ProgramScreen from './src/screens/ProgramScreen';
+import RemindersScreen from './src/screens/RemindersScreen';
+import { initReminders } from './src/reminders/reminders';
 import { refreshWidget } from './src/widget/widgetTask';
 import { createNavigationContainerRef } from '@react-navigation/native';
 import { Linking } from 'react-native';
@@ -50,6 +52,7 @@ type TabParamList = {
   Ai: { section?: 'bilan' | 'recettes' } | undefined;
   HomeGym: undefined;
   Program: undefined;
+  Reminders: undefined;
 };
 
 const Tab = createBottomTabNavigator<TabParamList>();
@@ -88,6 +91,7 @@ const TAB_ICONS: Record<keyof TabParamList, { on: IconName; off: IconName }> = {
   Ai: { on: 'sparkles', off: 'sparkles-outline' },
   HomeGym: { on: 'barbell', off: 'barbell-outline' },
   Program: { on: 'calendar', off: 'calendar-outline' },
+  Reminders: { on: 'notifications', off: 'notifications-outline' },
 };
 
 const navRef = createNavigationContainerRef();
@@ -106,6 +110,7 @@ export default function App() {
         // Sauvegarde hebdomadaire (si un dossier a été choisi) et badges, sans bloquer le démarrage.
         setTimeout(() => {
           runAutoBackup().catch(() => undefined);
+          initReminders().catch(() => undefined);
           // Objectif calorique adaptatif : réajustement hebdomadaire (si activé).
           runAdaptiveAuto()
             .then((c) => {
@@ -199,6 +204,7 @@ export default function App() {
           <Tab.Screen name="Ai" component={AiInsightsScreen} options={{ title: 'Coach IA' }} />
           <Tab.Screen name="HomeGym" component={HomeGymScreen} options={{ title: 'Mon matériel' }} />
           <Tab.Screen name="Program" component={ProgramScreen} options={{ title: 'Programme' }} />
+          <Tab.Screen name="Reminders" component={RemindersScreen} options={{ title: 'Rappels' }} />
         </Tab.Navigator>
       </NavigationContainer>
       ) : (

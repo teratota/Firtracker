@@ -452,6 +452,13 @@ export async function getDailyCalories(from: string, to: string): Promise<Record
   return out;
 }
 
+/** Écouteurs appelés après chaque ajout au journal (ex. rappels de repas à reprogrammer). */
+const nutritionListeners = new Set<(date: string) => void>();
+export function onNutritionLogged(fn: (date: string) => void): () => void {
+  nutritionListeners.add(fn);
+  return () => nutritionListeners.delete(fn);
+}
+
 export async function addNutritionLog(log: NewNutritionLog): Promise<number> {
   const db = await getDb();
   const res = await db.runAsync(
@@ -459,6 +466,13 @@ export async function addNutritionLog(log: NewNutritionLog): Promise<number> {
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
     [log.date, log.meal_type, log.food_name, Math.round(log.calories), log.protein_g, log.carbs_g, log.fats_g]
   );
+  for (const fn of nutritionListeners) {
+    try {
+      fn(log.date);
+    } catch {
+      // un écouteur en erreur ne bloque pas la saisie
+    }
+  }
   return res.lastInsertRowId;
 }
 
