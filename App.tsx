@@ -21,6 +21,7 @@ import AiInsightsScreen from './src/screens/AiInsightsScreen';
 import HomeGymScreen from './src/screens/HomeGymScreen';
 import ProgramScreen from './src/screens/ProgramScreen';
 import RemindersScreen from './src/screens/RemindersScreen';
+import RecapScreen from './src/screens/RecapScreen';
 import { initReminders } from './src/reminders/reminders';
 import { refreshWidget } from './src/widget/widgetTask';
 import { createNavigationContainerRef } from '@react-navigation/native';
@@ -53,6 +54,7 @@ type TabParamList = {
   HomeGym: undefined;
   Program: undefined;
   Reminders: undefined;
+  Recap: undefined;
 };
 
 const Tab = createBottomTabNavigator<TabParamList>();
@@ -92,6 +94,7 @@ const TAB_ICONS: Record<keyof TabParamList, { on: IconName; off: IconName }> = {
   HomeGym: { on: 'barbell', off: 'barbell-outline' },
   Program: { on: 'calendar', off: 'calendar-outline' },
   Reminders: { on: 'notifications', off: 'notifications-outline' },
+  Recap: { on: 'stats-chart', off: 'stats-chart-outline' },
 };
 
 const navRef = createNavigationContainerRef();
@@ -205,6 +208,7 @@ export default function App() {
           <Tab.Screen name="HomeGym" component={HomeGymScreen} options={{ title: 'Mon matériel' }} />
           <Tab.Screen name="Program" component={ProgramScreen} options={{ title: 'Programme' }} />
           <Tab.Screen name="Reminders" component={RemindersScreen} options={{ title: 'Rappels' }} />
+          <Tab.Screen name="Recap" component={RecapScreen} options={{ title: 'Bilan' }} />
         </Tab.Navigator>
       </NavigationContainer>
       ) : (

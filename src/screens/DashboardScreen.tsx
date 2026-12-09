@@ -204,9 +204,11 @@ export default function DashboardScreen() {
         </View>
       </Card>
 
-      {isToday && [0, 1].includes(new Date().getDay()) ? (
-        <Pressable onPress={() => navigation.navigate('Ai', { section: 'bilan' })} accessibilityLabel="Bilan de la semaine" style={styles.reportBtn}>
-          <Text style={styles.reportText}>📊 Ton bilan de la semaine par le coach IA</Text>
+      {isToday ? (
+        <Pressable onPress={() => navigation.navigate('Recap')} accessibilityLabel="Bilan de la semaine" style={styles.reportBtn}>
+          <Text style={styles.reportText}>
+            📊 {[0, 1].includes(new Date().getDay()) ? 'Ton bilan de la semaine est prêt' : 'Ma semaine en un coup d’œil'}
+          </Text>
           <Ionicons name="chevron-forward" size={18} color={colors.text} />
         </Pressable>
       ) : null}
