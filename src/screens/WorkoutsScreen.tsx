@@ -20,6 +20,8 @@ import {
 } from '../db/database';
 import RestTimer from '../components/RestTimer';
 import PlateLine from '../components/PlateLine';
+import { activePains } from '../pain/store';
+import { Pain, riskFor, zoneOf } from '../pain/zones';
 import ExercisePicker from '../components/ExercisePicker';
 import WorkoutGenerator from '../components/WorkoutGenerator';
 import GuidedSession from '../components/GuidedSession';
@@ -144,6 +146,7 @@ export default function WorkoutsScreen() {
   const [guideName, setGuideName] = useState<string | null>(null);
   const [perfs, setPerfs] = useState<Map<string, Performance>>(new Map());
   const [form, setForm] = useState<Recovery | null>(null);
+  const [pains, setPains] = useState<Pain[]>([]);
   const [program, setProgram] = useState<{ t: ProgramTemplate; next: NextSession | null; done: number } | null>(null);
   /** Séance du programme chargée dans le formulaire (cochée à l'enregistrement). */
   const [programKey, setProgramKey] = useState<string | null>(null);
@@ -157,6 +160,7 @@ export default function WorkoutsScreen() {
       getLastPerformances(),
     ]);
     setPerfs(pf);
+    setPains(activePains());
     loadSleepOverview(todayISO(), 7)
       .then((o) => setForm(o.recovery))
       .catch(() => setForm(null));
@@ -479,18 +483,30 @@ export default function WorkoutsScreen() {
         ]}
       />
 
-      <Pressable
-        onPress={() => navigation.navigate('Intervals')}
-        accessibilityLabel="Minuteur d'intervalles"
-        style={({ pressed }) => [styles.progEmpty, { opacity: pressed ? 0.85 : 1 }]}
-      >
-        <Text style={styles.progEmoji}>⏱️</Text>
-        <View style={styles.flex}>
-          <Text style={styles.progTitle}>Minuteur d'intervalles</Text>
-          <Text style={styles.hint}>Tabata, EMOM, AMRAP, circuit, avec la voix</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
-      </Pressable>
+      <View style={styles.toolRow}>
+        <Pressable
+          onPress={() => navigation.navigate('Intervals')}
+          accessibilityLabel="Minuteur d'intervalles"
+          style={({ pressed }) => [styles.toolBtn, { opacity: pressed ? 0.85 : 1 }]}
+        >
+          <Text style={styles.progEmoji}>⏱️</Text>
+          <View style={styles.flex}>
+            <Text style={styles.progTitle}>Intervalles</Text>
+            <Text style={styles.hint}>Tabata, EMOM, circuit</Text>
+          </View>
+        </Pressable>
+        <Pressable
+          onPress={() => navigation.navigate('Pain')}
+          accessibilityLabel="Journal des douleurs"
+          style={({ pressed }) => [styles.toolBtn, pains.length ? styles.toolBtnWarn : null, { opacity: pressed ? 0.85 : 1 }]}
+        >
+          <Text style={styles.progEmoji}>🩹</Text>
+          <View style={styles.flex}>
+            <Text style={styles.progTitle}>Douleurs</Text>
+            <Text style={styles.hint}>{pains.length ? `${pains.length} en cours` : 'Aucune en cours'}</Text>
+          </View>
+        </Pressable>
+      </View>
 
       {/* Programme en cours */}
       {program ? (
@@ -713,6 +729,14 @@ export default function WorkoutsScreen() {
                 </View>
               ) : null}
 
+              {(() => {
+                const risk = g.name.trim() ? riskFor(g.name, pains) : null;
+                return risk ? (
+                  <Text style={styles.painWarn}>
+                    🩹 Sollicite ta zone douloureuse ({zoneOf(risk.zone).label.toLowerCase()}) : allège ou remplace cet exercice.
+                  </Text>
+                ) : null;
+              })()}
               {def?.equipment === 'Barre' ? (
                 <PlateLine kg={Math.max(0, ...g.sets.map((x) => parseDecimal(x.weight) ?? 0)) || null} />
               ) : null}
@@ -990,6 +1014,10 @@ const styles = StyleSheet.create({
   hint: { color: colors.textDim, fontSize: 11 },
   progHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   progEmoji: { fontSize: 24 },
+  toolRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
+  toolBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.card, borderRadius: radius.lg, padding: spacing.md, borderWidth: 1, borderColor: 'transparent' },
+  toolBtnWarn: { borderColor: colors.warning },
+  painWarn: { color: colors.warning, fontSize: 12, fontWeight: '600', marginBottom: 6 },
   formBox: {
     flexDirection: 'row',
     alignItems: 'center',

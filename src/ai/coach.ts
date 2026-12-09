@@ -1,4 +1,6 @@
 import { ChatMessage, ToolDef } from './claude';
+import { activePains } from '../pain/store';
+import { LEVELS, zoneOf } from '../pain/zones';
 import { callLLM } from './llm';
 import { EXERCISES, findExercise } from '../data/exercises';
 import {
@@ -74,6 +76,11 @@ export async function buildContext(): Promise<string> {
       ? `Matériel disponible à la maison : ${gym}. Pour une séance à la maison, n'utilise que ce matériel (et le poids du corps) et ne dépasse pas les charges max indiquées.`
       : "Matériel à la maison : non renseigné (pour une séance à la maison, privilégie le poids du corps)."
   );
+  const pains = activePains();
+  if (pains.length)
+    lines.push(
+      `Douleurs en cours : ${pains.map((x) => `${zoneOf(x.zone).label} (${LEVELS[x.level - 1].label.toLowerCase()} depuis le ${x.since}${x.note ? `, ${x.note}` : ''})`).join(' ; ')}. N'inclus aucun exercice qui sollicite ces zones ; propose des alternatives.`
+    );
   lines.push(...(await sleepContextLines()));
   try {
     const m = await getBodyMeasures(shiftISO(today, -60));

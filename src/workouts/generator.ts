@@ -86,6 +86,8 @@ export interface GenOptions {
   lastWeight?: (name: string) => number | null;
   /** Inventaire pour « Mon matériel » (lu dans les réglages si absent). */
   homeGym?: HomeGym;
+  /** Exercices à écarter (journal des douleurs). */
+  avoid?: (name: string) => boolean;
 }
 
 export interface GeneratedWorkout {
@@ -99,8 +101,10 @@ export function generateWorkout(o: GenOptions): GeneratedWorkout {
   const allowed = new Set(GEAR_OK[o.gear]);
   const gym = o.gear === 'maison' ? o.homeGym ?? readHomeGym() : null;
   // Mon matériel : uniquement les exercices faisables avec l'inventaire. Sans matériel : pas d'exercice lesté.
-  const pool = EXERCISES.filter((e) =>
-    gym ? canDo(e.name, gym) : allowed.has(e.equipment) && !(o.gear === 'pdc' && /lest/i.test(e.name))
+  const pool = EXERCISES.filter(
+    (e) =>
+      (gym ? canDo(e.name, gym) : allowed.has(e.equipment) && !(o.gear === 'pdc' && /lest/i.test(e.name))) &&
+      !o.avoid?.(e.name)
   );
   const count = Math.max(3, Math.min(8, Math.round(o.minutes / MIN_PER_EXERCISE[o.goal])));
   const used = new Set<string>();
