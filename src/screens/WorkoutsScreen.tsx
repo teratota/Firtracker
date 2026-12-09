@@ -33,6 +33,7 @@ import { GeneratedWorkout } from '../workouts/generator';
 import { LoadKind, overloadHint, Performance } from '../workouts/overload';
 import { deloadWeight, findProgram, nextSession, NextSession, ProgramTemplate, sessionSets, totalSessions } from '../programs/programs';
 import { markProgramSession, readProgram } from '../programs/store';
+import { loadSleepOverview, Recovery } from '../sleep/sleep';
 import { ExerciseDef, estimateSetKcal, estimateWorkoutKcal, findExercise } from '../data/exercises';
 import HealthActivityCard from '../components/HealthActivityCard';
 import { syncActivities } from '../health/activities';
@@ -141,6 +142,7 @@ export default function WorkoutsScreen() {
   const [guided, setGuided] = useState(false);
   const [guideName, setGuideName] = useState<string | null>(null);
   const [perfs, setPerfs] = useState<Map<string, Performance>>(new Map());
+  const [form, setForm] = useState<Recovery | null>(null);
   const [program, setProgram] = useState<{ t: ProgramTemplate; next: NextSession | null; done: number } | null>(null);
   /** Séance du programme chargée dans le formulaire (cochée à l'enregistrement). */
   const [programKey, setProgramKey] = useState<string | null>(null);
@@ -154,6 +156,9 @@ export default function WorkoutsScreen() {
       getLastPerformances(),
     ]);
     setPerfs(pf);
+    loadSleepOverview(todayISO(), 7)
+      .then((o) => setForm(o.recovery))
+      .catch(() => setForm(null));
     const prog = await readProgram();
     const t = prog ? findProgram(prog.templateId) : null;
     setProgram(t && prog ? { t, next: nextSession(t, prog), done: prog.done.length } : null);
@@ -553,6 +558,21 @@ export default function WorkoutsScreen() {
         Nouvelle séance
       </SectionTitle>
       <Card>
+        {form ? (
+          <Pressable
+            onPress={() => navigation.navigate('Sleep')}
+            accessibilityLabel="Forme du jour"
+            style={[styles.formBox, { borderColor: form.level === 'repos' ? colors.danger : form.level === 'léger' ? colors.warning : colors.success }]}
+          >
+            <Text style={styles.formScore}>{form.score}</Text>
+            <View style={styles.flex}>
+              <Text style={styles.progTitle}>Forme du jour · {form.label}</Text>
+              <Text style={styles.hint}>{form.advice}</Text>
+              {form.heart?.note ? <Text style={styles.hint}>❤️ {form.heart.note}</Text> : null}
+            </View>
+          </Pressable>
+        ) : null}
+
         <Pressable
           onPress={() => setCoachOpen(true)}
           accessibilityLabel="Coach IA"
@@ -952,6 +972,16 @@ const styles = StyleSheet.create({
   hint: { color: colors.textDim, fontSize: 11 },
   progHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   progEmoji: { fontSize: 24 },
+  formBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  formScore: { color: colors.text, fontSize: 24, fontWeight: '800', minWidth: 40, textAlign: 'center' },
   progEmpty: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -264,16 +264,27 @@ export default function SleepScreen() {
 
         {ov?.recovery ? (
           <>
-            <SectionTitle>Récupération du jour</SectionTitle>
+            <SectionTitle>Forme du jour</SectionTitle>
             <Card>
               <View style={styles.row}>
                 <ScoreRing score={ov.recovery.score} size={64} />
                 <View style={styles.flex}>
                   <Text style={styles.title}>🔋 {ov.recovery.label}</Text>
                   <Text style={styles.muted}>{ov.recovery.advice}</Text>
+                  {ov.recovery.heart ? (
+                    <Text style={styles.small}>
+                      ❤️ {ov.recovery.heart.rhr ? `FC repos ${Math.round(ov.recovery.heart.rhr)} bpm` : ''}
+                      {ov.recovery.heart.rhrBase ? ` (moy. ${ov.recovery.heart.rhrBase})` : ''}
+                      {ov.recovery.heart.rhr && ov.recovery.heart.hrv ? ' · ' : ''}
+                      {ov.recovery.heart.hrv ? `VFC ${Math.round(ov.recovery.heart.hrv)} ms` : ''}
+                      {ov.recovery.heart.hrvBase ? ` (moy. ${ov.recovery.heart.hrvBase})` : ''}
+                    </Text>
+                  ) : null}
+                  {ov.recovery.heart?.note ? <Text style={styles.small}>{ov.recovery.heart.note}</Text> : null}
                   <Text style={styles.small}>
-                    Sommeil de la nuit, dette de la semaine et {Math.round(ov.recovery.loadMin)} min d'entraînement sur 2 jours.
-                    Le coach IA en tient compte.
+                    Sommeil de la nuit, dette de la semaine, {Math.round(ov.recovery.loadMin)} min d'entraînement sur 2 jours
+                    {ov.recovery.heart ? ', FC repos et VFC de la montre' : ' (FC repos et VFC en plus si ta montre les envoie à Health Connect)'}.
+                    Le coach IA et l'onglet Séances en tiennent compte.
                   </Text>
                 </View>
               </View>

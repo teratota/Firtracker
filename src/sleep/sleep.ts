@@ -12,6 +12,8 @@ import {
 } from '../db/database';
 import { ensureClient, getGrantedReadTypes } from '../health/steps';
 import { sourceLabel } from '../health/activities';
+import { getHeartDays, syncHeart } from '../health/heart';
+import { heartSignal, HeartSignal } from '../health/readiness';
 import { todayISO } from '../utils/format';
 
 /**
@@ -182,6 +184,8 @@ export async function syncSleep(days = 35): Promise<{ status: SleepSyncStatus; c
     } while (pageToken);
     const rows = recs.map(nightFromSession).filter((r): r is SleepNightRow => !!r);
     await upsertSleepNights(rows);
+    // FC repos et VFC de la nuit, pour la forme du jour.
+    await syncHeart(days).catch((e) => console.warn('Heart sync error', e));
     return { status: 'ok', count: rows.length };
   } catch (e) {
     console.warn('Sleep sync error', e);
@@ -360,24 +364,46 @@ export interface Recovery {
   /** Intensité conseillée pour le coach : repos, léger, normal, intense. */
   level: 'repos' | 'léger' | 'normal' | 'intense';
   loadMin: number;
+  /** Signaux cardiaques du matin (FC repos, VFC), quand la montre en fournit. */
+  heart: HeartSignal | null;
 }
 
 /**
- * Indice de récupération du jour : sommeil de la nuit (60 %), dette de sommeil (15 %)
- * et charge d'entraînement des 2 jours précédents (25 %).
+ * Forme du jour : sommeil de la nuit (60 %), dette de sommeil (15 %) et charge d'entraînement
+ * des 2 jours précédents (25 %). Avec la montre, la VFC (20 %) et la FC repos (10 %) prennent
+ * une part du sommeil et de la charge.
  */
-export function recoveryIndex(night: Night | null, nightScore: number | null, debtMin: number, loadMin: number): Recovery | null {
+export function recoveryIndex(
+  night: Night | null,
+  nightScore: number | null,
+  debtMin: number,
+  loadMin: number,
+  heart: HeartSignal | null = null
+): Recovery | null {
   if (!night || nightScore === null) return null;
   const loadPart = Math.max(0, 1 - Math.max(0, loadMin - 45) / 150); // > 3 h 15 sur 2 jours = charge maxi
   const debtPart = Math.max(0, 1 - debtMin / 420); // 7 h de dette = 0
-  const score = Math.round(nightScore * 0.6 + debtPart * 15 + loadPart * 25);
+  const parts: [number, number][] = [
+    [nightScore / 100, 60],
+    [debtPart, 15],
+    [loadPart, 25],
+  ];
+  if (heart?.hrvPart != null || heart?.rhrPart != null) {
+    parts[0][1] = 40;
+    parts[2][1] = 15;
+    if (heart.hrvPart != null) parts.push([heart.hrvPart, 20]);
+    if (heart.rhrPart != null) parts.push([heart.rhrPart, 10]);
+  }
+  const wsum = parts.reduce((t, [, w]) => t + w, 0);
+  const score = Math.round((parts.reduce((t, [v, w]) => t + v * w, 0) / wsum) * 100);
+  const base = { score, loadMin, heart };
   if (score >= 80)
-    return { score, loadMin, level: 'intense', label: 'Au top', advice: 'Bien récupéré : bon jour pour une séance intense ou un record.' };
+    return { ...base, level: 'intense', label: 'Au top', advice: 'Bien récupéré : bon jour pour une séance intense ou un record.' };
   if (score >= 62)
-    return { score, loadMin, level: 'normal', label: 'Bonne', advice: 'Récupération correcte : séance normale.' };
+    return { ...base, level: 'normal', label: 'Bonne', advice: 'Récupération correcte : séance normale.' };
   if (score >= 45)
-    return { score, loadMin, level: 'léger', label: 'Moyenne', advice: 'Séance légère conseillée : technique, mobilité ou cardio doux.' };
-  return { score, loadMin, level: 'repos', label: 'Faible', advice: 'Fatigue accumulée : repos actif (marche, étirements) et coucher tôt ce soir.' };
+    return { ...base, level: 'léger', label: 'Moyenne', advice: 'Séance légère conseillée : technique, mobilité ou cardio doux.' };
+  return { ...base, level: 'repos', label: 'Faible', advice: 'Fatigue accumulée : repos actif (marche, étirements) et coucher tôt ce soir.' };
 }
 
 // ----- Corrélations ---------------------------------------------------------------------
@@ -430,11 +456,12 @@ export async function loadSleepOverview(endDate = todayISO(), range = 30): Promi
   const prefs = await readSleepPrefs();
   const from = shiftDay(endDate, -(range - 1));
   const corrFrom = shiftDay(endDate, -89);
-  const [rows, journalRows, dinners, training] = await Promise.all([
+  const [rows, journalRows, dinners, training, heartDays] = await Promise.all([
     getSleepNights(corrFrom, endDate),
     getSleepJournal(shiftDay(corrFrom, -1), endDate),
     getDinnerCalories(shiftDay(corrFrom, -1), endDate),
     getTrainingMinutes(shiftDay(corrFrom, -2), endDate),
+    getHeartDays(shiftDay(endDate, -30), endDate).catch(() => []),
   ]);
   const byDate = new Map<string, Night[]>();
   for (const r of rows) {
@@ -469,7 +496,8 @@ export async function loadSleepOverview(endDate = todayISO(), range = 30): Promi
   const lastNight = [...days].reverse().find((d) => d.night) ?? null;
   const today = days[days.length - 1];
   const loadMin = (training[shiftDay(endDate, -1)] ?? 0) + (training[shiftDay(endDate, -2)] ?? 0);
-  const recovery = today?.night ? recoveryIndex(today.night, today.score, debtMin, loadMin) : null;
+  const heart = heartDays.length && heartDays[heartDays.length - 1].date === endDate ? heartSignal(heartDays) : null;
+  const recovery = today?.night ? recoveryIndex(today.night, today.score, debtMin, loadMin, heart) : null;
 
   const journal: Record<string, SleepJournalRow> = {};
   for (const j of journalRows) journal[j.date] = j;

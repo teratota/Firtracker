@@ -49,9 +49,10 @@ export default function SleepCard({ overview, date, onOpen }: Props) {
           {showRec ? (
             <View style={styles.rec}>
               <Text style={styles.recTitle}>
-                🔋 Récupération {rec!.score}/100 · {rec!.label}
+                🔋 Forme du jour {rec!.score}/100 · {rec!.label}
               </Text>
               <Text style={styles.small}>{rec!.advice}</Text>
+              {rec!.heart?.note ? <Text style={styles.small}>❤️ {rec!.heart.note}</Text> : null}
             </View>
           ) : null}
         </>

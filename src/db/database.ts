@@ -256,6 +256,12 @@ CREATE TABLE IF NOT EXISTS scanned_products (
   scanned_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS heart_daily (
+  date TEXT PRIMARY KEY,
+  rhr REAL,
+  hrv REAL
+);
+
 INSERT OR IGNORE INTO user_settings (id, target_calories, target_protein, target_carbs, target_fats)
 VALUES (1, 2500, 160, 270, 75);
 `;

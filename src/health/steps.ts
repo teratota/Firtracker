@@ -42,6 +42,8 @@ const READ_TYPES = [
   'BodyWaterMass',
   'BasalMetabolicRate',
   'Hydration',
+  'RestingHeartRate',
+  'HeartRateVariabilityRmssd',
 ] as const;
 
 export type HealthReadType = (typeof READ_TYPES)[number];
