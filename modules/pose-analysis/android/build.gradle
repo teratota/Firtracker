@@ -18,4 +18,8 @@ dependencies {
   implementation 'com.facebook.react:react-android'
   // Détection de pose ML Kit (33 points du corps), modèle « précis » intégré à l'APK : fonctionne hors-ligne.
   implementation 'com.google.mlkit:pose-detection-accurate:18.0.0-beta5'
+  // ML Kit tire work-runtime-ktx 2.7.0 alors que l'appli (widget) utilise work-runtime 2.8.1 :
+  // depuis 2.8 les classes « ktx » sont dans work-runtime, d'où des classes en double.
+  // On aligne work-runtime-ktx sur la même version.
+  implementation 'androidx.work:work-runtime-ktx:2.8.1'
 }
