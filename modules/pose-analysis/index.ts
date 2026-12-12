@@ -1,4 +1,7 @@
-import { EventSubscription, requireOptionalNativeModule } from 'expo-modules-core';
+import { createElement } from 'react';
+import type { ComponentType } from 'react';
+import type { StyleProp, ViewStyle } from 'react-native';
+import { EventSubscription, requireNativeViewManager, requireOptionalNativeModule } from 'expo-modules-core';
 
 export interface PoseFrame {
   /** Instant de l'image dans la vidéo (ms). */
@@ -45,4 +48,67 @@ export async function analyzeVideo(
 
 export function cancelAnalysis() {
   PoseAnalysis?.cancel();
+}
+
+/* ------------------------------ Caméra en direct ------------------------------ */
+
+export interface PoseEvent {
+  /** Instant depuis le démarrage de la caméra (ms). */
+  t: number;
+  /** Taille de l'image analysée, déjà droite (et en miroir pour la caméra frontale, comme l'aperçu). */
+  width: number;
+  height: number;
+  /** 33 points × [x, y, z, probabilité], dans le repère de l'image ; vide si personne n'est détecté. */
+  points: number[];
+}
+
+interface NativeCamProps {
+  facing: 'front' | 'back';
+  active: boolean;
+  style?: StyleProp<ViewStyle>;
+  onPose?: (e: { nativeEvent: PoseEvent }) => void;
+  onReady?: (e: { nativeEvent: { front: boolean } }) => void;
+  onMountError?: (e: { nativeEvent: { message: string } }) => void;
+}
+
+let NativeCam: ComponentType<NativeCamProps> | null = null;
+if (PoseAnalysis) {
+  try {
+    NativeCam = requireNativeViewManager<NativeCamProps>('PoseAnalysis');
+  } catch {
+    NativeCam = null;
+  }
+}
+
+/** Analyse en direct possible (caméra + détection de pose dans la même build). */
+export const liveAvailable = !!NativeCam;
+
+/**
+ * Aperçu caméra (cadré en entier, sans rognage) avec détection de pose image par image.
+ * Les points reçus sont dans le repère de l'image : pour les dessiner, appliquer la même mise à
+ * l'échelle « contenue » que l'aperçu (voir fitRect).
+ */
+export function PoseCamera(props: {
+  facing: 'front' | 'back';
+  active?: boolean;
+  style?: StyleProp<ViewStyle>;
+  onPose: (e: PoseEvent) => void;
+  onReady?: () => void;
+  onError?: (message: string) => void;
+}) {
+  if (!NativeCam) return null;
+  return createElement(NativeCam, {
+    facing: props.facing,
+    active: props.active ?? true,
+    style: props.style,
+    onPose: (e) => props.onPose(e.nativeEvent),
+    onReady: () => props.onReady?.(),
+    onMountError: (e) => props.onError?.(e.nativeEvent.message),
+  });
+}
+
+/** Rectangle occupé par une image w×h affichée « contenue » dans une vue W×H (comme l'aperçu FIT_CENTER). */
+export function fitRect(w: number, h: number, W: number, H: number) {
+  const k = w > 0 && h > 0 ? Math.min(W / w, H / h) : 1;
+  return { k, x: (W - w * k) / 2, y: (H - h * k) / 2 };
 }

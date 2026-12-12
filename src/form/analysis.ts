@@ -8,7 +8,7 @@ import type { P } from './geometry';
 
 export type Joint = 'nose' | 'shoulder' | 'elbow' | 'wrist' | 'hip' | 'knee' | 'ankle' | 'heel' | 'toe';
 export type Skel = Record<Joint, P>;
-export type ExerciseId = 'press' | 'squat' | 'deadlift' | 'pushup';
+export type ExerciseId = 'press' | 'squat' | 'deadlift' | 'pushup' | 'bench' | 'pullup' | 'hipthrust';
 export type Status = 'ok' | 'warn' | 'bad';
 
 export interface InputFrame {
@@ -148,6 +148,10 @@ export interface ExerciseDef {
   checks: CheckDef[];
   live: LiveDef[];
   goodCue: string;
+  /** Distance nez–cheville rapportée à la taille, pour l'échelle (0,88 debout ; moins quand on est allongé). */
+  bodyRatio?: number;
+  /** Ligne « milieu du pied » utile pour cet exercice (debout, barre au-dessus des pieds). */
+  midfoot?: boolean;
 }
 
 const r0 = (v: number) => Math.round(v);
@@ -179,6 +183,7 @@ const tempoCheck = (ok: number, warn: number, cue: (v: string) => string): Check
 export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
   press: {
     id: 'press',
+    midfoot: true,
     label: 'Développé militaire / push press',
     emoji: '🏋️',
     hint: 'Filme de profil, barre et corps entier dans le cadre.',
@@ -289,6 +294,7 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
 
   squat: {
     id: 'squat',
+    midfoot: true,
     label: 'Squat',
     emoji: '🦵',
     hint: 'Filme de profil, à hauteur de hanches, pieds visibles.',
@@ -386,6 +392,7 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
 
   deadlift: {
     id: 'deadlift',
+    midfoot: true,
     label: 'Soulevé de terre',
     emoji: '🏗️',
     hint: 'Filme de profil, barre et pieds visibles.',
@@ -504,9 +511,258 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
     ],
     goodCue: 'Belle pompe : amplitude complète et corps gainé',
   },
+
+  bench: {
+    id: 'bench',
+    label: 'Développé couché',
+    emoji: '🛏️',
+    hint: 'Filme de profil, à hauteur du banc, barre et hanches visibles.',
+    signal: (sk, k) => (sk.shoulder.y - sk.wrist.y) / k,
+    signalLabel: 'Barre au-dessus des épaules',
+    rest: 'high',
+    minAmplitude: 0.15,
+    bar: 'wrist',
+    upward: 'toRest',
+    bodyRatio: 0.72,
+    phases: { ecc: 'Descente', hold: 'Poitrine', conc: 'Poussée' },
+    depth: { label: 'Coude en bas', value: (c) => minOf(range(c.start, c.end), c.elbow), unit: '°' },
+    checks: [
+      {
+        id: 'depth',
+        label: 'Barre jusqu’à la poitrine',
+        joint: 'elbow',
+        weight: 18,
+        run: (c) => {
+          const v = minOf(range(c.start, c.end), c.elbow);
+          return { value: v, text: `${r0(v)}°`, status: grade(v, 95, 110), at: c.peak, cue: 'Descends la barre jusqu’à toucher la poitrine' };
+        },
+      },
+      {
+        id: 'forearm',
+        label: 'Avant-bras verticaux en bas',
+        joint: 'wrist',
+        weight: 14,
+        run: (c) => {
+          const s = c.sk[c.peak];
+          const v = Math.abs(fromVertical(s.elbow, s.wrist, c.facing));
+          return { value: v, text: `${r0(v)}°`, status: grade(v, 12, 22), at: c.peak, cue: 'En bas, poignets au-dessus des coudes : avant-bras verticaux' };
+        },
+      },
+      {
+        id: 'touch',
+        label: 'Barre sur le bas des pectoraux',
+        joint: 'wrist',
+        weight: 10,
+        run: (c) => {
+          const s = c.sk[c.peak];
+          const dir = s.hip.x >= s.shoulder.x ? 1 : -1;
+          const v = c.cm((s.wrist.x - s.shoulder.x) * dir); // > 0 : vers le bassin
+          const status: Status = v >= 3 && v <= 18 ? 'ok' : v >= -2 && v <= 24 ? 'warn' : 'bad';
+          return {
+            value: v,
+            text: signedCm(v, 'vers le bassin', 'vers la tête'),
+            status,
+            at: c.peak,
+            cue: v < 3 ? 'Touche plus bas, sur le bas des pectoraux (pas vers le cou)' : 'Touche un peu plus haut : bas des pectoraux, pas le ventre',
+          };
+        },
+      },
+      {
+        id: 'hips',
+        label: 'Fessiers sur le banc',
+        joint: 'hip',
+        weight: 14,
+        run: (c) => {
+          const y0 = c.sk[c.start].hip.y;
+          const v = Math.max(0, maxOf(range(c.start, c.end), (i) => c.cm(y0 - c.sk[i].hip.y)));
+          return { value: v, text: `${fr(v, 0)} cm`, status: grade(v, 2, 4), at: c.end, cue: 'Garde les fessiers collés au banc en poussant' };
+        },
+      },
+      {
+        id: 'lockout',
+        label: 'Bras tendus en haut',
+        joint: 'elbow',
+        weight: 12,
+        run: (c) => {
+          const tail = range(Math.max(c.conc[0], c.end - Math.max(1, Math.round((c.end - c.start) * 0.2))), c.end);
+          const v = maxOf(tail, c.elbow);
+          return { value: v, text: `${r0(v)}°`, status: grade(v, 160, 150, true), at: c.end, cue: 'Tends complètement les bras en haut' };
+        },
+      },
+      tempoCheck(1.0, 0.6, (v) => `Contrôle la descente : ${v} s, vise 1 à 2 s`),
+    ],
+    live: [
+      { label: 'Coude', joint: 'elbow', value: (s) => `${r0(angle(s.shoulder, s.elbow, s.wrist))}°` },
+      { label: 'Avant-bras / verticale', joint: 'wrist', value: (s, c) => `${r0(Math.abs(fromVertical(s.elbow, s.wrist, c.facing)))}°` },
+      { label: 'Fessiers vs départ', joint: 'hip', value: (s, c) => signedCm(c.cm(c.ref.hip.y - s.hip.y), 'levés', 'plus bas') },
+      { label: 'Barre au-dessus des épaules', value: (s, c) => `${fr(Math.max(0, c.cm(s.shoulder.y - s.wrist.y)), 0)} cm` },
+    ],
+    goodCue: 'Belle répétition : barre à la poitrine, fessiers posés et bras verrouillés',
+  },
+
+  pullup: {
+    id: 'pullup',
+    label: 'Tractions',
+    emoji: '🧗',
+    hint: 'Filme de profil ou de face, mains et pieds dans le cadre.',
+    signal: (sk, k) => (sk.wrist.y - sk.nose.y) / k,
+    signalLabel: 'Tête vs barre',
+    rest: 'low',
+    minAmplitude: 0.2,
+    bar: 'shoulder',
+    upward: 'toWork',
+    phases: { conc: 'Tirage', hold: 'Haut', ecc: 'Descente' },
+    depth: { label: 'Menton vs barre', value: (c) => c.cm(c.sk[c.peak].wrist.y - c.sk[c.peak].nose.y) - 6, unit: ' cm' },
+    checks: [
+      {
+        id: 'chin',
+        label: 'Menton au-dessus de la barre',
+        joint: 'wrist',
+        weight: 24,
+        run: (c) => {
+          const s = c.sk[c.peak];
+          const v = c.cm(s.wrist.y - s.nose.y) - 6; // menton ≈ 6 cm sous le nez
+          return {
+            value: v,
+            text: v >= 0 ? `${fr(v, 0)} cm au-dessus` : `${fr(-v, 0)} cm en dessous`,
+            status: grade(v, 0, -8, true),
+            at: c.peak,
+            cue: 'Monte plus haut : menton au-dessus de la barre',
+          };
+        },
+      },
+      {
+        id: 'extension',
+        label: 'Bras tendus en bas',
+        joint: 'elbow',
+        weight: 18,
+        run: (c) => {
+          const head = range(c.start, Math.min(c.conc[1], c.start + 1));
+          const tail = range(Math.max(c.ecc[0], c.end - 1), c.end);
+          const v = Math.min(maxOf(head, c.elbow), maxOf(tail, c.elbow));
+          return { value: v, text: `${r0(v)}°`, status: grade(v, 155, 140, true), at: c.end, cue: 'Redescends bras tendus entre chaque répétition' };
+        },
+      },
+      {
+        id: 'swing',
+        label: 'Pas de balancement',
+        joint: 'hip',
+        weight: 14,
+        run: (c) => {
+          const xs = range(c.start, c.end).map((i) => c.sk[i].hip.x);
+          const v = c.cm(Math.max(...xs) - Math.min(...xs));
+          return { value: v, text: `${fr(v, 0)} cm`, status: grade(v, 10, 20), at: c.end, cue: 'Évite de te balancer : gaine-toi, jambes serrées' };
+        },
+      },
+      {
+        id: 'kip',
+        label: 'Pas d’élan des jambes',
+        joint: 'knee',
+        weight: 10,
+        run: (c) => {
+          const k0 = c.knee(c.start);
+          const v = Math.max(0, k0 - minOf(range(c.conc[0], c.conc[1]), c.knee));
+          return { value: v, text: `${r0(v)}°`, status: grade(v, 25, 45), at: c.conc[1], cue: 'Tire avec le dos, sans donner d’élan avec les genoux' };
+        },
+      },
+      tempoCheck(1.0, 0.5, (v) => `Contrôle la descente : ${v} s, vise 1 à 2 s`),
+    ],
+    live: [
+      { label: 'Coude', joint: 'elbow', value: (s) => `${r0(angle(s.shoulder, s.elbow, s.wrist))}°` },
+      { label: 'Menton vs barre', joint: 'nose', value: (s, c) => signedCm(c.cm(s.wrist.y - s.nose.y) - 6, 'au-dessus', 'en dessous') },
+      { label: 'Hanches vs départ', joint: 'hip', value: (s, c) => `${fr(Math.abs(c.cm(s.hip.x - c.ref.hip.x)), 0)} cm` },
+    ],
+    goodCue: 'Belle traction : menton au-dessus de la barre et bras tendus en bas',
+  },
+
+  hipthrust: {
+    id: 'hipthrust',
+    label: 'Hip thrust',
+    emoji: '🍑',
+    hint: 'Filme de profil, à hauteur du banc, épaules et pieds visibles.',
+    signal: (sk, k) => (sk.ankle.y - sk.hip.y) / k,
+    signalLabel: 'Hauteur des hanches',
+    rest: 'low',
+    minAmplitude: 0.12,
+    bar: 'hip',
+    upward: 'toWork',
+    bodyRatio: 0.72,
+    phases: { conc: 'Montée', hold: 'Contraction', ecc: 'Descente' },
+    depth: { label: 'Hanche en haut', value: (c) => maxOf(range(c.hold[0], c.hold[1]), c.hip), unit: '°' },
+    checks: [
+      {
+        id: 'lockout',
+        label: 'Hanches tendues en haut',
+        joint: 'hip',
+        weight: 22,
+        run: (c) => {
+          const v = maxOf(range(c.hold[0], c.hold[1]), c.hip);
+          return { value: v, text: `${r0(v)}°`, status: grade(v, 168, 158, true), at: c.hold[0], cue: 'Monte jusqu’à aligner épaules, hanches et genoux, fessiers serrés' };
+        },
+      },
+      {
+        id: 'arch',
+        label: 'Pas de cambrure en haut',
+        joint: 'shoulder',
+        weight: 12,
+        run: (c) => {
+          const v = maxOf(range(c.hold[0], c.hold[1]), (i) => {
+            const { shoulder: S, hip: H, knee: K } = c.sk[i];
+            if (Math.abs(K.x - S.x) < 1) return 0;
+            const yLine = S.y + ((K.y - S.y) * (H.x - S.x)) / (K.x - S.x);
+            return c.cm(yLine - H.y); // > 0 : hanches au-dessus de la ligne épaules–genoux
+          });
+          return { value: v, text: `${fr(Math.max(0, v), 0)} cm`, status: grade(v, 3, 6), at: c.hold[1], cue: 'Ne cambre pas en haut : menton rentré, côtes basses, bassin en rétroversion' };
+        },
+      },
+      {
+        id: 'shin',
+        label: 'Tibias verticaux en haut',
+        joint: 'knee',
+        weight: 14,
+        run: (c) => {
+          const s = c.sk[c.peak];
+          const dir = s.knee.x >= s.hip.x ? 1 : -1;
+          const v = (Math.atan2((s.knee.x - s.ankle.x) * dir, Math.max(1, s.ankle.y - s.knee.y)) * 180) / Math.PI; // > 0 : pieds trop près
+          return {
+            value: v,
+            text: `${r0(Math.abs(v))}°`,
+            status: grade(Math.abs(v), 10, 18),
+            at: c.peak,
+            cue: v > 0 ? 'Éloigne un peu les pieds : tibias verticaux en haut' : 'Rapproche un peu les pieds : tibias verticaux en haut',
+          };
+        },
+      },
+      {
+        id: 'pause',
+        label: 'Pause en haut',
+        joint: 'hip',
+        weight: 10,
+        run: (c) => {
+          const v = c.sec(c.hold);
+          return { value: v, text: `${fr(v)} s`, status: grade(v, 0.5, 0.2, true), at: c.hold[1], cue: 'Marque une pause d’une seconde en haut, fessiers contractés' };
+        },
+      },
+      tempoCheck(0.8, 0.4, (v) => `Contrôle la descente (${v} s)`),
+    ],
+    live: [
+      { label: 'Hanche', joint: 'hip', value: (s) => `${r0(angle(s.shoulder, s.hip, s.knee))}°` },
+      { label: 'Genou', joint: 'knee', value: (s) => `${r0(angle(s.hip, s.knee, s.ankle))}°` },
+      { label: 'Hanches au-dessus des pieds', value: (s, c) => `${fr(Math.max(0, c.cm(s.ankle.y - s.hip.y)), 0)} cm` },
+    ],
+    goodCue: 'Belle répétition : extension complète et pause en haut',
+  },
 };
 
-export const EXERCISE_LIST: ExerciseDef[] = [EXERCISES.press, EXERCISES.squat, EXERCISES.deadlift, EXERCISES.pushup];
+export const EXERCISE_LIST: ExerciseDef[] = [
+  EXERCISES.press,
+  EXERCISES.squat,
+  EXERCISES.deadlift,
+  EXERCISES.bench,
+  EXERCISES.pullup,
+  EXERCISES.hipthrust,
+  EXERCISES.pushup,
+];
 
 /* ----------------------------------------------------------------------------------------- */
 
@@ -621,7 +877,7 @@ export function analyzePoses(
     85
   );
   const heightM = heightCm && heightCm > 100 && heightCm < 230 ? heightCm / 100 : 1.75;
-  const pxPerM = Math.max(1, bodyPx / 0.88 / heightM);
+  const pxPerM = Math.max(1, bodyPx / (def.bodyRatio ?? 0.88) / heightM);
   const midfootX = median(sk.map((s) => (s.heel.x + s.toe.x) / 2));
   const cm = (px: number) => (px / pxPerM) * 100;
 
@@ -784,6 +1040,9 @@ export function formExerciseFor(name: string): ExerciseId | null {
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '');
   if (/developpe (militaire|epaules)|overhead|push press|\bohp\b/.test(n)) return 'press';
+  if (/developpe couche|bench/.test(n)) return 'bench';
+  if (/traction|pull.?up|chin.?up/.test(n)) return 'pullup';
+  if (/hip.?thrust|pont fessier|glute bridge/.test(n)) return 'hipthrust';
   if (/souleve de terre|deadlift|\brdl\b/.test(n)) return 'deadlift';
   if (/pompes?|push.?up/.test(n)) return 'pushup';
   if (/squat|thruster/.test(n) && !/bulgare|hack/.test(n)) return 'squat';

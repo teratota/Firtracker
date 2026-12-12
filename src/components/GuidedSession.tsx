@@ -10,7 +10,8 @@ import MascotView from './MascotView';
 import MusclesSummary from './MusclesSummary';
 import { Button } from './ui';
 import { FormCheckPlayer } from './FormCheckPlayer';
-import { cancelAnalysis, poseAvailable } from '../../modules/pose-analysis';
+import { cancelAnalysis, liveAvailable, poseAvailable } from '../../modules/pose-analysis';
+import LiveFormCheck from './LiveFormCheck';
 import { Analysis, EXERCISES, formExerciseFor } from '../form/analysis';
 import { recordAndAnalyze } from '../form/run';
 import { saveFormCheck } from '../form/store';
@@ -63,6 +64,8 @@ export default function GuidedSession({ visible, title, sets, restSec, onFinish,
   // Analyse de technique de la série en cours (vidéo filmée pendant la séance).
   const [form, setForm] = useState<{ progress: number; analysis: Analysis | null } | null>(null);
   const [formScores, setFormScores] = useState<Record<string, number>>({});
+  // Analyse en direct (caméra) de la série en cours.
+  const [liveOpen, setLiveOpen] = useState(false);
   const { width: winW, height: winH } = useWindowDimensions();
 
   useEffect(() => {
@@ -185,6 +188,19 @@ export default function GuidedSession({ visible, title, sets, restSec, onFinish,
     }
   };
 
+  /** Fin de l'analyse en direct : même résultat qu'une vidéo filmée (relecture avec squelette, sans image). */
+  const liveDone = (a: Analysis | null) => {
+    setLiveOpen(false);
+    if (!cur || !formEx) return;
+    if (!a || !a.reps.length) {
+      Alert.alert('Aucune répétition repérée', `Place-toi bien dans le cadre, le corps entier visible (${EXERCISES[formEx].label}).`);
+      return;
+    }
+    saveFormCheck(a, todayISO());
+    setFormScores((m) => ({ ...m, [cur.key]: a.averageScore }));
+    setForm({ progress: 1, analysis: a });
+  };
+
   /** Reporte le nombre de répétitions détectées dans la série en cours. */
   const applyReps = (n: number) => setPlan((p) => p.map((s, i) => (i === idx ? { ...s, reps: String(n) } : s)));
 
@@ -280,6 +296,15 @@ export default function GuidedSession({ visible, title, sets, restSec, onFinish,
               ) : null}
             </View>
 
+            {formEx && liveAvailable && !timed ? (
+              <Button
+                label="📡  Analyse en direct (compteur + conseils)"
+                variant="secondary"
+                small
+                onPress={() => setLiveOpen(true)}
+                style={{ marginBottom: spacing.sm }}
+              />
+            ) : null}
             {formEx && poseAvailable && !timed ? (
               <Button
                 label="🎥  Filmer ma série (analyse de technique)"
@@ -309,6 +334,16 @@ export default function GuidedSession({ visible, title, sets, restSec, onFinish,
         )}
       </SafeAreaView>
       <ExerciseGuideSheet name={guide} onClose={() => setGuide(null)} />
+      {formEx && cur ? (
+        <LiveFormCheck
+          visible={liveOpen}
+          exercise={formEx}
+          title={cur.exercise_name}
+          target={num(cur.reps) || null}
+          onClose={() => setLiveOpen(false)}
+          onDone={liveDone}
+        />
+      ) : null}
       <Modal visible={!!form} animationType="slide" onRequestClose={() => (form?.analysis ? setForm(null) : cancelAnalysis())}>
         <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
           <View style={styles.header}>
