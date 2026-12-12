@@ -32,6 +32,20 @@ class PoseAnalysisModule : Module() {
     Name("PoseAnalysis")
     Events("onProgress")
 
+    // Caméra en direct avec détection de pose (séance guidée, analyse en temps réel).
+    View(PoseCameraView::class) {
+      Events("onPose", "onReady", "onMountError")
+      Prop("facing") { view: PoseCameraView, facing: String? ->
+        view.front = facing != "back"
+      }
+      Prop("active") { view: PoseCameraView, active: Boolean? ->
+        view.active = active ?: true
+      }
+      OnViewDestroys { view: PoseCameraView ->
+        view.release()
+      }
+    }
+
     Function("cancel") { ->
       cancelled.set(true)
     }

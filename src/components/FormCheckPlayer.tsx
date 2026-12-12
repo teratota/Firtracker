@@ -103,9 +103,9 @@ function Result(props: {
     <>
       <Card style={formStyles.noPad}>
         <View style={[formStyles.video, { width: viewW, height: viewH }]}>
-          <Image source={{ uri: f.uri }} style={{ width: viewW, height: viewH }} fadeDuration={0} resizeMode="stretch" />
+          {f.uri ? <Image source={{ uri: f.uri }} style={{ width: viewW, height: viewH }} fadeDuration={0} resizeMode="stretch" /> : null}
           <Svg width={viewW} height={viewH} style={StyleSheet.absoluteFill}>
-            {a.exercise !== 'pushup' ? (
+            {def.midfoot ? (
               <>
                 <Line x1={a.midfootX * k} y1={0} x2={a.midfootX * k} y2={viewH} stroke="#ffffff" strokeOpacity={0.6} strokeDasharray="3,5" strokeWidth={1.5} />
                 <SvgText x={a.midfootX * k + 4} y={viewH - 8} fill="#ffffff" fontSize={10}>

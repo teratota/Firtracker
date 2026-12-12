@@ -4,7 +4,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Button, Card, Chip, EmptyText, Screen, SectionTitle } from '../components/ui';
 import { FormCheckPlayer, formStyles as styles, fr } from '../components/FormCheckPlayer';
-import { cancelAnalysis, poseAvailable } from '../../modules/pose-analysis';
+import { cancelAnalysis, liveAvailable, poseAvailable } from '../../modules/pose-analysis';
+import LiveFormCheck from '../components/LiveFormCheck';
 import { Analysis, EXERCISE_LIST, EXERCISES, ExerciseId } from '../form/analysis';
 import { recordAndAnalyze } from '../form/run';
 import { deleteFormCheck, readFormChecks, saveFormCheck, SavedFormCheck } from '../form/store';
@@ -21,6 +22,7 @@ export default function FormCheckScreen() {
   const [saved, setSaved] = useState(false);
   const [history, setHistory] = useState<SavedFormCheck[]>([]);
   const [cardW, setCardW] = useState(winW - 2 * spacing.lg);
+  const [liveOpen, setLiveOpen] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -93,7 +95,11 @@ export default function FormCheckScreen() {
               <Button label="🎥 Filmer" onPress={() => run('camera')} style={styles.flex} />
               <Button label="Choisir une vidéo" variant="secondary" onPress={() => run('library')} style={styles.flex} />
             </View>
-          ) : (
+          ) : null}
+          {!progress && liveAvailable ? (
+            <Button label="📡 En direct : compteur et conseils à la voix" variant="secondary" onPress={() => setLiveOpen(true)} style={styles.mt} />
+          ) : null}
+          {progress || poseAvailable ? null : (
             <Text style={[styles.small, styles.mt]}>L'analyse de mouvement demande la dernière version de l'appli.</Text>
           )}
           <Text style={[styles.hint, styles.mt]}>
@@ -103,13 +109,30 @@ export default function FormCheckScreen() {
         </Card>
       ) : (
         <View onLayout={(e) => setCardW(e.nativeEvent.layout.width)}>
-          <FormCheckPlayer key={analysis.frames[0]?.uri} a={analysis} width={cardW} maxH={winH * 0.6} />
+          <FormCheckPlayer key={`${analysis.frames[0]?.uri}-${analysis.frames.length}`} a={analysis} width={cardW} maxH={winH * 0.6} />
           <View style={[styles.row, styles.mt]}>
             <Button label="Nouvelle analyse" variant="secondary" onPress={() => setAnalysis(null)} style={styles.flex} />
             <Button label={saved ? 'Enregistrée ✓' : 'Enregistrer'} disabled={saved || !analysis.reps.length} onPress={save} style={styles.flex} />
           </View>
         </View>
       )}
+
+      <LiveFormCheck
+        visible={liveOpen}
+        exercise={exercise}
+        title={EXERCISES[exercise].label}
+        target={null}
+        onClose={() => setLiveOpen(false)}
+        onDone={(a) => {
+          setLiveOpen(false);
+          if (!a || !a.reps.length) {
+            Alert.alert('Aucune répétition repérée', 'Place-toi bien dans le cadre, le corps entier visible.');
+            return;
+          }
+          setSaved(false);
+          setAnalysis(a);
+        }}
+      />
 
       <SectionTitle right={history.length ? <Text style={styles.hint}>Appui long = effacer</Text> : undefined}>Historique</SectionTitle>
       {history.length ? (
