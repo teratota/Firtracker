@@ -77,13 +77,34 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Upload APK artifact
+      # Un APK par architecture (plugins/with-abi-splits.js) :
+      # - FitTracker-APK : arm64-v8a, celui à installer sur le téléphone ;
+      # - FitTracker-APK-emulateur : x86_64, utilisé par le job des captures d'écran.
+      - name: Rename APKs
+        working-directory: android/app/build/outputs/apk/release
+        run: |
+          ls -la
+          mv app-arm64-v8a-release.apk FitTracker.apk
+          mv app-x86_64-release.apk FitTracker-emulateur-x86_64.apk
+          echo "### Taille des APK" >> "$GITHUB_STEP_SUMMARY"
+          ls -la --block-size=M FitTracker*.apk | awk '{print "- " $9 " : " $5}' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APK artifact (téléphone, arm64-v8a)
         uses: actions/upload-artifact@v7
         with:
           name: FitTracker-APK
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: android/app/build/outputs/apk/release/FitTracker.apk
           if-no-files-found: error
           retention-days: 30
+          compression-level: 9
+
+      - name: Upload APK artifact (émulateur, x86_64)
+        uses: actions/upload-artifact@v7
+        with:
+          name: FitTracker-APK-emulateur
+          path: android/app/build/outputs/apk/release/FitTracker-emulateur-x86_64.apk
+          if-no-files-found: error
+          retention-days: 7
 
   screenshots:
     name: Captures d'écran (émulateur Android)
@@ -99,7 +120,7 @@ jobs:
       - name: Download APK
         uses: actions/download-artifact@v8
         with:
-          name: FitTracker-APK
+          name: FitTracker-APK-emulateur
           path: apk
 
       - name: Download test dish photo (Wikimedia Commons, CC BY-SA)
@@ -121,7 +142,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: python3 scripts/screenshots.py apk/app-release.apk shots test-photo.jpg scripts/test-assets/etiquette.jpg,scripts/test-assets/etiquette-creme.jpg
+          script: python3 scripts/screenshots.py apk/FitTracker-emulateur-x86_64.apk shots test-photo.jpg scripts/test-assets/etiquette.jpg,scripts/test-assets/etiquette-creme.jpg
 
       - name: Upload screenshots artifact
         if: always()

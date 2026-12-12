@@ -57,7 +57,7 @@ Astuces : appui long sur une routine ou une séance de l'historique pour la supp
 
 ### Option 1 — GitHub Actions (automatique)
 Chaque `push` sur `main` (ou un lancement manuel via **Actions → Build Android APK → Run workflow**) compile l'APK.
-Téléchargement : onglet **Actions** → dernier run → section **Artifacts** → `FitTracker-APK` (zip contenant `app-release.apk`).
+Téléchargement : onglet **Actions** → dernier run → section **Artifacts** → `FitTracker-APK` (zip contenant `FitTracker.apk`, version arm64 pour les téléphones Android récents). L'artefact `FitTracker-APK-emulateur` (x86_64) ne sert qu'aux captures d'écran sur émulateur.
 
 L'APK est signé avec la clé de debug standard d'Expo : les nouvelles versions s'installent par-dessus l'ancienne sans perte de données.
 Il faut autoriser « Installer des applis inconnues » pour le navigateur ou le gestionnaire de fichiers.
