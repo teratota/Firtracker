@@ -124,7 +124,7 @@ if (!threw) throw new Error('personne absente');
 
 const map: [string, string | null][] = [
   ['Développé militaire', 'press'], ['Développé épaules haltères', 'press'], ['Squats', 'squat'], ['Squat goblet', 'squat'],
-  ['Squat bulgare', null], ['Soulevé de terre roumain', 'deadlift'], ['Pompes lestées', 'pushup'], ['Développé couché', 'bench'], ['Curl barre', null],
+  ['Squat bulgare', null], ['Soulevé de terre roumain', 'deadlift'], ['Pompes lestées', 'pushup'], ['Développé couché', 'bench'], ['Curl barre', 'curl'], ['Curl marteau', 'curl'], ['Leg curl', null], ['Développé militaire haltères', 'press'],
   ['Tractions', 'pullup'], ['Tirage vertical', null], ['Hip thrust', 'hipthrust'], ['Pont fessier', 'hipthrust'], ['Développé couché haltères', 'bench'],
 ];
 for (const [n, id] of map) if (formExerciseFor(n) !== id) throw new Error(`correspondance ${n} → ${formExerciseFor(n)}`);
@@ -208,6 +208,31 @@ if (h.reps[0].score < 85) throw new Error('score hip thrust 1 ' + h.reps[0].scor
 if (h.reps[1].checks.find((c) => c.id === 'lockout')!.status === 'ok') throw new Error('extension hip thrust 2 ' + hAll(1));
 if (h.reps[1].checks.find((c) => c.id === 'pause')!.status === 'ok') throw new Error('pause hip thrust 2 ' + hAll(1));
 
+/* ---------- Curl biceps : 2 répétitions, la 2e avec élan (coude qui avance, buste qui bascule) ---------- */
+function curl(local: number, cheat: boolean): Pose {
+  const d = local < 0.3 ? 0 : local < 1.1 ? (local - 0.3) / 0.8 : local < 1.4 ? 1 : local < (cheat ? 1.9 : 3.0) ? 1 - (local - 1.4) / (cheat ? 0.5 : 1.6) : 0;
+  const p = standing();
+  const back = cheat ? 30 * d : 0;
+  p.shoulder[0] -= back;
+  p.nose[0] -= back;
+  const ex = p.shoulder[0] + 2 + (cheat ? 35 * d : 0);
+  p.elbow = [ex, 240];
+  const th = (140 * d * Math.PI) / 180;
+  p.wrist = [ex + 80 * Math.sin(th), 240 + 80 * Math.cos(th)];
+  return p;
+}
+const cu: InputFrame[] = [];
+for (let i = 0; i < 70; i++) {
+  const t = i / 10;
+  const rep = Math.floor(t / 3.4);
+  cu.push(frame(t * 1000, curl(t - rep * 3.4, rep === 1)));
+}
+const c = analyzePoses({ width: 480, height: 640, frames: cu }, 'curl', 175);
+const cAll = (r: number) => JSON.stringify(c.reps[r].checks.map((x) => [x.id, x.text, x.status]));
+if (c.reps.length !== 2) throw new Error('reps curl ' + c.reps.length);
+if (c.reps[0].score < 85) throw new Error('score curl 1 ' + c.reps[0].score + ' ' + cAll(0));
+for (const id of ['elbowFixed', 'swing', 'tempo']) if (c.reps[1].checks.find((x) => x.id === id)!.status === 'ok') throw new Error('curl 2 ' + id + ' ' + cAll(1));
+
 /* ---------- Temps réel : les poses arrivent une à une ---------- */
 const live2 = new LiveTracker('squat', 175);
 const announced: number[] = [];
@@ -230,4 +255,4 @@ const speech = repSpeech(u.reps[2], 3);
 if (!/^3, objectif atteint\. /.test(speech)) throw new Error('voix ' + speech);
 if (repSpeech(u.reps[0], 3) !== '1') throw new Error('voix 1 ' + repSpeech(u.reps[0], 3));
 
-console.log('OK', a.reps.map((r) => r.score), s.reps.map((r) => r.score), b.reps.map((r) => r.score), u.reps.map((r) => r.score), h.reps.map((r) => r.score));
+console.log('OK', a.reps.map((r) => r.score), s.reps.map((r) => r.score), b.reps.map((r) => r.score), u.reps.map((r) => r.score), h.reps.map((r) => r.score), c.reps.map((r) => r.score));

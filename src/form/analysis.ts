@@ -8,7 +8,7 @@ import type { P } from './geometry';
 
 export type Joint = 'nose' | 'shoulder' | 'elbow' | 'wrist' | 'hip' | 'knee' | 'ankle' | 'heel' | 'toe';
 export type Skel = Record<Joint, P>;
-export type ExerciseId = 'press' | 'squat' | 'deadlift' | 'pushup' | 'bench' | 'pullup' | 'hipthrust';
+export type ExerciseId = 'press' | 'squat' | 'deadlift' | 'pushup' | 'bench' | 'pullup' | 'hipthrust' | 'curl';
 export type Status = 'ok' | 'warn' | 'bad';
 
 export interface InputFrame {
@@ -752,6 +752,73 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
     ],
     goodCue: 'Belle répétition : extension complète et pause en haut',
   },
+  curl: {
+    id: 'curl',
+    label: 'Curl biceps',
+    emoji: '🦾',
+    hint: 'Filme de profil, debout, bras et hanches dans le cadre.',
+    signal: (sk, k) => (sk.elbow.y - sk.wrist.y) / k,
+    signalLabel: 'Main vs coude',
+    rest: 'low',
+    minAmplitude: 0.15,
+    bar: 'wrist',
+    upward: 'toWork',
+    phases: { conc: 'Montée', hold: 'Contraction', ecc: 'Descente' },
+    depth: { label: 'Coude en haut', value: (c) => minOf(range(c.start, c.end), c.elbow), unit: '°' },
+    checks: [
+      {
+        id: 'top',
+        label: 'Amplitude en haut',
+        joint: 'elbow',
+        weight: 16,
+        run: (c) => {
+          const v = minOf(range(c.start, c.end), c.elbow);
+          return { value: v, text: `${r0(v)}°`, status: grade(v, 60, 75), at: c.peak, cue: 'Monte plus haut : plie complètement le coude' };
+        },
+      },
+      {
+        id: 'bottom',
+        label: 'Bras tendus en bas',
+        joint: 'elbow',
+        weight: 16,
+        run: (c) => {
+          const head = range(c.start, Math.min(c.conc[1], c.start + 1));
+          const tail = range(Math.max(c.ecc[0], c.end - 1), c.end);
+          const v = Math.min(maxOf(head, c.elbow), maxOf(tail, c.elbow));
+          return { value: v, text: `${r0(v)}°`, status: grade(v, 150, 135, true), at: c.end, cue: 'Redescends jusqu’à tendre le bras entre chaque répétition' };
+        },
+      },
+      {
+        id: 'elbowFixed',
+        label: 'Coudes fixes, près du corps',
+        joint: 'shoulder',
+        weight: 16,
+        run: (c) => {
+          const x0 = c.sk[c.start].elbow.x - c.sk[c.start].shoulder.x;
+          const v = maxOf(range(c.start, c.end), (i) => Math.abs(c.cm(c.sk[i].elbow.x - c.sk[i].shoulder.x - x0)));
+          return { value: v, text: `${fr(v, 0)} cm`, status: grade(v, 6, 10), at: c.peak, cue: 'Garde les coudes collés au corps : ils ne doivent pas avancer' };
+        },
+      },
+      {
+        id: 'swing',
+        label: 'Buste immobile',
+        joint: 'hip',
+        weight: 16,
+        run: (c) => {
+          const l0 = c.lean(c.start);
+          const v = maxOf(range(c.start, c.end), (i) => Math.abs(c.lean(i) - l0));
+          return { value: v, text: `${r0(v)}°`, status: grade(v, 5, 10), at: c.peak, cue: 'Ne balance pas le buste : allège la charge si besoin' };
+        },
+      },
+      tempoCheck(1.0, 0.6, (v) => `Contrôle la descente : ${v} s, vise 1,5 à 2 s`),
+    ],
+    live: [
+      { label: 'Coude', joint: 'elbow', value: (s) => `${r0(angle(s.shoulder, s.elbow, s.wrist))}°` },
+      { label: 'Buste', joint: 'hip', value: (s, c) => `${r0(fromVertical(s.hip, s.shoulder, c.facing))}°` },
+      { label: 'Coude vs départ', value: (s, c) => `${fr(Math.abs(c.cm(s.elbow.x - s.shoulder.x - (c.ref.elbow.x - c.ref.shoulder.x))), 0)} cm` },
+    ],
+    goodCue: 'Beau curl : amplitude complète, coudes fixes et buste immobile',
+  },
 };
 
 export const EXERCISE_LIST: ExerciseDef[] = [
@@ -761,6 +828,7 @@ export const EXERCISE_LIST: ExerciseDef[] = [
   EXERCISES.bench,
   EXERCISES.pullup,
   EXERCISES.hipthrust,
+  EXERCISES.curl,
   EXERCISES.pushup,
 ];
 
@@ -1043,6 +1111,7 @@ export function formExerciseFor(name: string): ExerciseId | null {
   if (/developpe couche|bench/.test(n)) return 'bench';
   if (/traction|pull.?up|chin.?up/.test(n)) return 'pullup';
   if (/hip.?thrust|pont fessier|glute bridge/.test(n)) return 'hipthrust';
+  if (/\bcurl\b/.test(n) && !/leg curl|ischio|poignet/.test(n)) return 'curl';
   if (/souleve de terre|deadlift|\brdl\b/.test(n)) return 'deadlift';
   if (/pompes?|push.?up/.test(n)) return 'pushup';
   if (/squat|thruster/.test(n) && !/bulgare|hack/.test(n)) return 'squat';
