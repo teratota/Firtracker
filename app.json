@@ -71,7 +71,8 @@
         {
           "android": {
             "minSdkVersion": 26,
-            "extraProguardRules": "# WorkManager / Room (widget, tâches d'arrière-plan) : R8 retire sinon WorkDatabase_Impl\n-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class androidx.work.impl.WorkDatabase_Impl { *; }\n-keep class androidx.work.** { *; }\n-keep class androidx.room.** { *; }\n-dontwarn androidx.room.paging.**"
+            "extraProguardRules": "# WorkManager / Room (widget, tâches d'arrière-plan) : R8 retire sinon WorkDatabase_Impl\n-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class androidx.work.impl.WorkDatabase_Impl { *; }\n-keep class androidx.work.** { *; }\n-keep class androidx.room.** { *; }\n-dontwarn androidx.room.paging.**",
+            "buildArchs": ["arm64-v8a", "x86_64"]
           }
         }
       ],
@@ -120,7 +121,8 @@
             }
           ]
         }
-      ]
+      ],
+      "./plugins/with-abi-splits"
     ],
     "scheme": "fittracker"
   }
