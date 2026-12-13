@@ -522,6 +522,19 @@ export default function WorkoutsScreen() {
           </View>
         </Pressable>
       </View>
+      <View style={styles.toolRow}>
+        <Pressable
+          onPress={() => navigation.navigate('Boxing')}
+          accessibilityLabel="Coach sac de frappe"
+          style={({ pressed }) => [styles.toolBtn, { opacity: pressed ? 0.85 : 1 }]}
+        >
+          <Text style={styles.progEmoji}>🥊</Text>
+          <View style={styles.flex}>
+            <Text style={styles.progTitle}>Sac de frappe</Text>
+            <Text style={styles.hint}>Coach boxe : rounds et enchaînements annoncés à la voix</Text>
+          </View>
+        </Pressable>
+      </View>
 
       {/* Programme en cours */}
       {program ? (
