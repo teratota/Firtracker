@@ -1,14 +1,18 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, Vibration, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as ImagePicker from 'expo-image-picker';
 import * as Speech from 'expo-speech';
-import Svg, { Circle, Line } from 'react-native-svg';
+import Svg, { Circle } from 'react-native-svg';
 import { fitRect, PoseCamera } from '../../modules/pose-analysis';
 import type { PoseEvent } from '../../modules/pose-analysis';
-import { Analysis, BONES, EXERCISES, ExerciseId, JOINTS, liveValues, readSkeleton, RepResult, Status, statusColor } from '../form/analysis';
+import { Analysis, EXERCISES, ExerciseId, JOINTS, landmarkIndex, liveValues, RepResult, Status, statusColor } from '../form/analysis';
+import type { Side } from '../form/analysis';
+import type { VoiceCommand } from '../form/voice';
+import { useVoiceCommands } from '../hooks/useVoiceCommands';
+import { PoseSkeleton } from './PoseSkeleton';
 import { LiveTracker, repSpeech } from '../form/live';
 import { readBodyProfile } from '../body/body';
 import { Button } from './ui';
@@ -27,7 +31,7 @@ interface Props {
   onDone: (a: Analysis | null) => void;
 }
 
-type Step = 'setup' | 'countdown' | 'running';
+type Step = 'setup' | 'countdown' | 'running' | 'paused';
 
 function KeepAwake() {
   useKeepAwake();
@@ -49,6 +53,8 @@ export default function LiveFormCheck({ visible, exercise, title, target, onClos
   const [step, setStep] = useState<Step>('setup');
   const [count, setCount] = useState(3);
   const [voice, setVoice] = useState(true);
+  // Commandes vocales : « go », « pause », « reprends », « stop ».
+  const [listen, setListen] = useState(true);
   const [layout, setLayout] = useState({ w: 1, h: 1 });
   const [, setTick] = useState(0);
   const [reps, setReps] = useState<RepResult[]>([]);
@@ -104,12 +110,32 @@ export default function LiveFormCheck({ visible, exercise, title, target, onClos
         say(repSpeech(r, target), voiceRef.current);
       }
     }
-    // Redessine au plus ~20 fois par seconde.
+    // Redessine au plus ~20 fois par seconde (l'horloge repart de 0 quand la caméra redémarre).
+    if (e.t < lastDraw.current) lastDraw.current = -Infinity;
     if (e.t - lastDraw.current >= 45) {
       lastDraw.current = e.t;
       setTick((x) => x + 1);
     }
   };
+
+  const command = (c: VoiceCommand) => {
+    const st = stepRef.current;
+    if ((c === 'start' || c === 'resume') && st === 'setup') {
+      setCount(3);
+      setStep('countdown');
+    } else if ((c === 'start' || c === 'resume') && st === 'paused') {
+      setStep('running');
+      say('On reprend', voiceRef.current);
+    } else if (c === 'pause' && st === 'running') {
+      setStep('paused');
+      say('Pause', voiceRef.current);
+    } else if (c === 'stop' && (st === 'running' || st === 'paused')) {
+      finish();
+    } else if (c === 'stop' && st === 'countdown') {
+      setStep('setup');
+    }
+  };
+  const voiceState = useVoiceCommands(visible && listen && !!granted, command);
 
   const finish = () => {
     Speech.stop();
@@ -120,12 +146,23 @@ export default function LiveFormCheck({ visible, exercise, title, target, onClos
   };
 
   const pose = lastPose.current;
-  // Squelette brut de la dernière image (moyenne gauche/droite comme l'analyse).
-  const sk = useMemo(() => (pose ? readSkeleton(pose.points) : null), [pose]);
+  // Personne visible : épaules et hanches détectées (le squelette complet est dessiné dès la préparation).
+  const seen = !!pose && pose.points.length >= 33 * 4 && [11, 12, 23, 24].some((i) => pose.points[i * 4 + 3] >= 0.5);
   const fit = pose ? fitRect(pose.width, pose.height, layout.w, layout.h) : { k: 1, x: 0, y: 0 };
-  const P = (p: { x: number; y: number }) => ({ x: fit.x + p.x * fit.k, y: fit.y + p.y * fit.k });
 
   const lastRep = reps[reps.length - 1] ?? null;
+  const BAR = () => landmarkIndex(def.bar, lastRep?.side ?? tracker.current?.last?.side ?? 'left');
+  const repSide: Side | null = lastRep?.side ?? tracker.current?.last?.side ?? null;
+  const pointColor = (i: number): string | null => {
+    for (const j of JOINTS) {
+      const hit = repSide ? landmarkIndex(j, repSide) === i : landmarkIndex(j, 'left') === i || landmarkIndex(j, 'right') === i;
+      if (hit) {
+        const st = jointStatus(j);
+        return st ? statusColor(st) : null;
+      }
+    }
+    return null;
+  };
   const jointStatus = (j: string): Status | null => {
     if (!lastRep) return null;
     const bad = lastRep.checks.filter((c) => c.joint === j && c.status !== 'ok');
@@ -142,11 +179,11 @@ export default function LiveFormCheck({ visible, exercise, title, target, onClos
   const average = reps.length ? Math.round(reps.reduce((s, r) => s + r.score, 0) / reps.length) : null;
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={step === 'running' ? finish : onClose}>
+    <Modal visible={visible} animationType="slide" onRequestClose={step === 'running' || step === 'paused' ? finish : onClose}>
       <KeepAwake />
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
         <View style={styles.header}>
-          <Pressable onPress={step === 'running' ? finish : onClose} hitSlop={12} accessibilityLabel="Fermer l'analyse en direct">
+          <Pressable onPress={step === 'running' || step === 'paused' ? finish : onClose} hitSlop={12} accessibilityLabel="Fermer l'analyse en direct">
             <Ionicons name="close" size={26} color={colors.text} />
           </Pressable>
           <Text style={styles.headTitle} numberOfLines={1}>
@@ -170,21 +207,12 @@ export default function LiveFormCheck({ visible, exercise, title, target, onClos
           {visible && granted ? (
             <PoseCamera facing={facing} style={StyleSheet.absoluteFill} onPose={onPose} onError={setError} />
           ) : null}
-          {sk ? (
+          {seen && pose ? (
             <Svg width={layout.w} height={layout.h} style={StyleSheet.absoluteFill} pointerEvents="none">
-              {BONES.map(([j1, j2]) => {
-                const st = jointStatus(j2) ?? jointStatus(j1);
-                const p1 = P(sk[j1]);
-                const p2 = P(sk[j2]);
-                return (
-                  <Line key={`${j1}-${j2}`} x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={st ? statusColor(st) : LIME} strokeWidth={5} strokeLinecap="round" />
-                );
-              })}
-              {JOINTS.filter((j) => j !== 'nose').map((j) => {
-                const p = P(sk[j]);
-                return <Circle key={j} cx={p.x} cy={p.y} r={5} fill="#0f172a" stroke="#ffffff" strokeWidth={2} />;
-              })}
-              <Circle cx={P(sk[def.bar]).x} cy={P(sk[def.bar]).y} r={11} fill="none" stroke="#22d3ee" strokeWidth={3} />
+              <PoseSkeleton points={pose.points} k={fit.k} ox={fit.x} oy={fit.y} side={repSide} colorOf={pointColor} />
+              {pose.points[BAR() * 4 + 3] >= 0.4 ? (
+                <Circle cx={fit.x + pose.points[BAR() * 4] * fit.k} cy={fit.y + pose.points[BAR() * 4 + 1] * fit.k} r={11} fill="none" stroke="#22d3ee" strokeWidth={3} />
+              ) : null}
             </Svg>
           ) : null}
 
@@ -202,6 +230,12 @@ export default function LiveFormCheck({ visible, exercise, title, target, onClos
             ) : null}
           </View>
 
+          {step === 'paused' ? (
+            <View style={styles.center} pointerEvents="none">
+              <Text style={styles.bigCount}>II</Text>
+              <Text style={styles.msg}>En pause · dis « reprends » ou touche Reprendre</Text>
+            </View>
+          ) : null}
           {step === 'countdown' ? (
             <View style={styles.center} pointerEvents="none">
               <Text style={styles.bigCount}>{count > 0 ? count : 'Go'}</Text>
@@ -230,9 +264,10 @@ export default function LiveFormCheck({ visible, exercise, title, target, onClos
           {step === 'setup' ? (
             <>
               <Text style={styles.hint}>
-                {def.hint} Pose le téléphone à 2–3 m, puis lance la série.{' '}
-                {sk ? '✅ Corps détecté.' : pose ? '… Personne détectée pour l’instant.' : ''}
+                {def.hint} De face ou de profil, téléphone à 2–3 m.{' '}
+                {seen ? '✅ Corps détecté.' : pose ? '… Personne détectée pour l’instant.' : ''}
               </Text>
+              <VoiceHint state={voiceState} listen={listen} onToggle={() => setListen(!listen)} />
               <Button
                 label="▶  Démarrer la série"
                 variant="success"
@@ -256,7 +291,17 @@ export default function LiveFormCheck({ visible, exercise, title, target, onClos
                 ))}
               </View>
               {average !== null ? <Text style={styles.hint}>Moyenne de la série : {average}/100</Text> : null}
-              <Button label="■  Terminer la série" onPress={finish} />
+              <View style={styles.btnRow}>
+                <Button label="❚❚  Pause" variant="secondary" onPress={() => command('pause')} style={styles.flex} />
+                <Button label="■  Terminer" onPress={finish} style={styles.flex} />
+              </View>
+            </>
+          ) : step === 'paused' ? (
+            <>
+              <View style={styles.btnRow}>
+                <Button label="▶  Reprendre" variant="success" onPress={() => command('resume')} style={styles.flex} />
+                <Button label="■  Terminer" onPress={finish} style={styles.flex} />
+              </View>
             </>
           ) : (
             <Button label="Annuler" variant="ghost" onPress={() => setStep('setup')} />
@@ -284,7 +329,28 @@ const styles = StyleSheet.create({
   bottom: { backgroundColor: colors.background, padding: spacing.lg, gap: spacing.sm },
   hint: { color: colors.textMuted, fontSize: 13, textAlign: 'center' },
   liveRow: { flexDirection: 'row', justifyContent: 'space-around' },
+  btnRow: { flexDirection: 'row', gap: spacing.sm },
+  flex: { flex: 1 },
+  voiceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
   liveItem: { alignItems: 'center', flex: 1 },
   liveVal: { color: colors.text, fontSize: 18, fontWeight: '800' },
   liveLabel: { color: colors.textDim, fontSize: 11 },
 });
+
+function VoiceHint({ state, listen, onToggle }: { state: 'off' | 'listening' | 'denied' | 'unavailable'; listen: boolean; onToggle: () => void }) {
+  const text = !listen
+    ? 'Commandes vocales coupées'
+    : state === 'listening'
+      ? 'Dis « go » pour démarrer, « pause », « reprends » ou « stop »'
+      : state === 'denied'
+        ? 'Autorise le micro pour les commandes vocales'
+        : state === 'unavailable'
+          ? 'Commandes vocales indisponibles sur ce téléphone'
+          : 'Commandes vocales…';
+  return (
+    <Pressable onPress={onToggle} style={styles.voiceRow} accessibilityLabel={listen ? 'Couper les commandes vocales' : 'Activer les commandes vocales'}>
+      <Ionicons name={listen && state === 'listening' ? 'mic' : 'mic-off'} size={16} color={listen && state === 'listening' ? LIME : colors.textDim} />
+      <Text style={styles.hint}>{text}</Text>
+    </Pressable>
+  );
+}

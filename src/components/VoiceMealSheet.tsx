@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
+import { isVoiceCommandsActive } from '../hooks/useVoiceCommands';
 import { Button, Chip } from './ui';
 import { addNutritionLog } from '../db/database';
 import { Food, nutrientsFor, searchFoods, searchFoodsAny } from '../nutrition/foods';
@@ -42,13 +43,16 @@ export default function VoiceMealSheet({ visible, defaultMeal, onClose, onChange
   const [lines, setLines] = useState<Line[]>([]);
   const [busy, setBusy] = useState(false);
 
+  // Les événements de reconnaissance sont globaux : on ignore ceux des commandes vocales de séance.
   useSpeechRecognitionEvent('result', (e) => {
+    if (isVoiceCommandsActive()) return;
     const t = e.results[0]?.transcript ?? '';
     setText(t);
     if (e.isFinal) analyze(t);
   });
   useSpeechRecognitionEvent('end', () => setListening(false));
   useSpeechRecognitionEvent('error', (e) => {
+    if (isVoiceCommandsActive()) return;
     setListening(false);
     if (e.error !== 'no-speech' && e.error !== 'aborted')
       Alert.alert('Saisie vocale', `La reconnaissance vocale n'a pas marché (${e.error}). Tu peux aussi taper ton repas.`);

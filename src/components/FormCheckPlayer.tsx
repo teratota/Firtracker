@@ -3,7 +3,8 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, G, Line, Path, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import { Card } from './ui';
-import { Analysis, BONES, EXERCISES, JOINTS, liveValues, RepResult, Status, statusColor } from '../form/analysis';
+import { Analysis, BONES, EXERCISES, JOINTS, landmarkIndex, liveValues, RepResult, Side, Status, statusColor } from '../form/analysis';
+import { PoseSkeleton } from './PoseSkeleton';
 import { colors, radius, spacing } from '../theme';
 
 const LIME = '#a3e635';
@@ -95,6 +96,18 @@ function Result(props: {
     return bad.some((c) => c.status === 'bad') ? 'bad' : 'warn';
   };
 
+  // Couleur d'alerte d'un point ML Kit : celle de l'articulation analysée correspondante.
+  const pointColor = (i: number, side: Side | null): string | null => {
+    for (const j of JOINTS) {
+      const hit = side ? landmarkIndex(j, side) === i : landmarkIndex(j, 'left') === i || landmarkIndex(j, 'right') === i;
+      if (hit) {
+        const st = jointStatus(j);
+        return st ? statusColor(st) : null;
+      }
+    }
+    return null;
+  };
+
   const speed = f.speed;
   const dir = Math.abs(speed) < 0.05 ? 'immobile' : speed > 0 ? 'qui monte' : 'qui descend';
   const step = (d: number) => setFrame(Math.max(0, Math.min(a.frames.length - 1, frame + d)));
@@ -116,25 +129,26 @@ function Result(props: {
             {trail.map((p, i) => (
               <Circle key={i} cx={p.x * k} cy={p.y * k} r={2} fill="#ffffff" opacity={0.3 + (0.7 * i) / Math.max(1, trail.length)} />
             ))}
-            {BONES.map(([j1, j2]) => {
-                  const st = jointStatus(j2) ?? jointStatus(j1);
-                  return (
-                    <Line
-                      key={`${j1}-${j2}`}
-                      x1={f.sk[j1].x * k}
-                      y1={f.sk[j1].y * k}
-                      x2={f.sk[j2].x * k}
-                      y2={f.sk[j2].y * k}
-                      stroke={st ? statusColor(st) : LIME}
-                      strokeWidth={4}
-                      strokeLinecap="round"
-                      opacity={f.detected ? 1 : 0.45}
-                    />
-                  );
-                })}
-            {JOINTS.filter((j) => j !== 'nose').map((j) => (
-              <Circle key={j} cx={f.sk[j].x * k} cy={f.sk[j].y * k} r={4} fill="#0f172a" stroke="#ffffff" strokeWidth={1.5} />
-            ))}
+            {f.points?.length ? (
+              <PoseSkeleton points={f.points} k={k} side={rep?.side ?? a.side} colorOf={(i) => pointColor(i, rep?.side ?? a.side)} />
+            ) : (
+              BONES.map(([j1, j2]) => {
+                const st = jointStatus(j2) ?? jointStatus(j1);
+                return (
+                  <Line
+                    key={`${j1}-${j2}`}
+                    x1={f.sk[j1].x * k}
+                    y1={f.sk[j1].y * k}
+                    x2={f.sk[j2].x * k}
+                    y2={f.sk[j2].y * k}
+                    stroke={st ? statusColor(st) : LIME}
+                    strokeWidth={4}
+                    strokeLinecap="round"
+                    opacity={f.detected ? 1 : 0.45}
+                  />
+                );
+              })
+            )}
             <Circle cx={f.sk[def.bar].x * k} cy={f.sk[def.bar].y * k} r={9} fill="none" stroke="#22d3ee" strokeWidth={3} />
             {live
               .filter((l) => l.n && l.joint)
@@ -178,7 +192,7 @@ function Result(props: {
           <View style={formStyles.flex}>
             <Text style={formStyles.exTitle}>{def.label.toUpperCase()}</Text>
             <Text style={formStyles.hint}>
-              {rep ? `vue de profil · répétition ${rep.index + 1} sur ${a.reps.length}` : 'aucune répétition repérée'}
+              {rep ? `vue ${a.view === 'front' ? 'de face' : 'de profil'}${rep.side && a.view === 'front' ? ` · côté ${rep.side === 'left' ? 'gauche' : 'droit'}` : ''} · répétition ${rep.index + 1} sur ${a.reps.length}` : 'aucune répétition repérée'}
             </Text>
           </View>
           {rep ? (

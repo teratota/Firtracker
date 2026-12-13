@@ -1,6 +1,7 @@
 /**
- * Analyse de technique à partir des points du corps détectés image par image (vue de profil) :
- * squelette lissé, répétitions, phases, angles, vitesse de barre, contrôles notés et conseil.
+ * Analyse de technique à partir des points du corps détectés image par image (vue de profil ou de face) :
+ * squelette lissé d'un côté du corps (le côté visible de profil, chaque côté séparément de face),
+ * répétitions, phases, angles, vitesse de barre, contrôles notés et conseil.
  * Module pur (aucune dépendance React Native) : testé par scripts/test-form.ts.
  */
 import { angle, derivative, fillGaps, fromVertical, median, percentile, smooth } from './geometry';
@@ -10,6 +11,8 @@ export type Joint = 'nose' | 'shoulder' | 'elbow' | 'wrist' | 'hip' | 'knee' | '
 export type Skel = Record<Joint, P>;
 export type ExerciseId = 'press' | 'squat' | 'deadlift' | 'pushup' | 'bench' | 'pullup' | 'hipthrust' | 'curl';
 export type Status = 'ok' | 'warn' | 'bad';
+export type Side = 'left' | 'right';
+export type View = 'profile' | 'front';
 
 export interface InputFrame {
   t: number;
@@ -43,21 +46,88 @@ export const BONES: [Joint, Joint][] = [
   ['ankle', 'toe'],
 ];
 
-/** Squelette « de profil » : moyenne des côtés gauche et droit quand les deux sont fiables. */
-export function readSkeleton(points: number[]): Skel | null {
+/**
+ * Squelette complet ML Kit (33 points) : visage, deux bras avec mains, deux jambes avec pieds.
+ * Indices dans le tableau à plat des points (× 4 : x, y, z, probabilité).
+ */
+export const FULL_BONES: [number, number][] = [
+  // visage
+  [0, 2], [2, 7], [0, 5], [5, 8], [9, 10],
+  // buste
+  [11, 12], [11, 23], [12, 24], [23, 24],
+  // bras et mains (auriculaire, index, pouce)
+  [11, 13], [13, 15], [15, 17], [15, 19], [17, 19], [15, 21],
+  [12, 14], [14, 16], [16, 18], [16, 20], [18, 20], [16, 22],
+  // jambes et pieds
+  [23, 25], [25, 27], [27, 29], [29, 31], [27, 31],
+  [24, 26], [26, 28], [28, 30], [30, 32], [28, 32],
+];
+/** Points côté gauche / droit (pour colorer le côté analysé). */
+export const LEFT_POINTS = [1, 2, 3, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31];
+export const RIGHT_POINTS = [4, 5, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32];
+/** Indice ML Kit d'une articulation d'un côté. */
+export const landmarkIndex = (j: Joint, side: Side) => LANDMARKS[j][side === 'left' ? 0 : 1];
+
+const vis = (points: number[], i: number) => points[i * 4 + 3] ?? 0;
+
+/**
+ * Squelette d'un côté du corps ('avg' : moyenne des deux côtés quand ils sont fiables).
+ * La détection est jugée sur les articulations utiles à l'exercice (`need`) : on peut ne filmer
+ * que le haut du corps pour un curl.
+ */
+export function readSkeleton(points: number[], side: Side | 'avg' = 'avg', need: Joint[] = JOINTS): Skel | null {
   if (!points || points.length < 33 * 4) return null;
   const at = (i: number) => ({ x: points[i * 4], y: points[i * 4 + 1], v: points[i * 4 + 3] });
   const sk = {} as Skel;
-  let conf = 0;
+  const conf: Partial<Record<Joint, number>> = {};
   for (const j of JOINTS) {
     const [l, r] = LANDMARKS[j];
     const a = at(l);
     const b = at(r);
-    if (a.v >= 0.5 && b.v >= 0.5) sk[j] = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-    else sk[j] = a.v >= b.v ? { x: a.x, y: a.y } : { x: b.x, y: b.y };
-    conf += Math.max(a.v, b.v);
+    if (side === 'left' || side === 'right') {
+      const c = side === 'left' ? a : b;
+      sk[j] = { x: c.x, y: c.y };
+      conf[j] = c.v;
+    } else {
+      if (a.v >= 0.5 && b.v >= 0.5) sk[j] = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      else sk[j] = a.v >= b.v ? { x: a.x, y: a.y } : { x: b.x, y: b.y };
+      conf[j] = Math.max(a.v, b.v);
+    }
   }
-  return conf / JOINTS.length >= 0.3 ? sk : null;
+  const c = need.reduce((sum, j) => sum + (conf[j] ?? 0), 0) / Math.max(1, need.length);
+  return c >= 0.5 ? sk : null;
+}
+
+/**
+ * De face ou de profil : de face, la largeur des épaules est grande devant la hauteur du buste
+ * (≈ 0,8–1) ; de profil, elle est presque nulle.
+ */
+export function detectView(frames: { points: number[] }[]): View {
+  const ratios: number[] = [];
+  for (const f of frames) {
+    const p = f.points;
+    if (!p || p.length < 33 * 4) continue;
+    if (vis(p, 11) < 0.5 || vis(p, 12) < 0.5) continue;
+    const sw = Math.abs(p[11 * 4] - p[12 * 4]);
+    const mx = (p[11 * 4] + p[12 * 4]) / 2 - (p[23 * 4] + p[24 * 4]) / 2;
+    const my = (p[11 * 4 + 1] + p[12 * 4 + 1]) / 2 - (p[23 * 4 + 1] + p[24 * 4 + 1]) / 2;
+    const torso = Math.hypot(mx, my);
+    if (torso > 1) ratios.push(sw / torso);
+  }
+  return ratios.length && median(ratios) > 0.45 ? 'front' : 'profile';
+}
+
+/** De profil : le côté tourné vers la caméra (z plus petit = plus près, et mieux vu). */
+export function nearSide(frames: { points: number[] }[]): Side {
+  let score = 0;
+  for (const f of frames) {
+    const p = f.points;
+    if (!p || p.length < 33 * 4) continue;
+    for (const [l, r] of [[11, 12], [13, 14], [15, 16], [23, 24], [25, 26], [27, 28]]) {
+      score += (p[r * 4 + 2] - p[l * 4 + 2]) * 0.01 + (vis(p, l) - vis(p, r));
+    }
+  }
+  return score >= 0 ? 'left' : 'right';
 }
 
 /* ----------------------------------------------------------------------------------------- */
@@ -111,12 +181,15 @@ interface CheckDef {
   label: string;
   joint: Joint;
   weight: number;
+  /** Vues où le contrôle a un sens (par défaut : de profil seulement). */
+  view?: View | 'both';
   run: (c: RepCtx) => { value: number; text: string; status: Status; at: number; cue: string } | null;
 }
 
 interface LiveDef {
   label: string;
   joint?: Joint;
+  view?: View | 'both';
   value: (sk: Skel, c: LiveCtx) => string;
 }
 
@@ -152,6 +225,10 @@ export interface ExerciseDef {
   bodyRatio?: number;
   /** Ligne « milieu du pied » utile pour cet exercice (debout, barre au-dessus des pieds). */
   midfoot?: boolean;
+  /** Articulations qui doivent être vues pour analyser une image (par défaut : tout le corps). */
+  need?: Joint[];
+  /** De face : « bras » ou « jambe » pour nommer le côté dans les conseils. */
+  limb?: 'bras' | 'jambe';
 }
 
 const r0 = (v: number) => Math.round(v);
@@ -173,6 +250,7 @@ const tempoCheck = (ok: number, warn: number, cue: (v: string) => string): Check
   label: 'Temps de descente',
   joint: 'wrist',
   weight: 8,
+  view: 'both',
   run: (c) => {
     const v = c.sec(c.ecc);
     if (c.ecc[1] - c.ecc[0] < 1) return null;
@@ -183,6 +261,8 @@ const tempoCheck = (ok: number, warn: number, cue: (v: string) => string): Check
 export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
   press: {
     id: 'press',
+    need: ['shoulder', 'elbow', 'wrist', 'hip'],
+    limb: 'bras',
     midfoot: true,
     label: 'Développé militaire / push press',
     emoji: '🏋️',
@@ -222,6 +302,7 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
       },
       {
         id: 'lockout',
+        view: 'both',
         label: 'Coudes verrouillés en haut',
         joint: 'elbow',
         weight: 16,
@@ -282,11 +363,11 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
     ],
     live: [
       { label: 'Coude', joint: 'elbow', value: (s) => `${r0(angle(s.shoulder, s.elbow, s.wrist))}°` },
-      { label: 'Buste', joint: 'shoulder', value: (s, c) => `${r0(fromVertical(s.hip, s.shoulder, c.facing))}°` },
+      { label: 'Buste', joint: 'shoulder', view: 'profile', value: (s, c) => `${r0(fromVertical(s.hip, s.shoulder, c.facing))}°` },
       { label: 'Hanches vs départ', joint: 'hip', value: (s, c) => `${r0(c.cm((s.hip.x - c.ref.hip.x) * c.facing) * 10)} mm` },
       { label: 'Genou', joint: 'knee', value: (s) => `${r0(angle(s.hip, s.knee, s.ankle))}°` },
       { label: 'Avant-bras / verticale', value: (s, c) => `${r0(Math.abs(fromVertical(s.elbow, s.wrist, c.facing)))}°` },
-      { label: 'Barre vs milieu du pied', value: (s, c) => signedCm(c.cm((s.wrist.x - c.midfootX) * c.facing), 'devant', 'derrière') },
+      { label: 'Barre vs milieu du pied', view: 'profile', value: (s, c) => signedCm(c.cm((s.wrist.x - c.midfootX) * c.facing), 'devant', 'derrière') },
       { label: 'Barre vs épaule', value: (s, c) => `${c.cm(s.shoulder.y - s.wrist.y) >= 0 ? '+' : '−'}${fr(Math.abs(c.cm(s.shoulder.y - s.wrist.y)), 0)} cm` },
     ],
     goodCue: 'Répétition propre : flexion, poussée et verrouillage dans la cible',
@@ -294,6 +375,8 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
 
   squat: {
     id: 'squat',
+    need: ['shoulder', 'hip', 'knee', 'ankle'],
+    limb: 'jambe',
     midfoot: true,
     label: 'Squat',
     emoji: '🦵',
@@ -309,6 +392,7 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
     checks: [
       {
         id: 'depth',
+        view: 'both',
         label: 'Profondeur (hanches vs genoux)',
         joint: 'hip',
         weight: 20,
@@ -383,15 +467,17 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
     live: [
       { label: 'Genou', joint: 'knee', value: (s) => `${r0(angle(s.hip, s.knee, s.ankle))}°` },
       { label: 'Hanche', joint: 'hip', value: (s) => `${r0(angle(s.shoulder, s.hip, s.knee))}°` },
-      { label: 'Buste', joint: 'shoulder', value: (s, c) => `${r0(fromVertical(s.hip, s.shoulder, c.facing))}°` },
+      { label: 'Buste', joint: 'shoulder', view: 'profile', value: (s, c) => `${r0(fromVertical(s.hip, s.shoulder, c.facing))}°` },
       { label: 'Hanches vs genoux', value: (s, c) => signedCm(c.cm(s.hip.y - s.knee.y), 'dessous', 'au-dessus') },
-      { label: 'Barre vs milieu du pied', value: (s, c) => signedCm(c.cm((s.shoulder.x - c.midfootX) * c.facing), 'devant', 'derrière') },
+      { label: 'Barre vs milieu du pied', view: 'profile', value: (s, c) => signedCm(c.cm((s.shoulder.x - c.midfootX) * c.facing), 'devant', 'derrière') },
     ],
     goodCue: 'Belle répétition : profondeur, buste et équilibre dans la cible',
   },
 
   deadlift: {
     id: 'deadlift',
+    need: ['shoulder', 'wrist', 'hip', 'knee', 'ankle'],
+    limb: 'jambe',
     midfoot: true,
     label: 'Soulevé de terre',
     emoji: '🏗️',
@@ -452,14 +538,16 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
     live: [
       { label: 'Hanche', joint: 'hip', value: (s) => `${r0(angle(s.shoulder, s.hip, s.knee))}°` },
       { label: 'Genou', joint: 'knee', value: (s) => `${r0(angle(s.hip, s.knee, s.ankle))}°` },
-      { label: 'Buste', joint: 'shoulder', value: (s, c) => `${r0(fromVertical(s.hip, s.shoulder, c.facing))}°` },
-      { label: 'Barre vs milieu du pied', value: (s, c) => signedCm(c.cm((s.wrist.x - c.midfootX) * c.facing), 'devant', 'derrière') },
+      { label: 'Buste', joint: 'shoulder', view: 'profile', value: (s, c) => `${r0(fromVertical(s.hip, s.shoulder, c.facing))}°` },
+      { label: 'Barre vs milieu du pied', view: 'profile', value: (s, c) => signedCm(c.cm((s.wrist.x - c.midfootX) * c.facing), 'devant', 'derrière') },
     ],
     goodCue: 'Belle répétition : barre près du corps et verrouillage propre',
   },
 
   pushup: {
     id: 'pushup',
+    need: ['shoulder', 'elbow', 'wrist', 'hip', 'ankle'],
+    limb: 'bras',
     label: 'Pompes',
     emoji: '💪',
     hint: 'Filme de profil, téléphone posé au sol.',
@@ -514,6 +602,8 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
 
   bench: {
     id: 'bench',
+    need: ['shoulder', 'elbow', 'wrist', 'hip'],
+    limb: 'bras',
     label: 'Développé couché',
     emoji: '🛏️',
     hint: 'Filme de profil, à hauteur du banc, barre et hanches visibles.',
@@ -569,6 +659,7 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
       },
       {
         id: 'hips',
+        view: 'both',
         label: 'Fessiers sur le banc',
         joint: 'hip',
         weight: 14,
@@ -580,6 +671,7 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
       },
       {
         id: 'lockout',
+        view: 'both',
         label: 'Bras tendus en haut',
         joint: 'elbow',
         weight: 12,
@@ -602,6 +694,8 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
 
   pullup: {
     id: 'pullup',
+    need: ['nose', 'shoulder', 'elbow', 'wrist', 'hip'],
+    limb: 'bras',
     label: 'Tractions',
     emoji: '🧗',
     hint: 'Filme de profil ou de face, mains et pieds dans le cadre.',
@@ -616,6 +710,7 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
     checks: [
       {
         id: 'chin',
+        view: 'both',
         label: 'Menton au-dessus de la barre',
         joint: 'wrist',
         weight: 24,
@@ -633,6 +728,7 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
       },
       {
         id: 'extension',
+        view: 'both',
         label: 'Bras tendus en bas',
         joint: 'elbow',
         weight: 18,
@@ -645,6 +741,7 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
       },
       {
         id: 'swing',
+        view: 'both',
         label: 'Pas de balancement',
         joint: 'hip',
         weight: 14,
@@ -677,6 +774,8 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
 
   hipthrust: {
     id: 'hipthrust',
+    need: ['shoulder', 'hip', 'knee', 'ankle'],
+    limb: 'jambe',
     label: 'Hip thrust',
     emoji: '🍑',
     hint: 'Filme de profil, à hauteur du banc, épaules et pieds visibles.',
@@ -735,6 +834,7 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
       },
       {
         id: 'pause',
+        view: 'both',
         label: 'Pause en haut',
         joint: 'hip',
         weight: 10,
@@ -754,9 +854,11 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
   },
   curl: {
     id: 'curl',
+    need: ['shoulder', 'elbow', 'wrist', 'hip'],
+    limb: 'bras',
     label: 'Curl biceps',
     emoji: '🦾',
-    hint: 'Filme de profil, debout, bras et hanches dans le cadre.',
+    hint: 'De face (les deux bras) ou de profil, au moins le haut du corps dans le cadre.',
     signal: (sk, k) => (sk.elbow.y - sk.wrist.y) / k,
     signalLabel: 'Main vs coude',
     rest: 'low',
@@ -768,6 +870,7 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
     checks: [
       {
         id: 'top',
+        view: 'both',
         label: 'Amplitude en haut',
         joint: 'elbow',
         weight: 16,
@@ -778,6 +881,7 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
       },
       {
         id: 'bottom',
+        view: 'both',
         label: 'Bras tendus en bas',
         joint: 'elbow',
         weight: 16,
@@ -790,6 +894,7 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
       },
       {
         id: 'elbowFixed',
+        view: 'both',
         label: 'Coudes fixes, près du corps',
         joint: 'shoulder',
         weight: 16,
@@ -810,11 +915,23 @@ export const EXERCISES: Record<ExerciseId, ExerciseDef> = {
           return { value: v, text: `${r0(v)}°`, status: grade(v, 5, 10), at: c.peak, cue: 'Ne balance pas le buste : allège la charge si besoin' };
         },
       },
+      {
+        id: 'shoulderUp',
+        label: 'Épaule basse',
+        joint: 'shoulder',
+        weight: 12,
+        view: 'front',
+        run: (c) => {
+          const y0 = c.sk[c.start].shoulder.y;
+          const v = Math.max(0, maxOf(range(c.start, c.end), (i) => c.cm(y0 - c.sk[i].shoulder.y)));
+          return { value: v, text: `${fr(v, 0)} cm`, status: grade(v, 3, 6), at: c.peak, cue: 'Garde l’épaule basse : ne la hausse pas pour monter la charge' };
+        },
+      },
       tempoCheck(1.0, 0.6, (v) => `Contrôle la descente : ${v} s, vise 1,5 à 2 s`),
     ],
     live: [
       { label: 'Coude', joint: 'elbow', value: (s) => `${r0(angle(s.shoulder, s.elbow, s.wrist))}°` },
-      { label: 'Buste', joint: 'hip', value: (s, c) => `${r0(fromVertical(s.hip, s.shoulder, c.facing))}°` },
+      { label: 'Buste', joint: 'hip', view: 'profile', value: (s, c) => `${r0(fromVertical(s.hip, s.shoulder, c.facing))}°` },
       { label: 'Coude vs départ', value: (s, c) => `${fr(Math.abs(c.cm(s.elbow.x - s.shoulder.x - (c.ref.elbow.x - c.ref.shoulder.x))), 0)} cm` },
     ],
     goodCue: 'Beau curl : amplitude complète, coudes fixes et buste immobile',
@@ -852,6 +969,8 @@ export interface RepResult {
   checks: CheckResult[];
   score: number;
   cue: { text: string; status: Status };
+  /** Côté analysé (de face, chaque bras ou jambe séparément). */
+  side: Side | null;
 }
 
 export interface FrameData {
@@ -859,6 +978,8 @@ export interface FrameData {
   uri: string;
   detected: boolean;
   sk: Skel;
+  /** Points ML Kit bruts de l'image (33 × [x, y, z, probabilité]) pour dessiner le squelette complet. */
+  points: number[];
   signal: number;
   /** Vitesse verticale de la barre (m/s, positive vers le haut). */
   speed: number;
@@ -868,6 +989,9 @@ export interface FrameData {
 
 export interface Analysis {
   exercise: ExerciseId;
+  view: View;
+  /** Côté principal analysé. */
+  side: Side | null;
   width: number;
   height: number;
   facing: 1 | -1;
@@ -910,16 +1034,32 @@ export function detectReps(signal: number[], rest: 'low' | 'high', minAmplitude:
   return reps;
 }
 
-export function analyzePoses(
+interface SideResult {
+  side: Side | null;
+  raw: (Skel | null)[];
+  sk: Skel[];
+  signal: number[];
+  speed: number[];
+  reps: RepResult[];
+  facing: 1 | -1;
+  pxPerM: number;
+  midfootX: number;
+  amplitude: number;
+}
+
+/** Analyse d'un côté du corps (ou de la moyenne des deux) sur toute la vidéo. */
+function analyzeSide(
   input: { width: number; height: number; frames: InputFrame[] },
-  exercise: ExerciseId,
-  heightCm: number | null
-): Analysis {
-  const def = EXERCISES[exercise];
-  const raw = input.frames.map((f) => readSkeleton(f.points));
+  def: ExerciseDef,
+  heightCm: number | null,
+  side: Side | 'avg',
+  view: View
+): SideResult {
+  const need = def.need ?? JOINTS;
+  const raw = input.frames.map((f) => readSkeleton(f.points, side, need));
   const detected = raw.filter(Boolean).length;
   if (detected < Math.max(5, raw.length * 0.4)) {
-    throw new Error('Personne mal détectée : filme de profil, le corps entier dans le cadre, avec assez de lumière.');
+    throw new Error('Personne mal détectée : place-toi bien dans le cadre (le haut du corps au moins), avec assez de lumière.');
   }
   const t = input.frames.map((f) => f.t);
   const fps = t.length > 1 ? (1000 * (t.length - 1)) / Math.max(1, t[t.length - 1] - t[0]) : 10;
@@ -939,13 +1079,19 @@ export function analyzePoses(
     return s;
   });
 
-  const facing: 1 | -1 = median(sk.map((s) => s.toe.x - s.heel.x)) >= 0 ? 1 : -1;
-  const bodyPx = percentile(
-    sk.map((s) => Math.hypot(s.nose.x - s.ankle.x, s.nose.y - s.ankle.y)),
-    85
-  );
+  const facing: 1 | -1 = view === 'front' ? 1 : median(sk.map((s) => s.toe.x - s.heel.x)) >= 0 ? 1 : -1;
   const heightM = heightCm && heightCm > 100 && heightCm < 230 ? heightCm / 100 : 1.75;
-  const pxPerM = Math.max(1, bodyPx / (def.bodyRatio ?? 0.88) / heightM);
+  // Échelle : nez–chevilles quand les pieds sont dans le cadre, sinon longueur du buste (épaule–hanche ≈ 0,29 × taille).
+  const ankleIdx = side === 'right' ? 28 : 27;
+  const feetSeen = input.frames.filter((f) => f.points.length >= 33 * 4 && Math.max(vis(f.points, ankleIdx), side === 'avg' ? vis(f.points, 28) : 0) >= 0.6).length;
+  let pxPerM: number;
+  if (feetSeen >= input.frames.length * 0.5) {
+    const bodyPx = percentile(sk.map((s) => Math.hypot(s.nose.x - s.ankle.x, s.nose.y - s.ankle.y)), 85);
+    pxPerM = Math.max(1, bodyPx / (def.bodyRatio ?? 0.88) / heightM);
+  } else {
+    const torsoPx = percentile(sk.filter((_, i) => raw[i]).map((s) => Math.hypot(s.shoulder.x - s.hip.x, s.shoulder.y - s.hip.y)), 85);
+    pxPerM = Math.max(1, torsoPx / 0.29 / heightM);
+  }
   const midfootX = median(sk.map((s) => (s.heel.x + s.toe.x) / 2));
   const cm = (px: number) => (px / pxPerM) * 100;
 
@@ -964,6 +1110,7 @@ export function analyzePoses(
   const lo = percentile(signal, 3);
   const hi = percentile(signal, 97);
   const work = (i: number) => (def.rest === 'low' ? (signal[i] - lo) / (hi - lo) : (hi - signal[i]) / (hi - lo));
+  const checkDefs = def.checks.filter((c) => (c.view ?? 'profile') === 'both' || (c.view ?? 'profile') === view);
 
   const reps: RepResult[] = [];
   let prevEnd = 0;
@@ -976,10 +1123,10 @@ export function analyzePoses(
     while (h0 > start && work(h0 - 1) >= top - 0.08) h0--;
     while (h1 < r.end && work(h1 + 1) >= top - 0.08) h1++;
 
-    // Push press : flexion des genoux juste avant que la barre ne quitte les épaules.
+    // Push press : flexion des genoux juste avant que la barre ne quitte les épaules (de profil).
     let dip: [number, number] | null = null;
     let concStart = start;
-    if (def.phases.dip) {
+    if (def.phases.dip && view === 'profile') {
       const from = Math.max(prevEnd, start - Math.round(fps * 1.5));
       const to = Math.min(h0, start + Math.round(fps * 0.4));
       let k = from;
@@ -1016,7 +1163,7 @@ export function analyzePoses(
       sk, t, start, end: r.end, peak: r.peak, dip, conc, hold, ecc, facing, pxPerM, midfootX, cm, lean, knee, hip, elbow, sec,
     };
     const checks: CheckResult[] = [];
-    for (const c of def.checks) {
+    for (const c of checkDefs) {
       const res = c.run(ctx);
       if (!res || !Number.isFinite(res.value)) continue;
       checks.push({
@@ -1032,8 +1179,8 @@ export function analyzePoses(
       });
     }
     const credit = { ok: 1, warn: 0.6, bad: 0.15 } as const;
-    const wSum = checks.reduce((s, c) => s + c.weight, 0);
-    const score = wSum ? Math.round((100 * checks.reduce((s, c) => s + c.weight * credit[c.status], 0)) / wSum) : 0;
+    const wSum = checks.reduce((sum, c) => sum + c.weight, 0);
+    const score = wSum ? Math.round((100 * checks.reduce((sum, c) => sum + c.weight * credit[c.status], 0)) / wSum) : 0;
     const worst = [...checks]
       .filter((c) => c.status !== 'ok')
       .sort((a, b) => (a.status === b.status ? b.weight - a.weight : a.status === 'bad' ? -1 : 1))[0];
@@ -1061,29 +1208,104 @@ export function analyzePoses(
       checks,
       score,
       cue: worst ? { text: worst.cue!, status: worst.status } : { text: def.goodCue, status: 'ok' },
+      side: side === 'avg' ? null : side,
     });
     prevEnd = r.end;
   }
-  if (reps.length > 1 && reps[0].peakSpeed > 0) {
-    for (const rep of reps.slice(1)) rep.speedLoss = Math.round(((rep.peakSpeed - reps[0].peakSpeed) / reps[0].peakSpeed) * 100);
+  return { side: side === 'avg' ? null : side, raw, sk, signal, speed, reps, facing, pxPerM, midfootX, amplitude: hi - lo };
+}
+
+export function analyzePoses(
+  input: { width: number; height: number; frames: InputFrame[] },
+  exercise: ExerciseId,
+  heightCm: number | null
+): Analysis {
+  const def = EXERCISES[exercise];
+  const view = detectView(input.frames);
+  let results: SideResult[] = [];
+  if (view === 'front') {
+    // De face : chaque côté séparément (curl alterné, un bras qui triche…).
+    let error: unknown = null;
+    for (const side of ['left', 'right'] as Side[]) {
+      try {
+        results.push(analyzeSide(input, def, heightCm, side, view));
+      } catch (e) {
+        error = e;
+      }
+    }
+    if (!results.length) throw error;
+  } else {
+    try {
+      results = [analyzeSide(input, def, heightCm, nearSide(input.frames), view)];
+    } catch {
+      results = [analyzeSide(input, def, heightCm, 'avg', view)];
+    }
+  }
+  // Côté principal : le plus de répétitions, puis la plus grande amplitude.
+  results.sort((a, b) => b.reps.length - a.reps.length || b.amplitude - a.amplitude);
+  const main = results[0];
+  const t = input.frames.map((f) => f.t);
+
+  // Fusion : une répétition faite des deux côtés en même temps ne compte qu'une fois (on garde le côté le moins bon).
+  let reps = [...main.reps];
+  for (const other of results.slice(1)) {
+    for (const o of other.reps) {
+      const k = reps.findIndex((r) => Math.abs(t[r.peak] - t[o.peak]) < 600);
+      if (k < 0) reps.push(o);
+      else if (o.score < reps[k].score) reps[k] = o;
+    }
+  }
+  reps = reps.sort((a, b) => a.start - b.start).map((r, i) => ({ ...r, index: i }));
+  if (view === 'front' && def.limb) {
+    for (const r of reps) {
+      if (r.side && r.cue.status !== 'ok') {
+        const name = def.limb === 'bras' ? (r.side === 'left' ? 'Bras gauche' : 'Bras droit') : r.side === 'left' ? 'Jambe gauche' : 'Jambe droite';
+        r.cue = { ...r.cue, text: `${name} : ${r.cue.text.charAt(0).toLowerCase()}${r.cue.text.slice(1)}` };
+      }
+    }
+  }
+  // Perte de vitesse par rapport à la 1re répétition du même côté.
+  const firstBySide = new Map<string, number>();
+  for (const r of reps) {
+    const key = r.side ?? '-';
+    const first = firstBySide.get(key);
+    if (first === undefined) {
+      if (r.peakSpeed > 0) firstBySide.set(key, r.peakSpeed);
+    } else {
+      r.speedLoss = Math.round(((r.peakSpeed - first) / first) * 100);
+    }
   }
 
+  const bySide = (side: Side | null) => results.find((x) => x.side === side) ?? main;
   const frames: FrameData[] = input.frames.map((f, i) => {
     const rep = reps.find((r) => i >= r.start && i <= r.end) ?? null;
     const phase = rep ? rep.phases.find((p) => i >= p.start && i <= p.end) ?? null : null;
-    return { t: f.t, uri: f.uri, detected: !!raw[i], sk: sk[i], signal: signal[i], speed: speed[i], rep: rep ? rep.index : null, phase };
+    const src = rep ? bySide(rep.side) : main;
+    return {
+      t: f.t,
+      uri: f.uri,
+      detected: !!src.raw[i],
+      sk: src.sk[i],
+      points: f.points,
+      signal: src.signal[i],
+      speed: src.speed[i],
+      rep: rep ? rep.index : null,
+      phase,
+    };
   });
 
   return {
     exercise,
+    view,
+    side: main.side,
     width: input.width,
     height: input.height,
-    facing,
-    pxPerM,
-    midfootX,
+    facing: main.facing,
+    pxPerM: main.pxPerM,
+    midfootX: main.midfootX,
     frames,
     reps,
-    averageScore: reps.length ? Math.round(reps.reduce((s, r) => s + r.score, 0) / reps.length) : 0,
+    averageScore: reps.length ? Math.round(reps.reduce((sum, r) => sum + r.score, 0) / reps.length) : 0,
   };
 }
 
@@ -1094,7 +1316,7 @@ export function liveValues(a: Analysis, frameIndex: number, refIndex: number): {
   const ctx: LiveCtx = { facing: a.facing, midfootX: a.midfootX, cm, ref: a.frames[refIndex].sk };
   const s = a.frames[frameIndex].sk;
   let n = 0;
-  return def.live.map((l) => ({ n: l.joint ? ++n : null, label: l.label, joint: l.joint, value: l.value(s, ctx) }));
+  return def.live.filter((l) => (l.view ?? 'both') === 'both' || l.view === a.view).map((l) => ({ n: l.joint ? ++n : null, label: l.label, joint: l.joint, value: l.value(s, ctx) }));
 }
 
 export function statusColor(s: Status | 'wait'): string {

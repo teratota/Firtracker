@@ -114,7 +114,7 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
           .setResolutionSelector(
             ResolutionSelector.Builder()
               .setResolutionStrategy(
-                ResolutionStrategy(Size(640, 480), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)
+                ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)
               )
               .build()
           )
@@ -174,12 +174,11 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
       return
     }
     proxy.close()
-    // Image droite (et en miroir pour la caméra frontale, comme l'aperçu) : les points sont alors
-    // directement dans le repère de l'écran.
-    if (rotation != 0 || mirror) {
+    // Image droite. La détection se fait sur l'image non inversée (sinon ML Kit confond gauche et
+    // droite) ; pour la caméra frontale, seules les abscisses sont ensuite inversées, comme l'aperçu.
+    if (rotation != 0) {
       val m = Matrix()
       m.postRotate(rotation.toFloat())
-      if (mirror) m.postScale(-1f, 1f)
       val rotated = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
       if (rotated != bmp) bmp.recycle()
       bmp = rotated
@@ -193,7 +192,8 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
         if (lms.size >= 33) {
           for (lm in lms.sortedBy { it.landmarkType }.take(33)) {
             val p = lm.position3D
-            points.add((p.x * 10).roundToInt() / 10.0)
+            val x = if (mirror) w - p.x else p.x
+            points.add((x * 10).roundToInt() / 10.0)
             points.add((p.y * 10).roundToInt() / 10.0)
             points.add((p.z * 10).roundToInt() / 10.0)
             points.add((lm.inFrameLikelihood * 100).roundToInt() / 100.0)
