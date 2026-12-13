@@ -22,10 +22,11 @@ export async function recordAndAnalyze(
   if (res.canceled || !res.assets?.length) return null;
   const asset = res.assets[0];
   const durMs = asset.duration ?? 15000;
-  const fps = durMs <= 20000 ? 10 : durMs <= 40000 ? 8 : 6;
+  // Plus d'images = tempo et vitesses plus précis (au prix d'une analyse un peu plus longue).
+  const fps = durMs <= 20000 ? 15 : durMs <= 40000 ? 10 : 6;
   onStart();
   const [video, body] = await Promise.all([
-    analyzeVideo(asset.uri, { fps, maxSide: 640, maxDurationMs: 60000 }, onProgress),
+    analyzeVideo(asset.uri, { fps, maxSide: 960, maxDurationMs: 60000 }, onProgress),
     readBodyProfile(),
   ]);
   return analyzePoses(video, exercise, body.heightCm);
