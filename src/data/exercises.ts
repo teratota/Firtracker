@@ -14,6 +14,7 @@
  *   02058 = 9.8  kettlebell swings
  *   02068 = 11.0 corde à sauter
  *   02070 = 7.3  rameur, effort soutenu
+ *   15110 = 5.5  boxe, sac de frappe
  * Les valeurs du Compendium portent sur la séance (temps de repos inclus) : c'est pourquoi le calcul
  * par série ajoute le temps de repos entre séries.
  */
@@ -129,6 +130,7 @@ export const EXERCISES: ExerciseDef[] = [
   { name: 'Thruster', group: 'Full body', equipment: 'Barre', met: VIG, secPerRep: 3 },
   { name: 'Battle ropes', group: 'Full body', equipment: 'Autre', met: CAL_V, secPerRep: 1, timed: true, aliases: ['corde ondulatoire'] },
   { name: 'Corde à sauter', group: 'Full body', equipment: 'Autre', met: 11.0, secPerRep: 0.5, timed: true, aliases: ['jump rope'] },
+  { name: 'Sac de frappe', group: 'Full body', equipment: 'Autre', met: 5.5, secPerRep: 1, timed: true, aliases: ['boxe', 'punching bag', 'heavy bag', 'sac de boxe'] },
   { name: 'Rameur', group: 'Full body', equipment: 'Machine', met: 7.3, secPerRep: 2, timed: true, aliases: ['rowing machine', 'ergomètre'] },
 ];
 
