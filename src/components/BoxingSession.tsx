@@ -241,7 +241,7 @@ export default function BoxingSession({ visible, config, voice: voiceProp, liste
     <View style={styles.combo}>
       {call.combo.map((s, i) => (
         <View key={i} style={[styles.strike, STRIKES[s].defense ? styles.strikeDef : STRIKES[s].kick ? styles.strikeKick : null]}>
-          <Text style={styles.strikeText}>{strikeLabel(s, config.style, 'display')}</Text>
+          <Text style={styles.strikeText}>{strikeLabel(s, config.style, 'display', config.stance)}</Text>
         </View>
       ))}
     </View>

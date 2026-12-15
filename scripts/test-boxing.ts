@@ -58,11 +58,12 @@ for (const level of ['debutant', 'intermediaire', 'avance'] as Level[]) {
 
 if (comboSpeech(['jab', 'direct', 'crochetAv'], 'numeros') !== '1, 2, 3') fail('numéros');
 if (comboSpeech(['jab', 'esquive', 'direct'], 'numeros') !== '1, esquive, 2') fail('numéros défense');
-if (comboSpeech(['jab', 'direct'], 'simple') !== 'coup de poing avant, coup de poing arrière') fail('termes débutant');
+if (comboSpeech(['jab', 'direct', 'crochetAv', 'crochetAr'], 'simple') !== 'coup de poing gauche, coup de poing droit, crochet gauche, crochet droit') fail('termes débutant droitier');
+if (comboSpeech(['jab', 'direct', 'crochetAv'], 'simple', 'gaucher') !== 'coup de poing droit, coup de poing gauche, crochet droit') fail('termes débutant gaucher');
 // En termes débutant, aucun jargon de club n'est prononcé.
 for (let seed = 1; seed <= 10; seed++)
-  for (const x of buildPlan({ ...DEFAULT_BOXING, style: 'simple', level: 'avance', kicks: true }, seed).calls)
-    if (/\b(jab|direct|directs|teep|low kick|middle)\b/i.test(x.say)) fail(`jargon en termes débutant : « ${x.say} »`);
+  for (const stance of ['droitier', 'gaucher'] as const) for (const x of buildPlan({ ...DEFAULT_BOXING, style: 'simple', stance, level: 'avance', kicks: true }, seed).calls)
+    if (/\b(jab|direct|directs|teep|low kick|middle|avant|arrière)\b/i.test(x.say)) fail(`jargon en termes débutant : « ${x.say} »`);
 
 // Consigne affichée : disparaît au repos.
 const rest = p.segments.find((s) => s.kind === 'rest')!;

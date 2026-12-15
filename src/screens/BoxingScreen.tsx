@@ -5,7 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import { Storage } from 'expo-sqlite/kv-store';
 import { Button, Card, Chip, Screen, SectionTitle } from '../components/ui';
 import BoxingSession, { BoxingResult } from '../components/BoxingSession';
-import { BoxingConfig, boxingTitle, buildPlan, CALL_STYLES, comboSpeech, DEFAULT_BOXING, GLOSSARY, LEVELS, roundTheme, STRIKES, TEMPOS, themeLabel } from '../boxing/boxing';
+import { BoxingConfig, boxingTitle, buildPlan, CALL_STYLES, comboSpeech, DEFAULT_BOXING, GLOSSARY, LEVELS, roundTheme, STRIKES, strikeLabel, TEMPOS, themeLabel } from '../boxing/boxing';
 import { liveAvailable } from '../../modules/pose-analysis';
 import { getSettings, saveWorkout } from '../db/database';
 import { estimateWorkoutKcal } from '../data/exercises';
@@ -47,8 +47,8 @@ export default function BoxingScreen() {
   };
 
   const config: BoxingConfig = useMemo(
-    () => ({ level: p.level, rounds: p.rounds, roundSec: p.roundSec, restSec: p.restSec, tempo: p.tempo, style: p.style, kicks: p.kicks, defense: p.defense }),
-    [p.level, p.rounds, p.roundSec, p.restSec, p.tempo, p.style, p.kicks, p.defense]
+    () => ({ level: p.level, rounds: p.rounds, roundSec: p.roundSec, restSec: p.restSec, tempo: p.tempo, style: p.style, stance: p.stance, kicks: p.kicks, defense: p.defense }),
+    [p.level, p.rounds, p.roundSec, p.restSec, p.tempo, p.style, p.stance, p.kicks, p.defense]
   );
   const preview = useMemo(() => buildPlan(config, 42), [config]);
   const examples = preview.calls.filter((c) => c.kind === 'combo' && c.combo!.length >= 2).slice(3, 6);
@@ -179,7 +179,13 @@ export default function BoxingScreen() {
           ))}
         </View>
         <Text style={styles.small}>{CALL_STYLES.find((cs) => cs.id === p.style)?.help}</Text>
-        {examples.length ? <Text style={styles.small}>Exemples : {examples.map((c) => `« ${comboSpeech(c.combo!, p.style)} »`).join(', ')}</Text> : null}
+        {p.style === 'simple' ? (
+          <View style={[styles.chips, styles.mtXs]}>
+            <Chip label="Droitier (gauche devant)" selected={p.stance !== 'gaucher'} onPress={() => update({ stance: 'droitier' })} />
+            <Chip label="Gaucher (droite devant)" selected={p.stance === 'gaucher'} onPress={() => update({ stance: 'gaucher' })} />
+          </View>
+        ) : null}
+        {examples.length ? <Text style={styles.small}>Exemples : {examples.map((c) => `« ${comboSpeech(c.combo!, p.style, p.stance)} »`).join(', ')}</Text> : null}
         {toggle('Défense', p.defense, (defense) => update({ defense }), 'Esquives, retraits, parades dans les enchaînements')}
         {toggle('Coups de pied et genou', p.kicks, (kicks) => update({ kicks }), 'Low kick, middle, teep, genou (kick-boxing, boxe thaï)')}
         {toggle('Annonces vocales', p.voice, (voice) => update({ voice }))}
@@ -199,11 +205,11 @@ export default function BoxingScreen() {
             <View key={g.strike} style={styles.glossRow}>
               <Text style={styles.glossName}>
                 {STRIKES[g.strike].number ? `${STRIKES[g.strike].number} · ` : ''}
-                {p.style === 'simple' ? STRIKES[g.strike].plainShort : STRIKES[g.strike].short}
+                {p.style === 'simple' ? strikeLabel(g.strike, 'simple', 'display', p.stance) : STRIKES[g.strike].short}
               </Text>
               <Text style={[styles.small, styles.flex]}>
                 {g.text}
-                {p.style === 'simple' && STRIKES[g.strike].plainShort !== STRIKES[g.strike].short ? ` En club : « ${STRIKES[g.strike].short} ».` : ''}
+                {p.style === 'simple' && strikeLabel(g.strike, 'simple', 'display', p.stance) !== STRIKES[g.strike].short ? ` En club : « ${STRIKES[g.strike].short} ».` : ''}
               </Text>
             </View>
           ))}
