@@ -19,7 +19,7 @@ if (JSON.stringify(buildPlan(DEFAULT_BOXING, 8).calls) === JSON.stringify(p.call
 for (const level of ['debutant', 'intermediaire', 'avance'] as Level[]) {
   for (const kicks of [false, true]) {
     for (const defense of [false, true]) {
-      for (const style of ['noms', 'numeros'] as const) {
+      for (const style of ['noms', 'numeros', 'simple'] as const) {
         const c: BoxingConfig = { ...DEFAULT_BOXING, level, kicks, defense, style, rounds: 6, roundSec: 180 };
         for (let seed = 1; seed <= 20; seed++) {
           const plan = buildPlan(c, seed);
@@ -58,6 +58,11 @@ for (const level of ['debutant', 'intermediaire', 'avance'] as Level[]) {
 
 if (comboSpeech(['jab', 'direct', 'crochetAv'], 'numeros') !== '1, 2, 3') fail('numéros');
 if (comboSpeech(['jab', 'esquive', 'direct'], 'numeros') !== '1, esquive, 2') fail('numéros défense');
+if (comboSpeech(['jab', 'direct'], 'simple') !== 'coup de poing avant, coup de poing arrière') fail('termes débutant');
+// En termes débutant, aucun jargon de club n'est prononcé.
+for (let seed = 1; seed <= 10; seed++)
+  for (const x of buildPlan({ ...DEFAULT_BOXING, style: 'simple', level: 'avance', kicks: true }, seed).calls)
+    if (/\b(jab|direct|directs|teep|low kick|middle)\b/i.test(x.say)) fail(`jargon en termes débutant : « ${x.say} »`);
 
 // Consigne affichée : disparaît au repos.
 const rest = p.segments.find((s) => s.kind === 'rest')!;

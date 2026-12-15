@@ -7,7 +7,14 @@
 
 export type Level = 'debutant' | 'intermediaire' | 'avance';
 export type Tempo = 'calme' | 'normal' | 'intense';
-export type CallStyle = 'noms' | 'numeros';
+/** noms = jargon de club, numeros = 1, 2, 3…, simple = termes débutant (« coup de poing avant »). */
+export type CallStyle = 'noms' | 'numeros' | 'simple';
+
+export const CALL_STYLES: { id: CallStyle; label: string; help: string }[] = [
+  { id: 'simple', label: 'Termes débutant', help: 'Chaque coup est décrit : « coup de poing avant » au lieu de jab, « coup de poing arrière » au lieu de direct. Idéal pour apprendre les techniques.' },
+  { id: 'noms', label: 'Noms (jab, direct…)', help: 'Le vocabulaire des clubs de boxe.' },
+  { id: 'numeros', label: 'Numéros (1, 2, 3…)', help: 'Le plus rapide : 1 = jab, 2 = direct, 3 = crochet avant, 4 = crochet arrière, 5 et 6 = uppercuts.' },
+];
 
 export interface BoxingConfig {
   level: Level;
@@ -17,7 +24,7 @@ export interface BoxingConfig {
   /** Repos entre deux rounds (s). */
   restSec: number;
   tempo: Tempo;
-  /** « jab, direct, crochet » ou « 1, 2, 3 ». */
+  /** « jab, direct, crochet », « 1, 2, 3 » ou « coup de poing avant, coup de poing arrière ». */
   style: CallStyle;
   /** Ajoute les coups de pied et le genou (kick-boxing, boxe thaï). */
   kicks: boolean;
@@ -67,23 +74,35 @@ export type Strike =
   | 'teep'
   | 'genou';
 
-export const STRIKES: Record<Strike, { name: string; number: string | null; defense?: boolean; kick?: boolean; short: string }> = {
-  jab: { name: 'jab', number: '1', short: 'Jab' },
-  direct: { name: 'direct', number: '2', short: 'Direct' },
-  crochetAv: { name: 'crochet', number: '3', short: 'Crochet av.' },
-  crochetAr: { name: 'crochet arrière', number: '4', short: 'Crochet arr.' },
-  upperAv: { name: 'uppercut', number: '5', short: 'Uppercut av.' },
-  upperAr: { name: 'uppercut arrière', number: '6', short: 'Uppercut arr.' },
-  jabCorps: { name: 'jab au corps', number: '1 corps', short: 'Jab corps' },
-  crochetCorps: { name: 'crochet au corps', number: '3 corps', short: 'Crochet corps' },
-  esquive: { name: 'esquive', number: null, defense: true, short: 'Esquive' },
-  retrait: { name: 'retrait', number: null, defense: true, short: 'Retrait' },
-  parade: { name: 'parade', number: null, defense: true, short: 'Parade' },
-  rouler: { name: 'rouler', number: null, defense: true, short: 'Rouler' },
-  low: { name: 'low kick', number: null, kick: true, short: 'Low kick' },
-  middle: { name: 'middle', number: null, kick: true, short: 'Middle' },
-  teep: { name: 'teep', number: null, kick: true, short: 'Teep' },
-  genou: { name: 'genou', number: null, kick: true, short: 'Genou' },
+export const STRIKES: Record<
+  Strike,
+  {
+    name: string;
+    number: string | null;
+    defense?: boolean;
+    kick?: boolean;
+    short: string;
+    /** Termes débutant : ce que fait le coup, sans jargon. */
+    plain: string;
+    plainShort: string;
+  }
+> = {
+  jab: { name: 'jab', number: '1', short: 'Jab', plain: 'coup de poing avant', plainShort: 'Poing avant' },
+  direct: { name: 'direct', number: '2', short: 'Direct', plain: 'coup de poing arrière', plainShort: 'Poing arrière' },
+  crochetAv: { name: 'crochet', number: '3', short: 'Crochet av.', plain: 'crochet avant', plainShort: 'Crochet avant' },
+  crochetAr: { name: 'crochet arrière', number: '4', short: 'Crochet arr.', plain: 'crochet arrière', plainShort: 'Crochet arrière' },
+  upperAv: { name: 'uppercut', number: '5', short: 'Uppercut av.', plain: 'uppercut avant', plainShort: 'Uppercut avant' },
+  upperAr: { name: 'uppercut arrière', number: '6', short: 'Uppercut arr.', plain: 'uppercut arrière', plainShort: 'Uppercut arrière' },
+  jabCorps: { name: 'jab au corps', number: '1 corps', short: 'Jab corps', plain: 'poing avant au ventre', plainShort: 'Poing avant ventre' },
+  crochetCorps: { name: 'crochet au corps', number: '3 corps', short: 'Crochet corps', plain: 'crochet avant au ventre', plainShort: 'Crochet avant ventre' },
+  esquive: { name: 'esquive', number: null, defense: true, short: 'Esquive', plain: 'esquive la tête', plainShort: 'Esquive la tête' },
+  retrait: { name: 'retrait', number: null, defense: true, short: 'Retrait', plain: 'recule', plainShort: 'Recule' },
+  parade: { name: 'parade', number: null, defense: true, short: 'Parade', plain: 'pare avec le gant', plainShort: 'Pare' },
+  rouler: { name: 'rouler', number: null, defense: true, short: 'Rouler', plain: 'passe dessous', plainShort: 'Passe dessous' },
+  low: { name: 'low kick', number: null, kick: true, short: 'Low kick', plain: 'coup de pied bas', plainShort: 'Pied bas' },
+  middle: { name: 'middle', number: null, kick: true, short: 'Middle', plain: 'coup de pied au corps', plainShort: 'Pied au corps' },
+  teep: { name: 'teep', number: null, kick: true, short: 'Teep', plain: 'coup de pied de face', plainShort: 'Pied de face' },
+  genou: { name: 'genou', number: null, kick: true, short: 'Genou', plain: 'genou', plainShort: 'Genou' },
 };
 
 /** Explications affichées dans l'écran (aide-mémoire). */
@@ -167,6 +186,20 @@ export const THEMES: Record<Theme, string> = {
   libre: 'tout mélangé',
 };
 
+/** Thèmes reformulés sans jargon (style « termes débutant »). */
+export const THEMES_SIMPLE: Record<Theme, string> = {
+  droits: 'coups de poing en ligne droite',
+  crochets: 'coups de poing circulaires',
+  uppercuts: 'coups de poing remontants',
+  corps: 'coups au ventre',
+  defense: 'défense et contre',
+  libre: 'tout mélangé',
+};
+
+export function themeLabel(theme: Theme, style: CallStyle): string {
+  return (style === 'simple' ? THEMES_SIMPLE : THEMES)[theme];
+}
+
 /** Thèmes des rounds successifs selon le niveau ; le dernier round est toujours « libre ». */
 const THEME_ORDER: Record<Level, Theme[]> = {
   debutant: ['droits', 'crochets', 'droits', 'crochets', 'libre'],
@@ -200,12 +233,19 @@ export function comboPool(c: BoxingConfig, theme: Theme): Combo[] {
   return pool.length ? pool : [['jab', 'direct']];
 }
 
+/** Nom d'un coup selon le style choisi, à dire (speech) ou à afficher (display). */
+export function strikeLabel(s: Strike, style: CallStyle, use: 'speech' | 'display'): string {
+  const d = STRIKES[s];
+  if (style === 'numeros' && d.number) return d.number;
+  if (style === 'simple') return use === 'speech' ? d.plain : d.plainShort;
+  return use === 'speech' ? d.name : d.short;
+}
+
 /** Texte annoncé pour un enchaînement. */
 export function comboSpeech(combo: Combo, style: CallStyle): string {
   return combo
     .map((s) => {
-      const d = STRIKES[s];
-      return style === 'numeros' && d.number ? d.number : d.name;
+      return strikeLabel(s, style, 'speech');
     })
     .join(', ');
 }
@@ -276,6 +316,8 @@ const TIPS = [
   'Garde les coudes serrés',
 ];
 
+const BURSTS_SIMPLE = ['Poing avant, poing arrière, sans t’arrêter', 'Crochets enchaînés', 'Uppercuts enchaînés', 'Coups de poing en ligne droite enchaînés'];
+
 const BURSTS = ['Directs enchaînés', 'Crochets enchaînés', 'Uppercuts enchaînés', 'Un deux, un deux, sans t’arrêter'];
 
 /** Générateur pseudo-aléatoire reproductible (mulberry32). */
@@ -321,7 +363,7 @@ export function buildPlan(c: BoxingConfig, seed = 1): BoxingPlan {
     calls.push({
       t: start,
       kind: 'round',
-      say: r === c.rounds && c.rounds > 1 ? `Dernier round ! ${THEMES[theme]}. Boxe !` : `Round ${r}, ${THEMES[theme]}. Boxe !`,
+      say: r === c.rounds && c.rounds > 1 ? `Dernier round ! ${themeLabel(theme, c.style)}. Boxe !` : `Round ${r}, ${themeLabel(theme, c.style)}. Boxe !`,
     });
 
     // Rafales : moments à fond, placés dans le corps du round.
@@ -342,7 +384,7 @@ export function buildPlan(c: BoxingConfig, seed = 1): BoxingPlan {
     while (true) {
       const burst = bursts.find((b) => at >= b - 0.5 && at < b + burstLen);
       if (burst !== undefined) {
-        const what = pick(BURSTS);
+        const what = pick(c.style === 'simple' ? BURSTS_SIMPLE : BURSTS);
         calls.push({ t: burst, kind: 'burst', say: `Rafale ! ${what}, à fond !`, hold: burstLen });
         calls.push({ t: burst + burstLen, kind: 'burstEnd', say: 'Et on souffle, garde haute.' });
         bursts.splice(bursts.indexOf(burst), 1);
@@ -383,7 +425,7 @@ export function buildPlan(c: BoxingConfig, seed = 1): BoxingPlan {
         calls.push({
           t: t + c.restSec - 10,
           kind: 'restSoon',
-          say: r + 1 === c.rounds ? `Dernier round dans dix secondes, ${THEMES[next]}. En garde.` : `Round ${r + 1} dans dix secondes, ${THEMES[next]}. En garde.`,
+          say: r + 1 === c.rounds ? `Dernier round dans dix secondes, ${themeLabel(next, c.style)}. En garde.` : `Round ${r + 1} dans dix secondes, ${themeLabel(next, c.style)}. En garde.`,
         });
       }
       for (const n of [3, 2, 1]) if (c.restSec > 5) calls.push({ t: t + c.restSec - n, kind: 'countdown', say: String(n) });

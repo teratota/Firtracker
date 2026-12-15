@@ -8,7 +8,7 @@ import * as Speech from 'expo-speech';
 import Svg from 'react-native-svg';
 import { fitRect, liveAvailable, PoseCamera } from '../../modules/pose-analysis';
 import type { PoseEvent } from '../../modules/pose-analysis';
-import { BoxingConfig, BoxingPlan, buildPlan, currentCall, LEVELS, plannedStrikes, segmentAt, speakSeconds, STRIKES, THEMES } from '../boxing/boxing';
+import { BoxingConfig, BoxingPlan, buildPlan, currentCall, LEVELS, plannedStrikes, segmentAt, speakSeconds, STRIKES, strikeLabel, themeLabel } from '../boxing/boxing';
 import { GuardTracker, guardSpeech } from '../boxing/guard';
 import type { VoiceCommand } from '../form/voice';
 import { useVoiceCommands } from '../hooks/useVoiceCommands';
@@ -235,13 +235,13 @@ export default function BoxingSession({ visible, config, voice: voiceProp, liste
   const low = guard.current.lowNow;
   const handColor = (i: number) => ((i === 15 || i === 17 || i === 19 || i === 21) && low.left) || ((i === 16 || i === 18 || i === 20 || i === 22) && low.right) ? RED : null;
 
-  const header = seg ? (seg.kind === 'round' ? `Round ${seg.round}/${rounds} · ${THEMES[seg.theme!]}` : seg.kind === 'rest' ? 'Repos' : 'En garde') : 'Terminé';
+  const header = seg ? (seg.kind === 'round' ? `Round ${seg.round}/${rounds} · ${themeLabel(seg.theme!, config.style)}` : seg.kind === 'rest' ? 'Repos' : 'En garde') : 'Terminé';
 
   const comboView = call?.combo ? (
     <View style={styles.combo}>
       {call.combo.map((s, i) => (
         <View key={i} style={[styles.strike, STRIKES[s].defense ? styles.strikeDef : STRIKES[s].kick ? styles.strikeKick : null]}>
-          <Text style={styles.strikeText}>{config.style === 'numeros' && STRIKES[s].number ? STRIKES[s].number : STRIKES[s].short}</Text>
+          <Text style={styles.strikeText}>{strikeLabel(s, config.style, 'display')}</Text>
         </View>
       ))}
     </View>
@@ -265,7 +265,7 @@ export default function BoxingSession({ visible, config, voice: voiceProp, liste
           <View style={{ opacity: call?.combo ? Math.max(0.35, 1 - callAge / 4) : 1 }}>{comboView}</View>
         ) : nextRound ? (
           <Text style={styles.nextText}>
-            Ensuite : round {nextRound.round}, {THEMES[nextRound.theme!]}
+            Ensuite : round {nextRound.round}, {themeLabel(nextRound.theme!, config.style)}
           </Text>
         ) : !seg ? (
           <Text style={styles.nextText}>Bravo, séance terminée !</Text>
