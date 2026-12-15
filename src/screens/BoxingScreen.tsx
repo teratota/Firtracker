@@ -5,7 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import { Storage } from 'expo-sqlite/kv-store';
 import { Button, Card, Chip, Screen, SectionTitle } from '../components/ui';
 import BoxingSession, { BoxingResult } from '../components/BoxingSession';
-import { BoxingConfig, boxingTitle, buildPlan, comboSpeech, DEFAULT_BOXING, GLOSSARY, LEVELS, roundTheme, STRIKES, TEMPOS, THEMES } from '../boxing/boxing';
+import { BoxingConfig, boxingTitle, buildPlan, CALL_STYLES, comboSpeech, DEFAULT_BOXING, GLOSSARY, LEVELS, roundTheme, STRIKES, TEMPOS, themeLabel } from '../boxing/boxing';
 import { liveAvailable } from '../../modules/pose-analysis';
 import { getSettings, saveWorkout } from '../db/database';
 import { estimateWorkoutKcal } from '../data/exercises';
@@ -161,7 +161,7 @@ export default function BoxingScreen() {
             <Chip key={t.id} label={t.label} selected={p.tempo === t.id} onPress={() => update({ tempo: t.id })} />
           ))}
         </View>
-        <Text style={styles.small}>Rounds : {Array.from({ length: p.rounds }, (_, i) => THEMES[roundTheme(config, i + 1)]).join(' · ')}</Text>
+        <Text style={styles.small}>Rounds : {Array.from({ length: p.rounds }, (_, i) => themeLabel(roundTheme(config, i + 1), p.style)).join(' · ')}</Text>
       </Card>
 
       <SectionTitle>Rounds</SectionTitle>
@@ -174,9 +174,11 @@ export default function BoxingScreen() {
       <SectionTitle>Consignes</SectionTitle>
       <Card>
         <View style={styles.chips}>
-          <Chip label="Noms (jab, direct…)" selected={p.style === 'noms'} onPress={() => update({ style: 'noms' })} />
-          <Chip label="Numéros (1, 2, 3…)" selected={p.style === 'numeros'} onPress={() => update({ style: 'numeros' })} />
+          {CALL_STYLES.map((cs) => (
+            <Chip key={cs.id} label={cs.label} selected={p.style === cs.id} onPress={() => update({ style: cs.id })} />
+          ))}
         </View>
+        <Text style={styles.small}>{CALL_STYLES.find((cs) => cs.id === p.style)?.help}</Text>
         {examples.length ? <Text style={styles.small}>Exemples : {examples.map((c) => `« ${comboSpeech(c.combo!, p.style)} »`).join(', ')}</Text> : null}
         {toggle('Défense', p.defense, (defense) => update({ defense }), 'Esquives, retraits, parades dans les enchaînements')}
         {toggle('Coups de pied et genou', p.kicks, (kicks) => update({ kicks }), 'Low kick, middle, teep, genou (kick-boxing, boxe thaï)')}
@@ -197,9 +199,12 @@ export default function BoxingScreen() {
             <View key={g.strike} style={styles.glossRow}>
               <Text style={styles.glossName}>
                 {STRIKES[g.strike].number ? `${STRIKES[g.strike].number} · ` : ''}
-                {STRIKES[g.strike].short}
+                {p.style === 'simple' ? STRIKES[g.strike].plainShort : STRIKES[g.strike].short}
               </Text>
-              <Text style={[styles.small, styles.flex]}>{g.text}</Text>
+              <Text style={[styles.small, styles.flex]}>
+                {g.text}
+                {p.style === 'simple' && STRIKES[g.strike].plainShort !== STRIKES[g.strike].short ? ` En club : « ${STRIKES[g.strike].short} ».` : ''}
+              </Text>
             </View>
           ))}
           <Text style={[styles.small, styles.mt]}>Avant = bras ou jambe de devant dans ta garde (le gauche pour un droitier). Les rafales : frappe sans t’arrêter jusqu’au signal.</Text>
