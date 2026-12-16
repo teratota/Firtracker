@@ -152,7 +152,7 @@ for (const [id, t] of Object.entries(TECHNIQUES)) {
 }
 
 /** Explications affichées dans l'écran (aide-mémoire). */
-export const GLOSSARY: { strike: Strike; text: string }[] = [
+export const GLOSSARY: { strike: BoxStrike; text: string }[] = [
   { strike: 'jab', text: 'Coup droit du bras avant, rapide, poing qui revient aussitôt au menton.' },
   { strike: 'direct', text: 'Coup droit du bras arrière : pivote le pied et la hanche arrière.' },
   { strike: 'crochetAv', text: 'Crochet du bras avant, coude à hauteur du poing, rotation du buste.' },

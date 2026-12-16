@@ -1,29 +1,54 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Line, Rect } from 'react-native-svg';
+import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, Defs, Line, Polygon, RadialGradient, Stop } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
-import { bounds, cycleMs, frameAt, hitPoint, Keyframe, phaseStart, skeleton, Pt } from '../martial/pose';
+import { bounds, Camera, cycleMs, frameAt, hitPoint, Keyframe, phaseStart, project, Pt, skeleton } from '../martial/pose';
 import { colors, radius, spacing } from '../theme';
+
+type LimbId = 'la' | 'ra' | 'll' | 'rl';
 
 interface Props {
   frames: Keyframe[];
   /** Membre qui travaille, surligné. */
-  limb: 'la' | 'ra' | 'll' | 'rl';
+  limb: LimbId;
   height?: number;
 }
 
 const SPEEDS = [1, 0.5, 0.25];
+const VIEWS: { label: string; cam: Camera }[] = [
+  { label: '3/4', cam: { yaw: 35, pitch: 14 } },
+  { label: 'Profil', cam: { yaw: 0, pitch: 6 } },
+  { label: 'Face', cam: { yaw: 90, pitch: 8 } },
+  { label: 'Dessus', cam: { yaw: 30, pitch: 55 } },
+];
 
 /**
- * Bonhomme animé de profil qui exécute la technique en boucle, avec ralenti et lecture pas à pas
- * (un appui sur une phase fige l'animation sur cette pose).
+ * Personnage 3D (perspective, volumes, ombre au sol) qui exécute la technique en boucle.
+ * On fait tourner la caméra au doigt ; ralenti et lecture pas à pas (un appui sur une phase fige la pose).
  */
-export default function TechniqueAnimation({ frames, limb, height = 230 }: Props) {
+export default function TechniqueAnimation({ frames, limb, height = 260 }: Props) {
   const [ms, setMs] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState(1);
-  const box = useMemo(() => bounds(frames), [frames]);
+  const [cam, setCam] = useState<Camera>(VIEWS[0].cam);
+  const [spin, setSpin] = useState(false);
   const clock = useRef({ last: 0, ms: 0 });
+  const camRef = useRef(cam);
+  camRef.current = cam;
+  const drag = useRef<Camera>(cam);
+
+  const box = useMemo(() => bounds(frames), [frames]);
+  const center: Pt = useMemo(() => ({ x: (box.min.x + box.max.x) / 2, y: (box.min.y + box.max.y) / 2, z: 0 }), [box]);
+  // Cadre fixe, assez grand pour toutes les orientations de la caméra : rien ne saute en tournant.
+  const view = useMemo(() => {
+    const hx = Math.max(box.max.x - center.x, center.x - box.min.x, 30) + 12;
+    const hz = Math.max(Math.abs(box.min.z), Math.abs(box.max.z), 22) + 10;
+    const r = Math.hypot(hx, hz);
+    const hy = (box.max.y - box.min.y) / 2 + 8;
+    const w = 2 * r;
+    const h = 2 * (hy + r * 0.22);
+    return { x: -w / 2, y: -h / 2 + r * 0.1, w, h };
+  }, [box, center]);
 
   useEffect(() => {
     setMs(0);
@@ -31,42 +56,147 @@ export default function TechniqueAnimation({ frames, limb, height = 230 }: Props
   }, [frames]);
 
   useEffect(() => {
-    if (!playing) return;
+    if (!playing && !spin) return;
     let raf = 0;
     clock.current.last = Date.now();
     const tick = () => {
       const now = Date.now();
-      clock.current.ms += (now - clock.current.last) * speed;
+      const dt = now - clock.current.last;
       clock.current.last = now;
-      setMs(clock.current.ms);
+      if (playing) {
+        clock.current.ms += dt * speed;
+        setMs(clock.current.ms);
+      }
+      if (spin) setCam((c) => ({ ...c, yaw: c.yaw + dt * 0.025 }));
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [playing, speed]);
+  }, [playing, speed, spin]);
+
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) + Math.abs(g.dy) > 4,
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderGrant: () => {
+          drag.current = camRef.current;
+          setSpin(false);
+        },
+        onPanResponderMove: (_, g) =>
+          setCam({ yaw: drag.current.yaw - g.dx * 0.6, pitch: Math.max(-10, Math.min(75, drag.current.pitch + g.dy * 0.4)) }),
+      }),
+    []
+  );
 
   const f = frameAt(frames, ms);
   const s = skeleton(f.pose);
   const total = cycleMs(frames);
   const progress = (((ms % total) + total) % total) / total;
+  const P = (p: Pt) => project(p, cam, center);
+  const ground = (p: Pt) => P({ x: p.x, y: 0, z: p.z });
 
-  const accent = colors.accent;
-  const back = colors.textDim;
-  const front = colors.text;
-  const col = (m: 'la' | 'ra' | 'll' | 'rl') => (m === limb ? accent : m[0] === 'r' ? back : front);
-  const w = (m: 'la' | 'ra' | 'll' | 'rl') => (m === limb ? 4.2 : m[0] === 'r' ? 3.2 : 3.6);
-  const seg = (a: Pt, b: Pt, color: string, width: number, key: string) => (
-    <Line key={key} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={color} strokeWidth={width} strokeLinecap="round" />
-  );
-  const hand = (p: Pt, open: boolean, color: string, key: string) =>
-    open ? (
-      <Rect key={key} x={p.x - 2.2} y={p.y - 3.5} width={4.4} height={7} rx={1.6} fill={color} />
-    ) : (
-      <Circle key={key} cx={p.x} cy={p.y} r={3.3} fill={color} />
-    );
+  // Sol : quadrillage autour du personnage.
+  const gx0 = Math.floor((box.min.x - 20) / 10) * 10;
+  const gx1 = Math.ceil((box.max.x + 20) / 10) * 10;
+  const gz = 30;
+  const grid: React.ReactNode[] = [];
+  for (let x = gx0; x <= gx1; x += 10) {
+    const a = P({ x, y: 0, z: -gz });
+    const b = P({ x, y: 0, z: gz });
+    grid.push(<Line key={`gx${x}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={colors.border} strokeWidth={0.7} />);
+  }
+  for (let z = -gz; z <= gz; z += 10) {
+    const a = P({ x: gx0, y: 0, z });
+    const b = P({ x: gx1, y: 0, z });
+    grid.push(<Line key={`gz${z}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={colors.border} strokeWidth={0.7} />);
+  }
+  // Ligne d'attaque (vers la cible).
+  const la0 = P({ x: gx0, y: 0, z: 0 });
+  const la1 = P({ x: gx1, y: 0, z: 0 });
 
-  const hit = f.hit ? hitPoint(s, f.hit.at) : null;
-  const neckBase = { x: (s.hipL.x + s.hipR.x) / 2, y: s.hipL.y };
+  // Os du corps : triés du plus loin au plus proche (peintre).
+  type Item = { depth: number; node: (key: string) => React.ReactNode };
+  const items: Item[] = [];
+  const bodyColor = colors.text;
+  const shade = (depth: number) => Math.max(0.45, Math.min(1, 1 - (depth - 260) / 55));
+  const bone = (a: Pt, b: Pt, width: number, color: string) => {
+    const pa = P(a);
+    const pb = P(b);
+    const depth = (pa.depth + pb.depth) / 2;
+    items.push({
+      depth,
+      node: (key) => (
+        <Line key={key} x1={pa.x} y1={pa.y} x2={pb.x} y2={pb.y} stroke={color} strokeOpacity={shade(depth)} strokeWidth={width * ((pa.k + pb.k) / 2)} strokeLinecap="round" />
+      ),
+    });
+  };
+  const limbColor = (m: LimbId) => (m === limb ? colors.accent : bodyColor);
+  const hand = (elbow: Pt, p: Pt, open: boolean, color: string) => {
+    if (open) {
+      const len = Math.hypot(p.x - elbow.x, p.y - elbow.y, p.z - elbow.z) || 1;
+      const tip = { x: p.x + ((p.x - elbow.x) / len) * 5, y: p.y + ((p.y - elbow.y) / len) * 5, z: p.z + ((p.z - elbow.z) / len) * 5 };
+      bone(p, tip, 3.6, color);
+    } else {
+      const q = P(p);
+      items.push({ depth: q.depth - 0.5, node: (key) => <Circle key={key} cx={q.x} cy={q.y} r={4.8 * q.k} fill={color} fillOpacity={shade(q.depth)} /> });
+    }
+  };
+
+  // Buste en volume : plaque entre épaules et hanches.
+  const torsoPts = [s.shL, s.shR, s.hipR, s.hipL].map(P);
+  const torsoDepth = torsoPts.reduce((d, p) => d + p.depth, 0) / 4;
+  items.push({
+    depth: torsoDepth,
+    node: (key) => (
+      <Polygon
+        key={key}
+        points={torsoPts.map((p) => `${p.x},${p.y}`).join(' ')}
+        fill={colors.cardAlt}
+        stroke={bodyColor}
+        strokeOpacity={0.9}
+        strokeWidth={3}
+        strokeLinejoin="round"
+      />
+    ),
+  });
+  bone({ x: (s.shL.x + s.shR.x) / 2, y: s.shL.y, z: (s.shL.z + s.shR.z) / 2 }, s.head, 4.5, bodyColor);
+  for (const [m, a, b, c] of [
+    ['rl', s.hipR, s.kneeR, s.footR],
+    ['ll', s.hipL, s.kneeL, s.footL],
+    ['ra', s.shR, s.elbowR, s.handR],
+    ['la', s.shL, s.elbowL, s.handL],
+  ] as [LimbId, Pt, Pt, Pt][]) {
+    const leg = m[1] === 'l';
+    bone(a, b, leg ? 7 : 6, limbColor(m));
+    bone(b, c, leg ? 6 : 5, limbColor(m));
+    if (leg) {
+      // Pied : petit segment vers l'avant.
+      bone(c, { x: c.x + 4, y: c.y, z: c.z }, 3.4, limbColor(m));
+    }
+  }
+  hand(s.elbowL, s.handL, s.lh === 'open', limbColor('la'));
+  hand(s.elbowR, s.handR, s.rh === 'open', limbColor('ra'));
+  const head = P(s.head);
+  items.push({ depth: head.depth, node: (key) => <Circle key={key} cx={head.x} cy={head.y} r={8.5 * head.k} fill="url(#head)" stroke={bodyColor} strokeWidth={1.2} /> });
+  items.sort((a, b) => b.depth - a.depth);
+
+  // Ombre : le squelette écrasé au sol.
+  const shadowBones: [Pt, Pt][] = [
+    [s.hipL, s.kneeL],
+    [s.kneeL, s.footL],
+    [s.hipR, s.kneeR],
+    [s.kneeR, s.footR],
+    [s.hipL, s.shL],
+    [s.hipR, s.shR],
+    [s.shL, s.elbowL],
+    [s.elbowL, s.handL],
+    [s.shR, s.elbowR],
+    [s.elbowR, s.handR],
+  ];
+
+  const hit = f.hit ? P(hitPoint(s, f.hit.at)) : null;
 
   const goPhase = (i: number) => {
     setPlaying(false);
@@ -76,28 +206,30 @@ export default function TechniqueAnimation({ frames, limb, height = 230 }: Props
 
   return (
     <View>
-      <View style={[styles.stage, { height }]}>
-        <Svg width="100%" height="100%" viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`}>
-          <Line x1={box.x} y1={0} x2={box.x + box.w} y2={0} stroke={colors.border} strokeWidth={1.5} />
-          {/* Membres du côté arrière (plus loin), puis buste et tête, puis côté avant. */}
-          {seg(s.hipR, s.kneeR, col('rl'), w('rl'), 'rl1')}
-          {seg(s.kneeR, s.footR, col('rl'), w('rl'), 'rl2')}
-          {seg(s.shR, s.elbowR, col('ra'), w('ra'), 'ra1')}
-          {seg(s.elbowR, s.handR, col('ra'), w('ra'), 'ra2')}
-          {hand(s.handR, s.rh === 'open', col('ra'), 'rh')}
-          {seg(neckBase, s.neck, front, 4.4, 'torso')}
-          {seg(s.shL, s.shR, front, 3, 'shoulders')}
-          {seg(s.hipL, s.hipR, front, 3, 'hips')}
-          <Circle cx={s.head.x} cy={s.head.y} r={7.5} fill={colors.card} stroke={front} strokeWidth={2.4} />
-          {seg(s.hipL, s.kneeL, col('ll'), w('ll'), 'll1')}
-          {seg(s.kneeL, s.footL, col('ll'), w('ll'), 'll2')}
-          {seg(s.shL, s.elbowL, col('la'), w('la'), 'la1')}
-          {seg(s.elbowL, s.handL, col('la'), w('la'), 'la2')}
-          {hand(s.handL, s.lh === 'open', col('la'), 'lh')}
-          {hit ? <Circle cx={hit.x} cy={hit.y} r={5 + 10 * f.hit!.age} fill="none" stroke={colors.warning} strokeWidth={2.5} opacity={1 - f.hit!.age} /> : null}
+      <View style={[styles.stage, { height }]} {...pan.panHandlers}>
+        <Svg width="100%" height="100%" viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}>
+          <Defs>
+            <RadialGradient id="head" cx="35%" cy="35%" r="70%">
+              <Stop offset="0" stopColor="#ffffff" stopOpacity={0.95} />
+              <Stop offset="1" stopColor={colors.cardAlt} stopOpacity={1} />
+            </RadialGradient>
+          </Defs>
+          {grid}
+          <Line x1={la0.x} y1={la0.y} x2={la1.x} y2={la1.y} stroke={colors.accent} strokeOpacity={0.35} strokeWidth={1.2} strokeDasharray="3 3" />
+          {shadowBones.map(([a, b], i) => {
+            const pa = ground(a);
+            const pb = ground(b);
+            return <Line key={`sh${i}`} x1={pa.x} y1={pa.y} x2={pb.x} y2={pb.y} stroke="#000" strokeOpacity={0.22} strokeWidth={5 * pa.k} strokeLinecap="round" />;
+          })}
+          {items.map((it, i) => it.node(`b${i}`))}
+          {hit ? <Circle cx={hit.x} cy={hit.y} r={(5 + 10 * f.hit!.age) * hit.k} fill="none" stroke={colors.warning} strokeWidth={2.5} opacity={1 - f.hit!.age} /> : null}
         </Svg>
         <View style={styles.phase} pointerEvents="none">
           <Text style={styles.phaseText}>{f.label}</Text>
+        </View>
+        <View style={styles.dragHint} pointerEvents="none">
+          <Ionicons name="hand-left-outline" size={12} color={colors.textDim} />
+          <Text style={styles.dragText}>Glisse pour tourner</Text>
         </View>
         <View style={styles.progress} pointerEvents="none">
           <View style={[styles.progressFill, { width: `${progress * 100}%` }]} />
@@ -109,8 +241,27 @@ export default function TechniqueAnimation({ frames, limb, height = 230 }: Props
           <Ionicons name={playing ? 'pause' : 'play'} size={18} color={colors.accent} />
         </Pressable>
         {SPEEDS.map((v) => (
-          <Pressable key={v} onPress={() => setSpeed(v)} style={[styles.speed, speed === v && styles.speedOn]} accessibilityLabel={`Vitesse ${v}`}>
-            <Text style={[styles.speedText, speed === v && styles.speedTextOn]}>{v === 1 ? '1×' : v === 0.5 ? '½×' : '¼×'}</Text>
+          <Pressable key={v} onPress={() => setSpeed(v)} style={[styles.pill, speed === v && styles.pillOn]} accessibilityLabel={`Vitesse ${v}`}>
+            <Text style={[styles.pillText, speed === v && styles.pillTextOn]}>{v === 1 ? '1×' : v === 0.5 ? '½×' : '¼×'}</Text>
+          </Pressable>
+        ))}
+        <View style={styles.flex} />
+        <Pressable onPress={() => setSpin(!spin)} style={[styles.pill, spin && styles.pillOn]} accessibilityLabel="Rotation automatique">
+          <Ionicons name="sync" size={15} color={spin ? '#fff' : colors.textMuted} />
+        </Pressable>
+      </View>
+      <View style={[styles.controls, styles.mtXs]}>
+        {VIEWS.map((v) => (
+          <Pressable
+            key={v.label}
+            onPress={() => {
+              setSpin(false);
+              setCam(v.cam);
+            }}
+            style={styles.pill}
+            accessibilityLabel={`Vue ${v.label}`}
+          >
+            <Text style={styles.pillText}>{v.label}</Text>
           </Pressable>
         ))}
         <Text style={styles.legend}>
@@ -130,17 +281,21 @@ export default function TechniqueAnimation({ frames, limb, height = 230 }: Props
 }
 
 const styles = StyleSheet.create({
-  stage: { borderRadius: radius.lg, backgroundColor: colors.cardAlt, overflow: 'hidden', padding: spacing.sm },
+  stage: { borderRadius: radius.lg, backgroundColor: colors.card, overflow: 'hidden' },
   phase: { position: 'absolute', left: 10, top: 10, right: 10, alignItems: 'flex-start' },
   phaseText: { color: '#fff', backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, fontSize: 12, fontWeight: '800', overflow: 'hidden' },
+  dragHint: { position: 'absolute', right: 10, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  dragText: { color: colors.textDim, fontSize: 10 },
   progress: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, backgroundColor: 'rgba(0,0,0,0.15)' },
   progressFill: { height: 3, backgroundColor: colors.accent },
   controls: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: spacing.sm },
-  ctrl: { backgroundColor: colors.card, borderRadius: radius.pill, padding: 8 },
-  speed: { backgroundColor: colors.card, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 6 },
-  speedOn: { backgroundColor: colors.accent },
-  speedText: { color: colors.textMuted, fontWeight: '700', fontSize: 13 },
-  speedTextOn: { color: '#fff' },
+  mtXs: { marginTop: spacing.xs },
+  flex: { flex: 1 },
+  ctrl: { backgroundColor: colors.cardAlt, borderRadius: radius.pill, padding: 8 },
+  pill: { backgroundColor: colors.cardAlt, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 6 },
+  pillOn: { backgroundColor: colors.accent },
+  pillText: { color: colors.textMuted, fontWeight: '700', fontSize: 13 },
+  pillTextOn: { color: '#fff' },
   legend: { color: colors.textDim, fontSize: 11, flex: 1, textAlign: 'right' },
   stepsTitle: { color: colors.textMuted, fontSize: 12, fontWeight: '700', marginTop: spacing.md, marginBottom: 2 },
   stepRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 5, paddingHorizontal: 6, borderRadius: radius.sm },

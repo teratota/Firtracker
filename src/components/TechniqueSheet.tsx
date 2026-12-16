@@ -50,7 +50,7 @@ export default function TechniqueSheet({ id, stance, onClose }: Props) {
 
             <TechniqueAnimation frames={t.anim} limb={t.limb} />
             <Text style={styles.small}>
-              Vue de profil, tourné vers la cible (à droite). Membre avant = côté {av} pour un {stance}, membre arrière = côté {ar}.
+              Glisse le doigt sur l’animation pour tourner autour. La ligne pointillée montre la direction de la cible. Membre avant = côté {av} pour un {stance}, membre arrière = côté {ar}.
             </Text>
 
             <View style={styles.card}>
