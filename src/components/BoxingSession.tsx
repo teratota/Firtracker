@@ -235,7 +235,7 @@ export default function BoxingSession({ visible, config, voice: voiceProp, liste
   const low = guard.current.lowNow;
   const handColor = (i: number) => ((i === 15 || i === 17 || i === 19 || i === 21) && low.left) || ((i === 16 || i === 18 || i === 20 || i === 22) && low.right) ? RED : null;
 
-  const header = seg ? (seg.kind === 'round' ? `Round ${seg.round}/${rounds} · ${themeLabel(seg.theme!, config.style)}` : seg.kind === 'rest' ? 'Repos' : 'En garde') : 'Terminé';
+  const header = seg ? (seg.kind === 'round' ? `Round ${seg.round}/${rounds} · ${themeLabel(seg.theme!, config.style, config.discipline)}` : seg.kind === 'rest' ? 'Repos' : 'En garde') : 'Terminé';
 
   const comboView = call?.combo ? (
     <View style={styles.combo}>
@@ -265,7 +265,7 @@ export default function BoxingSession({ visible, config, voice: voiceProp, liste
           <View style={{ opacity: call?.combo ? Math.max(0.35, 1 - callAge / 4) : 1 }}>{comboView}</View>
         ) : nextRound ? (
           <Text style={styles.nextText}>
-            Ensuite : round {nextRound.round}, {themeLabel(nextRound.theme!, config.style)}
+            Ensuite : round {nextRound.round}, {themeLabel(nextRound.theme!, config.style, config.discipline)}
           </Text>
         ) : !seg ? (
           <Text style={styles.nextText}>Bravo, séance terminée !</Text>
@@ -301,7 +301,7 @@ export default function BoxingSession({ visible, config, voice: voiceProp, liste
             <Ionicons name="close" size={26} color={colors.text} />
           </Pressable>
           <Text style={styles.headTitle} numberOfLines={1}>
-            Sac de frappe · {LEVELS.find((l) => l.id === config.level)?.label}
+            {config.discipline === 'karate' ? 'Karaté' : config.discipline === 'kungfu' ? 'Kung-fu' : 'Sac de frappe'} · {LEVELS.find((l) => l.id === config.level)?.label}
           </Text>
           <Pressable onPress={() => setVoice(!voice)} hitSlop={12} accessibilityLabel={voice ? 'Couper la voix' : 'Activer la voix'}>
             <Ionicons name={voice ? 'volume-high' : 'volume-mute'} size={24} color={colors.text} />

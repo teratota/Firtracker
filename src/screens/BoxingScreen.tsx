@@ -5,7 +5,9 @@ import { useNavigation } from '@react-navigation/native';
 import { Storage } from 'expo-sqlite/kv-store';
 import { Button, Card, Chip, Screen, SectionTitle } from '../components/ui';
 import BoxingSession, { BoxingResult } from '../components/BoxingSession';
-import { BoxingConfig, boxingTitle, buildPlan, CALL_STYLES, comboSpeech, DEFAULT_BOXING, GLOSSARY, LEVELS, roundTheme, STRIKES, strikeLabel, TEMPOS, themeLabel } from '../boxing/boxing';
+import TechniqueSheet from '../components/TechniqueSheet';
+import { BoxingConfig, boxingTitle, buildPlan, CALL_STYLES, comboSpeech, DEFAULT_BOXING, DISCIPLINES, GLOSSARY, LEVELS, levelHelp, roundTheme, STRIKES, strikeLabel, TEMPOS, themeLabel } from '../boxing/boxing';
+import { CATEGORY_LABELS, MartialId, TechCategory, TECHNIQUES, techniquesOf } from '../martial/techniques';
 import { liveAvailable } from '../../modules/pose-analysis';
 import { getSettings, saveWorkout } from '../db/database';
 import { estimateWorkoutKcal } from '../data/exercises';
@@ -39,6 +41,11 @@ export default function BoxingScreen() {
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<BoxingResult | null>(null);
   const [showHelp, setShowHelp] = useState(false);
+  const [tech, setTech] = useState<MartialId | null>(null);
+  const martial = p.discipline !== 'boxe';
+  // Pas de numéros en karaté / kung-fu : on retombe sur les noms.
+  const style = martial && p.style === 'numeros' ? 'noms' : p.style;
+  const disc = DISCIPLINES.find((d) => d.id === p.discipline)!;
 
   const update = (patch: Partial<Prefs>) => {
     const next = { ...p, ...patch };
@@ -47,8 +54,8 @@ export default function BoxingScreen() {
   };
 
   const config: BoxingConfig = useMemo(
-    () => ({ level: p.level, rounds: p.rounds, roundSec: p.roundSec, restSec: p.restSec, tempo: p.tempo, style: p.style, stance: p.stance, kicks: p.kicks, defense: p.defense }),
-    [p.level, p.rounds, p.roundSec, p.restSec, p.tempo, p.style, p.stance, p.kicks, p.defense]
+    () => ({ discipline: p.discipline, level: p.level, rounds: p.rounds, roundSec: p.roundSec, restSec: p.restSec, tempo: p.tempo, style, stance: p.stance, kicks: p.kicks, defense: p.defense }),
+    [p.discipline, p.level, p.rounds, p.roundSec, p.restSec, p.tempo, style, p.stance, p.kicks, p.defense]
   );
   const preview = useMemo(() => buildPlan(config, 42), [config]);
   const examples = preview.calls.filter((c) => c.kind === 'combo' && c.combo!.length >= 2).slice(3, 6);
@@ -64,7 +71,7 @@ export default function BoxingScreen() {
     }
     if (!sets.length) return Alert.alert('Trop court', 'Moins de 5 secondes boxées : rien à enregistrer.');
     const notes = [
-      `Coach sac de frappe · ${LEVELS.find((l) => l.id === config.level)?.label}`,
+      `Coach ${martial ? disc.label.toLowerCase() + ' au sac' : 'sac de frappe'} · ${LEVELS.find((l) => l.id === config.level)?.label}`,
       `${r.roundsDone}/${config.rounds} rounds`,
       `${r.strikesCalled} coups demandés`,
       r.hits !== null ? `~${r.hits} coups détectés` : null,
@@ -109,15 +116,30 @@ export default function BoxingScreen() {
   );
 
   return (
-    <Screen title="Sac de frappe" subtitle="Coach boxe : consignes de frappe à la voix">
+    <Screen title="Sac de frappe" subtitle={disc.subtitle}>
       <Pressable onPress={() => navigation.navigate('Workouts')} style={styles.back} accessibilityLabel="Retour aux séances">
         <Ionicons name="chevron-back" size={18} color={colors.accent} />
         <Text style={styles.backText}>Séances</Text>
       </Pressable>
 
+      <View style={styles.discRow}>
+        {DISCIPLINES.map((d) => (
+          <Pressable
+            key={d.id}
+            onPress={() => update({ discipline: d.id })}
+            style={[styles.disc, p.discipline === d.id && styles.discOn]}
+            accessibilityLabel={d.label}
+            accessibilityState={{ selected: p.discipline === d.id }}
+          >
+            <Text style={styles.discEmoji}>{d.emoji}</Text>
+            <Text style={[styles.discText, p.discipline === d.id && styles.discTextOn]}>{d.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+
       {result ? (
         <Card style={styles.mb}>
-          <Text style={styles.title}>{result.completed ? 'Séance terminée 🥊' : 'Séance arrêtée'}</Text>
+          <Text style={styles.title}>{result.completed ? `Séance terminée ${disc.emoji}` : 'Séance arrêtée'}</Text>
           <View style={styles.statsRow}>
             <Stat value={`${result.roundsDone}/${config.rounds}`} label="rounds" />
             <Stat value={formatClock(result.workSec)} label="boxé" />
@@ -145,7 +167,7 @@ export default function BoxingScreen() {
         </Card>
       ) : null}
 
-      <Button label={`🥊  Démarrer · ${formatClock(preview.total)}`} variant="success" onPress={() => setOpen(true)} style={styles.mb} />
+      <Button label={`${disc.emoji}  Démarrer · ${formatClock(preview.total)}`} variant="success" onPress={() => setOpen(true)} style={styles.mb} />
 
       <SectionTitle>Niveau</SectionTitle>
       <Card>
@@ -154,14 +176,14 @@ export default function BoxingScreen() {
             <Chip key={l.id} label={l.label} selected={p.level === l.id} onPress={() => update({ level: l.id })} />
           ))}
         </View>
-        <Text style={styles.small}>{LEVELS.find((l) => l.id === p.level)?.help}</Text>
+        <Text style={styles.small}>{levelHelp(p.level, p.discipline)}</Text>
         <Text style={[styles.muted, styles.mt]}>Rythme des consignes</Text>
         <View style={[styles.chips, styles.mtXs]}>
           {TEMPOS.map((t) => (
             <Chip key={t.id} label={t.label} selected={p.tempo === t.id} onPress={() => update({ tempo: t.id })} />
           ))}
         </View>
-        <Text style={styles.small}>Rounds : {Array.from({ length: p.rounds }, (_, i) => themeLabel(roundTheme(config, i + 1), p.style)).join(' · ')}</Text>
+        <Text style={styles.small}>Rounds : {Array.from({ length: p.rounds }, (_, i) => themeLabel(roundTheme(config, i + 1), style, p.discipline)).join(' · ')}</Text>
       </Card>
 
       <SectionTitle>Rounds</SectionTitle>
@@ -174,32 +196,55 @@ export default function BoxingScreen() {
       <SectionTitle>Consignes</SectionTitle>
       <Card>
         <View style={styles.chips}>
-          {CALL_STYLES.map((cs) => (
-            <Chip key={cs.id} label={cs.label} selected={p.style === cs.id} onPress={() => update({ style: cs.id })} />
+          {CALL_STYLES.filter((cs) => !martial || cs.id !== 'numeros').map((cs) => (
+            <Chip
+              key={cs.id}
+              label={martial && cs.id === 'noms' ? (p.discipline === 'karate' ? 'Noms japonais' : 'Noms chinois') : martial && cs.id === 'simple' ? 'En français' : cs.label}
+              selected={style === cs.id}
+              onPress={() => update({ style: cs.id })}
+            />
           ))}
         </View>
-        <Text style={styles.small}>{CALL_STYLES.find((cs) => cs.id === p.style)?.help}</Text>
-        {p.style === 'simple' ? (
+        <Text style={styles.small}>
+          {martial
+            ? style === 'simple'
+              ? 'Chaque technique est décrite en français : « coup de poing droit », « coup de pied de face », « blocage haut »…'
+              : p.discipline === 'karate'
+                ? 'Le vocabulaire des dojos : oi-zuki, mae-geri, age-uke… Ouvre le wiki ci-dessous pour apprendre chaque technique.'
+                : 'Les noms chinois : chong quan, tan tui, pak sao… Ouvre le wiki ci-dessous pour apprendre chaque technique.'
+            : CALL_STYLES.find((cs) => cs.id === p.style)?.help}
+        </Text>
+        {style === 'simple' ? (
           <View style={[styles.chips, styles.mtXs]}>
             <Chip label="Droitier (gauche devant)" selected={p.stance !== 'gaucher'} onPress={() => update({ stance: 'droitier' })} />
             <Chip label="Gaucher (droite devant)" selected={p.stance === 'gaucher'} onPress={() => update({ stance: 'gaucher' })} />
           </View>
         ) : null}
-        {examples.length ? <Text style={styles.small}>Exemples : {examples.map((c) => `« ${comboSpeech(c.combo!, p.style, p.stance)} »`).join(', ')}</Text> : null}
-        {toggle('Défense', p.defense, (defense) => update({ defense }), 'Esquives, retraits, parades dans les enchaînements')}
-        {toggle('Coups de pied et genou', p.kicks, (kicks) => update({ kicks }), 'Low kick, middle, teep, genou (kick-boxing, boxe thaï)')}
+        {examples.length ? (
+          <Text style={styles.small}>
+            Exemples : {examples.map((c) => `« ${martial ? c.combo!.map((s) => strikeLabel(s, style, 'display', p.stance)).join(', ') : comboSpeech(c.combo!, style, p.stance)} »`).join(', ')}
+          </Text>
+        ) : null}
+        {martial
+          ? toggle('Blocages', p.defense, (defense) => update({ defense }), 'Blocage puis contre-attaque dans les enchaînements')
+          : toggle('Défense', p.defense, (defense) => update({ defense }), 'Esquives, retraits, parades dans les enchaînements')}
+        {martial ? null : toggle('Coups de pied et genou', p.kicks, (kicks) => update({ kicks }), 'Low kick, middle, teep, genou (kick-boxing, boxe thaï)')}
         {toggle('Annonces vocales', p.voice, (voice) => update({ voice }))}
         {toggle('Commandes vocales', p.listen, (listen) => update({ listen }), 'Dis « pause », « reprends » ou « stop », sans enlever les gants')}
-        {liveAvailable
+        {liveAvailable && !martial
           ? toggle('Vérifier ma garde (caméra)', p.camera, (camera) => update({ camera }), 'Pose le téléphone à 2–3 m, de face ou de côté : rappel « garde haute » si une main reste basse, coups comptés (estimation)')
           : null}
       </Card>
 
-      <Pressable onPress={() => setShowHelp(!showHelp)} style={styles.helpHead} accessibilityLabel="Aide-mémoire des coups">
-        <SectionTitle>Aide-mémoire des coups</SectionTitle>
-        <Ionicons name={showHelp ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
-      </Pressable>
-      {showHelp ? (
+      {martial ? <MartialWiki discipline={p.discipline as 'karate' | 'kungfu'} onOpen={setTech} /> : null}
+
+      {martial ? null : (
+        <Pressable onPress={() => setShowHelp(!showHelp)} style={styles.helpHead} accessibilityLabel="Aide-mémoire des coups">
+          <SectionTitle>Aide-mémoire des coups</SectionTitle>
+          <Ionicons name={showHelp ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
+        </Pressable>
+      )}
+      {showHelp && !martial ? (
         <Card>
           {GLOSSARY.filter((g) => (p.kicks || !STRIKES[g.strike].kick) && (p.defense || !STRIKES[g.strike].defense)).map((g) => (
             <View key={g.strike} style={styles.glossRow}>
@@ -217,12 +262,14 @@ export default function BoxingScreen() {
         </Card>
       ) : null}
 
+      <TechniqueSheet id={tech} stance={p.stance} onClose={() => setTech(null)} />
+
       <BoxingSession
         visible={open}
         config={config}
         voice={p.voice}
         listen={p.listen}
-        camera={p.camera}
+        camera={p.camera && !martial}
         onClose={() => setOpen(false)}
         onDone={(r) => {
           setOpen(false);
@@ -230,6 +277,44 @@ export default function BoxingScreen() {
         }}
       />
     </Screen>
+  );
+}
+
+const CATEGORY_ORDER: TechCategory[] = ['poing', 'main', 'coude', 'pied', 'genou', 'blocage'];
+
+/** Wiki : toutes les techniques de la discipline, par catégorie ; un appui ouvre la fiche animée. */
+function MartialWiki({ discipline, onOpen }: { discipline: 'karate' | 'kungfu'; onOpen: (id: MartialId) => void }) {
+  const ids = techniquesOf(discipline);
+  return (
+    <>
+      <SectionTitle>Wiki des techniques</SectionTitle>
+      <Text style={[styles.small, styles.wikiIntro]}>Touche une technique pour voir son animation, ses étapes et les erreurs à éviter.</Text>
+      {CATEGORY_ORDER.map((cat) => {
+        const list = ids.filter((id) => TECHNIQUES[id].category === cat);
+        if (!list.length) return null;
+        return (
+          <Card key={cat} style={styles.wikiCard}>
+            <Text style={styles.wikiCat}>{CATEGORY_LABELS[cat]}</Text>
+            {list.map((id) => {
+              const t = TECHNIQUES[id];
+              return (
+                <Pressable key={id} onPress={() => onOpen(id)} style={styles.wikiRow} accessibilityLabel={`Fiche ${t.name}`}>
+                  <View style={styles.flex}>
+                    <Text style={styles.wikiName}>
+                      {t.name} <Text style={styles.wikiNative}>{t.native}</Text>
+                    </Text>
+                    <Text style={styles.wikiMeaning} numberOfLines={1}>
+                      {t.meaning} · {t.style}
+                    </Text>
+                  </View>
+                  <Ionicons name="play-circle-outline" size={22} color={colors.accent} />
+                </Pressable>
+              );
+            })}
+          </Card>
+        );
+      })}
+    </>
   );
 }
 
@@ -263,5 +348,18 @@ const styles = StyleSheet.create({
   statLabel: { color: colors.textDim, fontSize: 11 },
   helpHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   glossRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm, alignItems: 'flex-start' },
+  discRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
+  disc: { flex: 1, alignItems: 'center', paddingVertical: spacing.sm, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.border },
+  discOn: { borderColor: colors.accent, backgroundColor: colors.cardAlt },
+  discEmoji: { fontSize: 22 },
+  discText: { color: colors.textMuted, fontWeight: '700', fontSize: 13, marginTop: 2 },
+  discTextOn: { color: colors.text },
+  wikiIntro: { marginTop: 0, marginBottom: spacing.sm },
+  wikiCard: { marginBottom: spacing.sm },
+  wikiCat: { color: colors.textDim, fontSize: 12, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 },
+  wikiRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  wikiName: { color: colors.text, fontWeight: '800', fontSize: 15 },
+  wikiNative: { color: colors.textMuted, fontWeight: '400', fontSize: 13 },
+  wikiMeaning: { color: colors.textDim, fontSize: 12, marginTop: 1 },
   glossName: { color: colors.text, fontWeight: '800', width: 120, fontSize: 13, marginTop: 6 },
 });
