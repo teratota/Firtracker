@@ -52,7 +52,7 @@ export const CATEGORY_LABELS: Record<TechCategory, string> = {
 
 /* ------------------------------ Poses de base ------------------------------ */
 
-const L = (a: number, b: number): Limb => [a, b];
+const L = (a: number, b: number, yaw = 0): Limb => [a, b, yaw];
 // Jambes
 const ZENKUTSU = { ll: L(40, -5), rl: L(-30, -30) };
 const KUMITE = { ll: L(22, 0), rl: L(-14, -24) };
@@ -220,8 +220,8 @@ const KARATE = {
     limb: 'la',
     anim: [
       guard({ la: KAMAE, ra: HIKITE, ...ZENKUTSU }),
-      { pose: { la: L(95, 235), lh: 'open', ra: L(60, 70), ...ZENKUTSU }, label: 'Armé : main ouverte près de l’oreille', ms: 350, hold: 300 },
-      { pose: { tw: -0.1, la: L(72, 88), lh: 'open', ra: HIKITE, ...ZENKUTSU }, label: 'Frappe avec le tranchant', ms: 220, hold: 450, hit: 'lh' },
+      { pose: { la: L(90, 220, -50), lh: 'open', ra: L(60, 70), ...ZENKUTSU }, label: 'Armé : main ouverte près de l’oreille', ms: 350, hold: 300 },
+      { pose: { tw: -0.1, la: L(80, 88, 25), lh: 'open', ra: HIKITE, ...ZENKUTSU }, label: 'Frappe avec le tranchant', ms: 220, hold: 450, hit: 'lh' },
     ],
   },
   teishoUchi: {
@@ -334,9 +334,9 @@ const KARATE = {
     exec: 1.0,
     anim: [
       guard(KARATE_GUARD, 'Garde', 380, 600),
-      { pose: { torso: -15, tw: 1, la: KAMAE, ra: CHIN, ll: L(5, -5), rl: L(105, -40) }, label: 'Armé : genou sur le côté, pivot', ms: 300, hold: 100 },
-      { pose: { torso: -25, tw: 1.2, la: KAMAE, ra: CHIN, ll: L(2, -5), rl: L(105, 100) }, label: 'Frappe circulaire', ms: 170, hold: 380, hit: 'rf' },
-      { pose: { torso: -15, tw: 1, la: KAMAE, ra: CHIN, ll: L(5, -5), rl: L(105, -40) }, label: 'Retour : jambe repliée', ms: 220, hold: 100 },
+      { pose: { torso: -15, tw: 1, la: KAMAE, ra: CHIN, ll: L(5, -5), rl: L(95, -40, 60) }, label: 'Armé : genou sur le côté, pivot', ms: 300, hold: 100 },
+      { pose: { torso: -25, tw: 1.2, la: KAMAE, ra: CHIN, ll: L(2, -5), rl: L(100, 95, 15) }, label: 'Frappe circulaire', ms: 170, hold: 380, hit: 'rf' },
+      { pose: { torso: -15, tw: 1, la: KAMAE, ra: CHIN, ll: L(5, -5), rl: L(95, -40, 60) }, label: 'Retour : jambe repliée', ms: 220, hold: 100 },
     ],
   },
   yokoGeri: {
@@ -365,9 +365,9 @@ const KARATE = {
     exec: 1.0,
     anim: [
       guard(KARATE_GUARD, 'Garde', 380, 600),
-      { pose: { torso: -25, tw: 1, la: L(60, 100), ra: CHIN, ll: L(-5, -5), rl: L(115, -30) }, label: 'Armé : genou à la poitrine, de profil', ms: 300, hold: 120 },
-      { pose: { torso: -42, tw: 1, la: L(60, 100), ra: CHIN, ll: L(-8, -5), rl: L(95, 93) }, label: 'Pousse le tranchant du pied (sokuto)', ms: 190, hold: 400, hit: 'rf' },
-      { pose: { torso: -25, tw: 1, la: L(60, 100), ra: CHIN, ll: L(-5, -5), rl: L(115, -30) }, label: 'Retour : jambe repliée', ms: 230, hold: 120 },
+      { pose: { torso: -25, tw: 1.9, la: L(60, 100), ra: CHIN, ll: L(-5, -5), rl: L(115, -30) }, label: 'Armé : genou à la poitrine, de profil', ms: 300, hold: 120 },
+      { pose: { torso: -42, tw: 1.9, la: L(60, 100), ra: CHIN, ll: L(-8, -5), rl: L(95, 93) }, label: 'Pousse le tranchant du pied (sokuto)', ms: 190, hold: 400, hit: 'rf' },
+      { pose: { torso: -25, tw: 1.9, la: L(60, 100), ra: CHIN, ll: L(-5, -5), rl: L(115, -30) }, label: 'Retour : jambe repliée', ms: 230, hold: 120 },
     ],
   },
   hizaGeri: {
@@ -453,7 +453,7 @@ const KARATE = {
     defense: true,
     anim: [
       { pose: { la: KAMAE, ra: HIKITE, ...ZENKUTSU }, label: 'Départ', ms: 450, hold: 500 },
-      { pose: { la: L(90, 240), ra: L(60, 60), ...ZENKUTSU }, label: 'Armé : poing à l’oreille opposée', ms: 320, hold: 250 },
+      { pose: { la: L(70, 200, -60), ra: L(60, 60), ...ZENKUTSU }, label: 'Armé : poing à l’oreille opposée', ms: 320, hold: 250 },
       { pose: { la: L(40, 40), ra: HIKITE, ...ZENKUTSU }, label: 'Balayage vers le bas', ms: 240, hold: 700 },
     ],
   },
@@ -482,8 +482,8 @@ const KARATE = {
     defense: true,
     anim: [
       { pose: KIHON, label: 'Départ', ms: 450, hold: 500 },
-      { pose: { tw: 0, la: L(-30, 200), ra: L(60, 60), ...ZENKUTSU }, label: 'Armé : poing derrière l’oreille', ms: 330, hold: 250 },
-      { pose: { tw: 0.6, la: L(50, 172), ra: HIKITE, ...ZENKUTSU }, label: 'Blocage vers le centre', ms: 240, hold: 700 },
+      { pose: { tw: 0, la: L(80, 190, 70), ra: L(60, 60), ...ZENKUTSU }, label: 'Armé : poing derrière l’oreille', ms: 330, hold: 250 },
+      { pose: { tw: 0.6, la: L(50, 172, -15), ra: HIKITE, ...ZENKUTSU }, label: 'Blocage vers le centre', ms: 240, hold: 700 },
     ],
   },
   uchiUke: {
@@ -511,8 +511,8 @@ const KARATE = {
     defense: true,
     anim: [
       { pose: KIHON, label: 'Départ', ms: 450, hold: 500 },
-      { pose: { tw: 0.8, la: L(40, -60), ra: L(60, 60), ...ZENKUTSU }, label: 'Armé : poing sous l’aisselle', ms: 320, hold: 250 },
-      { pose: { tw: 0.4, la: L(50, 170), ra: HIKITE, ...ZENKUTSU }, label: 'Blocage vers l’extérieur', ms: 240, hold: 700 },
+      { pose: { tw: 0.8, la: L(40, 100, -80), ra: L(60, 60), ...ZENKUTSU }, label: 'Armé : poing sous l’aisselle', ms: 320, hold: 250 },
+      { pose: { tw: 0.4, la: L(50, 170, 35), ra: HIKITE, ...ZENKUTSU }, label: 'Blocage vers l’extérieur', ms: 240, hold: 700 },
     ],
   },
   shutoUke: {
@@ -539,7 +539,7 @@ const KARATE = {
     limb: 'la',
     defense: true,
     anim: [
-      { pose: { la: L(90, 240), ra: L(70, 80), lh: 'open', rh: 'open', ...KOKUTSU }, label: 'Armé : main à l’oreille opposée', ms: 450, hold: 300 },
+      { pose: { la: L(70, 200, -60), ra: L(70, 80), lh: 'open', rh: 'open', ...KOKUTSU }, label: 'Armé : main à l’oreille opposée', ms: 450, hold: 300 },
       { pose: { la: L(50, 140), ra: L(15, 95), lh: 'open', rh: 'open', ...KOKUTSU }, label: 'Blocage avec le tranchant, kokutsu-dachi', ms: 280, hold: 900 },
     ],
   },
@@ -742,9 +742,9 @@ const KUNGFU = {
     exec: 1.0,
     anim: [
       guard({ tw: 0.6, la: CHAMBER, ra: CHAMBER, ...STAND }, 'Départ'),
-      { pose: { torso: -25, tw: 1, la: L(60, 100), ra: CHAMBER, ll: L(-5, -5), rl: L(115, -30) }, label: 'Genou à la poitrine, de profil', ms: 300, hold: 120 },
-      { pose: { torso: -42, tw: 1, la: L(70, 80), ra: CHAMBER, ll: L(-8, -5), rl: L(95, 93) }, label: 'Pousse sur le côté', ms: 190, hold: 400, hit: 'rf' },
-      { pose: { torso: -25, tw: 1, la: L(60, 100), ra: CHAMBER, ll: L(-5, -5), rl: L(115, -30) }, label: 'Replie la jambe', ms: 230, hold: 120 },
+      { pose: { torso: -25, tw: 1.9, la: L(60, 100), ra: CHAMBER, ll: L(-5, -5), rl: L(115, -30) }, label: 'Genou à la poitrine, de profil', ms: 300, hold: 120 },
+      { pose: { torso: -42, tw: 1.9, la: L(70, 80), ra: CHAMBER, ll: L(-8, -5), rl: L(95, 93) }, label: 'Pousse sur le côté', ms: 190, hold: 400, hit: 'rf' },
+      { pose: { torso: -25, tw: 1.9, la: L(60, 100), ra: CHAMBER, ll: L(-5, -5), rl: L(115, -30) }, label: 'Replie la jambe', ms: 230, hold: 120 },
     ],
   },
   waiBai: {
@@ -773,9 +773,9 @@ const KUNGFU = {
     exec: 1.1,
     anim: [
       guard({ tw: 0.6, la: CHAMBER, ra: CHAMBER, ...GONGBU }, 'Départ'),
-      { pose: { tw: 0.8, la: L(100, 110), lh: 'open', ra: CHAMBER, ll: L(5, 0), rl: L(60, 60) }, label: 'La jambe tendue monte', ms: 220 },
-      { pose: { tw: 0.8, torso: -3, la: L(150, 150), lh: 'open', ra: CHAMBER, ll: L(3, 0), rl: L(150, 150) }, label: 'En haut : claque le pied dans la main', ms: 200, hold: 220, hit: 'rf' },
-      { pose: { tw: 0.8, la: L(100, 110), lh: 'open', ra: CHAMBER, ll: L(5, 0), rl: L(60, 60) }, label: 'Redescends par l’extérieur', ms: 250 },
+      { pose: { tw: 0.8, la: L(100, 110), lh: 'open', ra: CHAMBER, ll: L(5, 0), rl: L(60, 60, -45) }, label: 'La jambe tendue monte', ms: 220 },
+      { pose: { tw: 0.8, torso: -3, la: L(150, 150), lh: 'open', ra: CHAMBER, ll: L(3, 0), rl: L(150, 150, 0) }, label: 'En haut : claque le pied dans la main', ms: 200, hold: 220, hit: 'rf' },
+      { pose: { tw: 0.8, la: L(100, 110), lh: 'open', ra: CHAMBER, ll: L(5, 0), rl: L(60, 60, 55) }, label: 'Redescends par l’extérieur', ms: 250 },
     ],
   },
   linWanKuen: {

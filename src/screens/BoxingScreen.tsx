@@ -6,7 +6,8 @@ import { Storage } from 'expo-sqlite/kv-store';
 import { Button, Card, Chip, Screen, SectionTitle } from '../components/ui';
 import BoxingSession, { BoxingResult } from '../components/BoxingSession';
 import TechniqueSheet from '../components/TechniqueSheet';
-import { BoxingConfig, boxingTitle, buildPlan, CALL_STYLES, comboSpeech, DEFAULT_BOXING, DISCIPLINES, GLOSSARY, LEVELS, levelHelp, roundTheme, STRIKES, strikeLabel, TEMPOS, themeLabel } from '../boxing/boxing';
+import StrikeSheet from '../components/StrikeSheet';
+import { BoxStrike, BoxingConfig, boxingTitle, buildPlan, CALL_STYLES, comboSpeech, DEFAULT_BOXING, DISCIPLINES, GLOSSARY, LEVELS, levelHelp, roundTheme, STRIKES, strikeLabel, TEMPOS, themeLabel } from '../boxing/boxing';
 import { CATEGORY_LABELS, MartialId, TechCategory, TECHNIQUES, techniquesOf } from '../martial/techniques';
 import { liveAvailable } from '../../modules/pose-analysis';
 import { getSettings, saveWorkout } from '../db/database';
@@ -42,6 +43,7 @@ export default function BoxingScreen() {
   const [result, setResult] = useState<BoxingResult | null>(null);
   const [showHelp, setShowHelp] = useState(false);
   const [tech, setTech] = useState<MartialId | null>(null);
+  const [strike, setStrike] = useState<BoxStrike | null>(null);
   const martial = p.discipline !== 'boxe';
   // Pas de numéros en karaté / kung-fu : on retombe sur les noms.
   const style = martial && p.style === 'numeros' ? 'noms' : p.style;
@@ -247,7 +249,7 @@ export default function BoxingScreen() {
       {showHelp && !martial ? (
         <Card>
           {GLOSSARY.filter((g) => (p.kicks || !STRIKES[g.strike].kick) && (p.defense || !STRIKES[g.strike].defense)).map((g) => (
-            <View key={g.strike} style={styles.glossRow}>
+            <Pressable key={g.strike} style={styles.glossRow} onPress={() => setStrike(g.strike)} accessibilityLabel={`Animation ${STRIKES[g.strike].short}`}>
               <Text style={styles.glossName}>
                 {STRIKES[g.strike].number ? `${STRIKES[g.strike].number} · ` : ''}
                 {p.style === 'simple' ? strikeLabel(g.strike, 'simple', 'display', p.stance) : STRIKES[g.strike].short}
@@ -256,12 +258,14 @@ export default function BoxingScreen() {
                 {g.text}
                 {p.style === 'simple' && strikeLabel(g.strike, 'simple', 'display', p.stance) !== STRIKES[g.strike].short ? ` En club : « ${STRIKES[g.strike].short} ».` : ''}
               </Text>
-            </View>
+              <Ionicons name="play-circle-outline" size={20} color={colors.accent} style={styles.glossPlay} />
+            </Pressable>
           ))}
-          <Text style={[styles.small, styles.mt]}>Avant = bras ou jambe de devant dans ta garde (le gauche pour un droitier). Les rafales : frappe sans t’arrêter jusqu’au signal.</Text>
+          <Text style={[styles.small, styles.mt]}>Touche un coup pour voir son animation en 3D. Avant = bras ou jambe de devant dans ta garde (le gauche pour un droitier). Les rafales : frappe sans t’arrêter jusqu’au signal.</Text>
         </Card>
       ) : null}
 
+      <StrikeSheet strike={strike} stance={p.stance} onClose={() => setStrike(null)} />
       <TechniqueSheet id={tech} stance={p.stance} onClose={() => setTech(null)} />
 
       <BoxingSession
@@ -361,5 +365,6 @@ const styles = StyleSheet.create({
   wikiName: { color: colors.text, fontWeight: '800', fontSize: 15 },
   wikiNative: { color: colors.textMuted, fontWeight: '400', fontSize: 13 },
   wikiMeaning: { color: colors.textDim, fontSize: 12, marginTop: 1 },
+  glossPlay: { marginTop: 4 },
   glossName: { color: colors.text, fontWeight: '800', width: 120, fontSize: 13, marginTop: 6 },
 });

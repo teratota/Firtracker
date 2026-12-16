@@ -4,6 +4,8 @@ import type { MartialId } from '../src/martial/techniques.ts';
 import { buildPlan, comboSpeech, DEFAULT_BOXING, segmentAt, speakSeconds, STRIKES, strikeLabel } from '../src/boxing/boxing.ts';
 import type { BoxingConfig, Level } from '../src/boxing/boxing.ts';
 import { parseVoiceCommand } from '../src/form/voice.ts';
+import { STRIKE_ANIMS } from '../src/boxing/strikeAnims.ts';
+import { project } from '../src/martial/pose.ts';
 
 const fail = (m: string) => {
   throw new Error(m);
@@ -12,13 +14,17 @@ const fail = (m: string) => {
 const ids = Object.keys(TECHNIQUES) as MartialId[];
 if (techniquesOf('karate').length < 12 || techniquesOf('kungfu').length < 10) fail('wiki trop court');
 
-for (const id of ids) {
-  const t = TECHNIQUES[id];
-  if (!t.name || !t.native || !t.meaning || !t.summary) fail(`${id} : fiche incomplète`);
-  if (t.steps.length < 3 || !t.keys.length || !t.errors.length) fail(`${id} : étapes, points clés ou erreurs manquants`);
+// Animations : wiki karaté / kung-fu et coups de boxe, mêmes contrôles.
+type Anim = { name: string; anim: (typeof TECHNIQUES)[MartialId]['anim']; strike: boolean };
+const anims: Anim[] = [
+  ...ids.map((id) => ({ name: id, anim: TECHNIQUES[id].anim, strike: !TECHNIQUES[id].defense })),
+  ...Object.entries(STRIKE_ANIMS).map(([k, v]) => ({ name: 'boxe ' + k, anim: v.anim, strike: !STRIKES[k as keyof typeof STRIKES].defense })),
+];
+if (Object.keys(STRIKE_ANIMS).length !== 16) fail('animations de boxe manquantes');
+for (const { name: id, anim, strike } of anims) {
+  const t = { anim, defense: !strike };
+
   if (t.anim.length < 2) fail(`${id} : animation trop courte`);
-  // Les noms prononcés ne doivent jamais déclencher une commande vocale.
-  for (const s of [t.say, t.plain.replace('{av}', 'gauche').replace('{ar}', 'droit')]) if (parseVoiceCommand(s)) fail(`${id} : commande vocale dans « ${s} »`);
   // Animation : rien sous le sol, un pied au sol, membres de longueur constante, aucune valeur absurde.
   const total = cycleMs(t.anim);
   if (total < 800 || total > 6000) fail(`${id} : durée de boucle ${total}`);
@@ -36,10 +42,27 @@ for (const id of ids) {
   // Pas à pas : chaque phase affichée correspond bien à sa pose.
   for (let i = 0; i < t.anim.length; i++) if (frameAt(t.anim, phaseStart(t.anim, i)).index !== i) fail(`${id} : phase ${i}`);
   const b = bounds(t.anim);
-  if (b.w > 220 || b.h > 160) fail(`${id} : cadre ${b.w.toFixed(0)}×${b.h.toFixed(0)}`);
+  const bw = b.max.x - b.min.x;
+  const bh = b.max.y - b.min.y;
+  const bz = b.max.z - b.min.z;
+  if (bw > 200 || bh > 160 || bz > 80) fail(`${id} : cadre ${bw.toFixed(0)}×${bh.toFixed(0)}×${bz.toFixed(0)}`);
   // Une frappe montre un impact, un blocage n'en a pas forcément.
   if (!t.defense && !t.anim.some((k) => k.hit)) fail(`${id} : pas d’impact`);
 }
+
+for (const id of ids) {
+  const t = TECHNIQUES[id];
+  if (!t.name || !t.native || !t.meaning || !t.summary) fail(`${id} : fiche incomplète`);
+  if (t.steps.length < 3 || !t.keys.length || !t.errors.length) fail(`${id} : étapes, points clés ou erreurs manquants`);
+  // Les noms prononcés ne doivent jamais déclencher une commande vocale.
+  for (const s of [t.say, t.plain.replace('{av}', 'gauche').replace('{ar}', 'droit')]) if (parseVoiceCommand(s)) fail(`${id} : commande vocale dans « ${s} »`);
+}
+
+// Projection : de profil, la cible est à droite ; de face, le côté avant est à gauche de l'écran.
+const c0 = { x: 0, y: 0, z: 0 };
+if (!(project({ x: 10, y: 0, z: 0 }, { yaw: 0, pitch: 0 }, c0).x > 0)) fail('profil');
+if (!(project({ x: 0, y: 0, z: 10 }, { yaw: 90, pitch: 0 }, c0).x < 0)) fail('face');
+if (!(project({ x: 10, y: 0, z: 0 }, { yaw: 90, pitch: 0 }, c0).depth < 260)) fail('de face, la cible est vers la caméra');
 
 // Tous les enchaînements utilisent des techniques de leur discipline.
 for (const d of ['karate', 'kungfu'] as const)
