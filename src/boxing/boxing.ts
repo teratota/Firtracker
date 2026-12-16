@@ -2,8 +2,19 @@
  * Coach sac de frappe : rounds, repos et consignes de frappe annoncées à la voix.
  * Toute la séance est calculée à l'avance (suite d'annonces horodatées) à partir des réglages
  * et d'une graine : la même graine redonne la même séance.
+ * Disciplines : boxe (anglaise, pieds-poings en option), karaté et kung-fu (techniques du wiki, voir src/martial).
  * Module pur (aucune dépendance React Native) : testé par scripts/test-boxing.ts.
  */
+import { isMartialId, MARTIAL_COMBOS, TECHNIQUES } from '../martial/techniques';
+import type { MartialDiscipline, MartialId } from '../martial/techniques';
+
+export type Discipline = 'boxe' | MartialDiscipline;
+
+export const DISCIPLINES: { id: Discipline; label: string; emoji: string; subtitle: string }[] = [
+  { id: 'boxe', label: 'Boxe', emoji: '🥊', subtitle: 'Coach boxe : consignes de frappe à la voix' },
+  { id: 'karate', label: 'Karaté', emoji: '🥋', subtitle: 'Techniques de karaté au sac, wiki et animations' },
+  { id: 'kungfu', label: 'Kung-fu', emoji: '🐉', subtitle: 'Techniques de kung-fu au sac, wiki et animations' },
+];
 
 export type Level = 'debutant' | 'intermediaire' | 'avance';
 export type Tempo = 'calme' | 'normal' | 'intense';
@@ -24,6 +35,8 @@ export const CALL_STYLES: { id: CallStyle; label: string; help: string }[] = [
 ];
 
 export interface BoxingConfig {
+  /** Boxe, karaté ou kung-fu. */
+  discipline: Discipline;
   level: Level;
   rounds: number;
   /** Durée d'un round (s). */
@@ -42,6 +55,7 @@ export interface BoxingConfig {
 }
 
 export const DEFAULT_BOXING: BoxingConfig = {
+  discipline: 'boxe',
   level: 'debutant',
   rounds: 5,
   roundSec: 120,
@@ -59,6 +73,17 @@ export const LEVELS: { id: Level; label: string; help: string }[] = [
   { id: 'avance', label: 'Avancé', help: '3 à 6 coups, rythme soutenu, défense et contre, deux rafales par round.' },
 ];
 
+/** Aide des niveaux en karaté et kung-fu. */
+export const LEVELS_MARTIAL_HELP: Record<Level, string> = {
+  debutant: 'Techniques de base, une ou deux à la fois : coups de poing, coup de pied de face, blocage et contre.',
+  intermediaire: 'Enchaînements de 2 à 3 techniques, coups de pied circulaires et latéraux, coude, genou, une rafale par round.',
+  avance: 'Enchaînements de 2 à 4 techniques, rythme soutenu, blocage-contre, deux rafales par round.',
+};
+
+export function levelHelp(level: Level, discipline: Discipline = 'boxe'): string {
+  return discipline === 'boxe' ? LEVELS.find((l) => l.id === level)!.help : LEVELS_MARTIAL_HELP[level];
+}
+
 export const TEMPOS: { id: Tempo; label: string }[] = [
   { id: 'calme', label: 'Technique' },
   { id: 'normal', label: 'Normal' },
@@ -66,7 +91,7 @@ export const TEMPOS: { id: Tempo; label: string }[] = [
 ];
 
 /** Coups et mouvements. Les numéros suivent la convention des clubs de boxe (1 = jab … 6 = uppercut arrière). */
-export type Strike =
+export type BoxStrike =
   | 'jab'
   | 'direct'
   | 'crochetAv'
@@ -84,19 +109,25 @@ export type Strike =
   | 'teep'
   | 'genou';
 
-export const STRIKES: Record<
-  Strike,
-  {
-    name: string;
-    number: string | null;
-    defense?: boolean;
-    kick?: boolean;
-    short: string;
-    /** Termes débutant : ce que fait le coup, sans jargon. */
-    plain: string;
-    plainShort: string;
-  }
-> = {
+/** Coup de boxe ou technique de karaté / kung-fu (identifiant du wiki). */
+export type Strike = BoxStrike | MartialId;
+
+export interface StrikeDef {
+  /** Nom prononcé (style « noms »). */
+  name: string;
+  number: string | null;
+  defense?: boolean;
+  kick?: boolean;
+  /** Nom affiché (style « noms »). */
+  short: string;
+  /** Termes débutant : ce que fait le coup, sans jargon. */
+  plain: string;
+  plainShort: string;
+  /** Temps d'exécution (s), sinon déduit du type de coup. */
+  exec?: number;
+}
+
+const BOX_STRIKES: Record<BoxStrike, StrikeDef> = {
   jab: { name: 'jab', number: '1', short: 'Jab', plain: 'coup de poing {av}', plainShort: 'Poing {av}' },
   direct: { name: 'direct', number: '2', short: 'Direct', plain: 'coup de poing {ar}', plainShort: 'Poing {ar}' },
   crochetAv: { name: 'crochet', number: '3', short: 'Crochet av.', plain: 'crochet {av}', plainShort: 'Crochet {av}' },
@@ -114,6 +145,11 @@ export const STRIKES: Record<
   teep: { name: 'teep', number: null, kick: true, short: 'Teep', plain: 'coup de pied de face', plainShort: 'Pied de face' },
   genou: { name: 'genou', number: null, kick: true, short: 'Genou', plain: 'genou {ar}', plainShort: 'Genou {ar}' },
 };
+
+export const STRIKES: Record<Strike, StrikeDef> = { ...BOX_STRIKES } as Record<Strike, StrikeDef>;
+for (const [id, t] of Object.entries(TECHNIQUES)) {
+  STRIKES[id as MartialId] = { name: t.say, number: null, short: t.name, plain: t.plain, plainShort: t.plainShort, kick: t.kick, defense: t.defense, exec: t.exec };
+}
 
 /** Explications affichées dans l'écran (aide-mémoire). */
 export const GLOSSARY: { strike: Strike; text: string }[] = [
@@ -138,7 +174,7 @@ export const GLOSSARY: { strike: Strike; text: string }[] = [
 type Combo = Strike[];
 
 /** Enchaînements classiques, par niveau minimal. */
-const BASE_COMBOS: { combo: Combo; level: Level; theme: Theme[] }[] = [
+const BASE_COMBOS: { combo: BoxStrike[]; level: Level; theme: Theme[] }[] = [
   { combo: ['jab'], level: 'debutant', theme: ['droits'] },
   { combo: ['jab', 'jab'], level: 'debutant', theme: ['droits'] },
   { combo: ['jab', 'direct'], level: 'debutant', theme: ['droits'] },
@@ -173,7 +209,7 @@ const BASE_COMBOS: { combo: Combo; level: Level; theme: Theme[] }[] = [
   { combo: ['crochetAv', 'crochetCorps', 'crochetAv', 'direct'], level: 'avance', theme: ['corps'] },
 ];
 
-const KICK_COMBOS: { combo: Combo; level: Level }[] = [
+const KICK_COMBOS: { combo: BoxStrike[]; level: Level }[] = [
   { combo: ['jab', 'direct', 'low'], level: 'debutant' },
   { combo: ['teep'], level: 'debutant' },
   { combo: ['jab', 'middle'], level: 'debutant' },
@@ -185,7 +221,7 @@ const KICK_COMBOS: { combo: Combo; level: Level }[] = [
   { combo: ['teep', 'jab', 'direct', 'crochetAv', 'low'], level: 'avance' },
 ];
 
-export type Theme = 'droits' | 'crochets' | 'uppercuts' | 'corps' | 'defense' | 'libre';
+export type Theme = 'droits' | 'crochets' | 'uppercuts' | 'corps' | 'defense' | 'libre' | 'poings' | 'pieds' | 'blocages';
 
 export const THEMES: Record<Theme, string> = {
   droits: 'jab et direct',
@@ -194,6 +230,15 @@ export const THEMES: Record<Theme, string> = {
   corps: 'coups au corps',
   defense: 'défense et contre',
   libre: 'tout mélangé',
+  poings: 'poings et mains',
+  pieds: 'coups de pied',
+  blocages: 'blocage et contre',
+};
+
+/** Thèmes des rounds en karaté (noms japonais) et en kung-fu. */
+const THEMES_MARTIAL: Record<MartialDiscipline, Partial<Record<Theme, string>>> = {
+  karate: { poings: 'tsuki et uchi, les coups de poing', pieds: 'geri, les coups de pied', blocages: 'uke, blocage et contre' },
+  kungfu: { poings: 'poings et paumes', pieds: 'coups de pied', blocages: 'parade et contre' },
 };
 
 /** Thèmes reformulés sans jargon (style « termes débutant »). */
@@ -204,9 +249,13 @@ export const THEMES_SIMPLE: Record<Theme, string> = {
   corps: 'coups au ventre',
   defense: 'défense et contre',
   libre: 'tout mélangé',
+  poings: 'coups de poing et de main',
+  pieds: 'coups de pied',
+  blocages: 'blocage et contre',
 };
 
-export function themeLabel(theme: Theme, style: CallStyle): string {
+export function themeLabel(theme: Theme, style: CallStyle, discipline: Discipline = 'boxe'): string {
+  if (discipline !== 'boxe' && style !== 'simple') return THEMES_MARTIAL[discipline][theme] ?? THEMES[theme];
   return (style === 'simple' ? THEMES_SIMPLE : THEMES)[theme];
 }
 
@@ -217,11 +266,18 @@ const THEME_ORDER: Record<Level, Theme[]> = {
   avance: ['crochets', 'uppercuts', 'corps', 'defense', 'libre'],
 };
 
+const THEME_ORDER_MARTIAL: Record<Level, Theme[]> = {
+  debutant: ['poings', 'pieds', 'poings', 'blocages', 'pieds', 'libre'],
+  intermediaire: ['poings', 'pieds', 'blocages', 'libre'],
+  avance: ['pieds', 'blocages', 'poings', 'libre'],
+};
+
 const LEVEL_RANK: Record<Level, number> = { debutant: 0, intermediaire: 1, avance: 2 };
 
 export function roundTheme(c: BoxingConfig, round: number): Theme {
   if (round === c.rounds && c.rounds > 1) return 'libre';
-  const order = THEME_ORDER[c.level].filter((t) => c.defense || t !== 'defense');
+  const martial = c.discipline !== 'boxe';
+  const order = (martial ? THEME_ORDER_MARTIAL : THEME_ORDER)[c.level].filter((t) => c.defense || (t !== 'defense' && t !== 'blocages'));
   return order[(round - 1) % order.length];
 }
 
@@ -229,6 +285,15 @@ export function roundTheme(c: BoxingConfig, round: number): Theme {
 export function comboPool(c: BoxingConfig, theme: Theme): Combo[] {
   const rank = LEVEL_RANK[c.level];
   const ok = (combo: Combo) => c.defense || !combo.some((s) => STRIKES[s].defense);
+  if (c.discipline !== 'boxe') {
+    // Karaté, kung-fu : les coups de pied font partie de la discipline (l'option « coups de pied » ne s'applique pas).
+    const base = MARTIAL_COMBOS[c.discipline].filter((b) => LEVEL_RANK[b.level] <= rank && ok(b.combo));
+    const themed = theme === 'libre' ? base : base.filter((b) => b.theme.includes(theme as never));
+    const easy = base.filter((b) => b.level === 'debutant' && b.combo.length <= 2);
+    let pool: Combo[] = [...themed, ...themed, ...easy].map((b) => b.combo);
+    if (c.level === 'avance') pool = pool.filter((p) => p.length >= 2);
+    return pool.length ? pool : [MARTIAL_COMBOS[c.discipline][0].combo];
+  }
   const base = BASE_COMBOS.filter((b) => LEVEL_RANK[b.level] <= rank && ok(b.combo));
   // Le thème du round domine, mais on garde quelques enchaînements simples pour respirer.
   const themed = theme === 'libre' ? base : base.filter((b) => b.theme.includes(theme));
@@ -314,7 +379,7 @@ export function speakSeconds(text: string): number {
 
 /** Temps entre le début d'une annonce et la suivante. */
 export function comboGap(combo: Combo, c: BoxingConfig): number {
-  const exec = combo.reduce((t, s) => t + (STRIKES[s].kick ? 0.9 : STRIKES[s].defense ? 0.6 : 0.4), 0);
+  const exec = combo.reduce((t, s) => t + (STRIKES[s].exec ?? (STRIKES[s].kick ? 0.9 : STRIKES[s].defense ? 0.6 : isMartialId(s) ? 0.5 : 0.4)), 0);
   return speakSeconds(comboSpeech(combo, c.style, c.stance)) + exec + RECOVERY[c.level] * TEMPO_K[c.tempo];
 }
 
@@ -332,6 +397,23 @@ const TIPS = [
 const BURSTS_SIMPLE = ['Gauche, droite, sans t’arrêter', 'Crochets enchaînés', 'Uppercuts enchaînés', 'Coups de poing en ligne droite enchaînés'];
 
 const BURSTS = ['Directs enchaînés', 'Crochets enchaînés', 'Uppercuts enchaînés', 'Un deux, un deux, sans t’arrêter'];
+
+const MARTIAL_TEXT: Record<MartialDiscipline, { tips: string[]; bursts: string[]; burstsSimple: string[]; fight: string; prep: string }> = {
+  karate: {
+    tips: ['Ramène le poing à la hanche, hikite', 'La force part des hanches', 'Talon arrière au sol', 'Kiai sur la dernière technique', 'Replie la jambe après chaque coup de pied', 'Expire sur chaque technique', 'Regard sur la cible'],
+    bursts: ['Guiakou zouki enchaînés', 'Kizami, guiakou, sans t’arrêter', 'Maé guéri alternés'],
+    burstsSimple: ['Coups de poing gauche, droite, sans t’arrêter', 'Coups de pied de face alternés'],
+    fight: 'Hajimé !',
+    prep: 'Place-toi face au sac, en garde de combat.',
+  },
+  kungfu: {
+    tips: ['Enracine-toi dans tes appuis', 'Le coup part des pieds et passe par la taille', 'Reste relâché jusqu’à l’impact', 'Coudes bas, protège le centre', 'Épaules basses', 'Expire sur chaque technique'],
+    bursts: ['Poings en chaîne', 'Tchong tchuène gauche, droite', 'Tane touï alternés'],
+    burstsSimple: ['Poings en chaîne', 'Coups de poing gauche, droite, sans t’arrêter', 'Coups de pied fouettés alternés'],
+    fight: 'Allez !',
+    prep: 'Place-toi face au sac, en garde.',
+  },
+};
 
 /** Générateur pseudo-aléatoire reproductible (mulberry32). */
 export function rng(seed: number) {
@@ -364,7 +446,11 @@ export function buildPlan(c: BoxingConfig, seed = 1): BoxingPlan {
   const calls: Call[] = [];
   let t = 0;
   segments.push({ kind: 'prep', start: 0, seconds: PREP_SEC, round: 0 });
-  calls.push({ t: 0, kind: 'tip', say: 'Mets tes gants et place-toi face au sac, en garde.' });
+  const martial = c.discipline !== 'boxe' ? MARTIAL_TEXT[c.discipline] : null;
+  const tips = martial?.tips ?? TIPS;
+  const fight = martial?.fight ?? 'Boxe !';
+  const label = (th: Theme) => themeLabel(th, c.style, c.discipline);
+  calls.push({ t: 0, kind: 'tip', say: martial?.prep ?? 'Mets tes gants et place-toi face au sac, en garde.' });
   for (const n of [3, 2, 1]) calls.push({ t: PREP_SEC - n, kind: 'countdown', say: String(n) });
   t = PREP_SEC;
 
@@ -373,11 +459,8 @@ export function buildPlan(c: BoxingConfig, seed = 1): BoxingPlan {
     const start = t;
     const end = start + c.roundSec;
     segments.push({ kind: 'round', start, seconds: c.roundSec, round: r, theme });
-    calls.push({
-      t: start,
-      kind: 'round',
-      say: r === c.rounds && c.rounds > 1 ? `Dernier round ! ${themeLabel(theme, c.style)}. Boxe !` : `Round ${r}, ${themeLabel(theme, c.style)}. Boxe !`,
-    });
+    const roundSay = r === c.rounds && c.rounds > 1 ? `Dernier round ! ${label(theme)}. ${fight}` : `Round ${r}, ${label(theme)}. ${fight}`;
+    calls.push({ t: start, kind: 'round', say: roundSay });
 
     // Rafales : moments à fond, placés dans le corps du round.
     const nBursts = c.roundSec < 60 ? 0 : c.level === 'debutant' ? 0 : c.level === 'intermediaire' ? 1 : 2;
@@ -391,13 +474,13 @@ export function buildPlan(c: BoxingConfig, seed = 1): BoxingPlan {
 
     const pool = comboPool(c, theme);
     const last10 = c.roundSec >= 30 ? end - 10 : end;
-    let at = start + 2.5;
+    let at = start + Math.max(2.5, speakSeconds(roundSay) + 0.2);
     let sinceTip = 0;
     let prev: Combo | null = null;
     while (true) {
       const burst = bursts.find((b) => at >= b - 0.5 && at < b + burstLen);
       if (burst !== undefined) {
-        const what = pick(c.style === 'simple' ? BURSTS_SIMPLE : BURSTS);
+        const what = pick(martial ? (c.style === 'simple' ? martial.burstsSimple : martial.bursts) : c.style === 'simple' ? BURSTS_SIMPLE : BURSTS);
         calls.push({ t: burst, kind: 'burst', say: `Rafale ! ${what}, à fond !`, hold: burstLen });
         calls.push({ t: burst + burstLen, kind: 'burstEnd', say: 'Et on souffle, garde haute.' });
         bursts.splice(bursts.indexOf(burst), 1);
@@ -422,7 +505,7 @@ export function buildPlan(c: BoxingConfig, seed = 1): BoxingPlan {
       sinceTip += 1;
       // Un conseil de temps en temps, à la place d'une consigne.
       if (sinceTip >= 6 && rand() < 0.35 && at + 4 < Math.min(last10, ...bursts)) {
-        calls.push({ t: round1(at), kind: 'tip', say: pick(TIPS) });
+        calls.push({ t: round1(at), kind: 'tip', say: pick(tips) });
         at += 3.5;
         sinceTip = 0;
       }
@@ -438,7 +521,7 @@ export function buildPlan(c: BoxingConfig, seed = 1): BoxingPlan {
         calls.push({
           t: t + c.restSec - 10,
           kind: 'restSoon',
-          say: r + 1 === c.rounds ? `Dernier round dans dix secondes, ${themeLabel(next, c.style)}. En garde.` : `Round ${r + 1} dans dix secondes, ${themeLabel(next, c.style)}. En garde.`,
+          say: r + 1 === c.rounds ? `Dernier round dans dix secondes, ${label(next)}. En garde.` : `Round ${r + 1} dans dix secondes, ${label(next)}. En garde.`,
         });
       }
       for (const n of [3, 2, 1]) if (c.restSec > 5) calls.push({ t: t + c.restSec - n, kind: 'countdown', say: String(n) });
@@ -477,8 +560,9 @@ export function plannedStrikes(plan: BoxingPlan): number {
   return plan.calls.reduce((n, c) => n + (c.combo ? c.combo.filter((s) => !STRIKES[s].defense).length : 0), 0);
 }
 
-/** Titre de séance : « Sac de frappe 5 × 2 min ». */
+/** Titre de séance : « Sac de frappe 5 × 2 min », « Karaté au sac 5 × 2 min ». */
 export function boxingTitle(c: BoxingConfig): string {
   const d = c.roundSec % 60 === 0 ? `${c.roundSec / 60} min` : `${c.roundSec} s`;
-  return `Sac de frappe ${c.rounds} × ${d}`;
+  const what = c.discipline === 'karate' ? 'Karaté au sac' : c.discipline === 'kungfu' ? 'Kung-fu au sac' : 'Sac de frappe';
+  return `${what} ${c.rounds} × ${d}`;
 }
