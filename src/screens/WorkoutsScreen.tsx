@@ -535,6 +535,19 @@ export default function WorkoutsScreen() {
           </View>
         </Pressable>
       </View>
+      <View style={styles.toolRow}>
+        <Pressable
+          onPress={() => navigation.navigate('Meditation')}
+          accessibilityLabel="Mode détente"
+          style={({ pressed }) => [styles.toolBtn, { opacity: pressed ? 0.85 : 1 }]}
+        >
+          <Text style={styles.progEmoji}>🧘‍♂️</Text>
+          <View style={styles.flex}>
+            <Text style={styles.progTitle}>Mode détente</Text>
+            <Text style={styles.hint}>Méditation, sophrologie, yoga et Pilates guidés à la voix</Text>
+          </View>
+        </Pressable>
+      </View>
 
       {/* Programme en cours */}
       {program ? (

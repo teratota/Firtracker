@@ -28,6 +28,7 @@ import ChallengeScreen from './src/screens/ChallengeScreen';
 import PainScreen from './src/screens/PainScreen';
 import IntervalScreen from './src/screens/IntervalScreen';
 import BoxingScreen from './src/screens/BoxingScreen';
+import MeditationScreen from './src/screens/MeditationScreen';
 import FormCheckScreen from './src/screens/FormCheckScreen';
 import { PROFILE_CHANGED } from './src/profiles/profiles';
 import { initReminders } from './src/reminders/reminders';
@@ -67,6 +68,7 @@ type TabParamList = {
   Profiles: undefined;
   Intervals: undefined;
   Boxing: undefined;
+  Meditation: { program?: string; at?: number } | undefined;
   Pain: undefined;
   Challenge: undefined;
   FormCheck: undefined;
@@ -114,6 +116,7 @@ const TAB_ICONS: Record<keyof TabParamList, { on: IconName; off: IconName }> = {
   Profiles: { on: 'people', off: 'people-outline' },
   Intervals: { on: 'stopwatch', off: 'stopwatch-outline' },
   Boxing: { on: 'hand-left', off: 'hand-left-outline' },
+  Meditation: { on: 'leaf', off: 'leaf-outline' },
   Pain: { on: 'bandage', off: 'bandage-outline' },
   Challenge: { on: 'podium', off: 'podium-outline' },
   FormCheck: { on: 'videocam', off: 'videocam-outline' },
@@ -248,6 +251,7 @@ export default function App() {
           <Tab.Screen name="Pain" component={PainScreen} options={{ title: 'Douleurs' }} />
           <Tab.Screen name="Intervals" component={IntervalScreen} options={{ title: 'Intervalles' }} />
           <Tab.Screen name="Boxing" component={BoxingScreen} options={{ title: 'Sac de frappe' }} />
+          <Tab.Screen name="Meditation" component={MeditationScreen} options={{ title: 'Détente' }} />
           <Tab.Screen name="FormCheck" component={FormCheckScreen} options={{ title: 'Technique' }} />
         </Tab.Navigator>
       </NavigationContainer>
