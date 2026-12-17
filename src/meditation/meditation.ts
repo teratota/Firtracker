@@ -377,13 +377,75 @@ function patternIntro(p: BreathPattern): string {
 
 const LEAD = 3; // silence avant la première consigne
 const GAP = 1.2; // pause entre deux phrases d'un bloc parlé
-/** Nombre de cycles annoncés à la voix au début de chaque bloc de respiration rythmée. */
-export const VOICED_CYCLES = 3;
+/** Silence maximal entre deux consignes (s) : au-delà, on a l'impression que la voix s'est arrêtée. */
+export const MAX_GAP = 15;
+/** Endormissement : la voix se fait plus rare, mais ne disparaît pas. */
+export const MAX_GAP_SLEEP = 30;
+
+export type RelancePool = 'calm' | 'sophro' | 'pose' | 'sleep';
+
+/** Petites relances pour ne jamais laisser de long silence. */
+const RELANCES: Record<RelancePool, string[]> = {
+  calm: [
+    'Respire calmement.',
+    'Laisse ton corps se détendre un peu plus à chaque expiration.',
+    'Si ton esprit s’égare, ramène-le doucement au souffle.',
+    'Sens l’air entrer, puis sortir.',
+    'Relâche les épaules et le visage.',
+    'Tout va bien. Tu es là, tranquille.',
+  ],
+  sophro: [
+    'Accueille les sensations, sans les juger.',
+    'Observe ce qui se passe dans ton corps : chaleur, picotements, légèreté.',
+    'Laisse la détente s’installer et se diffuser.',
+    'Respire tranquillement par le nez.',
+    'Profite de ce calme qui grandit en toi.',
+  ],
+  pose: [
+    'Respire calmement par le nez.',
+    'Garde la posture, sans forcer.',
+    'Relâche les épaules et le visage.',
+    'À chaque expiration, détends-toi un peu plus dans la posture.',
+    'Reste concentré sur ton souffle.',
+  ],
+  sleep: [
+    'Tout ton corps est lourd et détendu.',
+    'Respire lentement, profondément.',
+    'Laisse les pensées s’éloigner.',
+    'Tu t’enfonces doucement dans le matelas.',
+    'Il n’y a plus rien à faire, juste te reposer.',
+  ],
+};
 
 class Builder {
   t = 0;
   blocks: Block[] = [];
   cues: Cue[] = [];
+  private used: Record<RelancePool, number> = { calm: 0, sophro: 0, pose: 0, sleep: 0 };
+
+  /**
+   * Remplit l'intervalle [from, end[ de relances pour qu'aucun silence ne dépasse `gap` secondes.
+   * `from` = fin de la dernière phrase dite. Renvoie la fin de la dernière relance.
+   */
+  relance(from: number, end: number, pool: RelancePool, gap = MAX_GAP): number {
+    const list = RELANCES[pool];
+    // Fin réelle de la dernière phrase déjà prévue (ex. fin d'expiration d'un exercice).
+    let last = this.cues.reduce((m, c) => (c.say && c.t < end ? Math.max(m, c.t + speakSeconds(c.say)) : m), -Infinity);
+    if (!Number.isFinite(last)) last = from - GAP;
+    const g = gap - 0.5;
+    while (end - last > g) {
+      const say = list[this.used[pool]++ % list.length];
+      const len = speakSeconds(say);
+      // Relances régulièrement espacées dans le silence restant.
+      const n = Math.ceil((end - last) / (g + len));
+      const at = Math.max(from, last + Math.max(GAP, (end - last - n * len) / (n + 1)));
+      if (at + len + GAP > end) break;
+      this.cues.push({ t: at, say, kind: 'guide' });
+      last = at + len;
+    }
+    return last + GAP;
+  }
+
 
   talk(lines: string[], caption: string, pattern: BreathPattern = CALM) {
     const start = this.t;
@@ -397,7 +459,7 @@ class Builder {
   }
 
   /** Respiration rythmée pendant ~seconds (arrondi au cycle entier, au moins 1 cycle). */
-  breath(p: BreathPattern, seconds: number, caption: string, voiced = VOICED_CYCLES) {
+  breath(p: BreathPattern, seconds: number, caption: string, voiced = Infinity) {
     const c = cycleSeconds(p);
     const cycles = Math.max(1, Math.round(seconds / c));
     const start = this.t;
@@ -413,10 +475,11 @@ class Builder {
   }
 
   /** Une consigne suivie de silence (pleine conscience, scan corporel). */
-  free(say: string, seconds: number, caption: string) {
+  free(say: string, seconds: number, caption: string, pool: RelancePool = 'calm', gap = MAX_GAP) {
     const start = this.t;
     this.cues.push({ t: start, say, kind: 'guide' });
     const dur = Math.max(seconds, speakSeconds(say) + GAP);
+    this.relance(start + speakSeconds(say) + GAP, start + dur, pool, gap);
     this.blocks.push({ kind: 'free', start, seconds: dur, pattern: CALM, caption });
     this.t = start + dur;
   }
@@ -454,8 +517,9 @@ class Builder {
       this.blocks.push({ kind: 'exercise', start, seconds: t - start, pattern: CALM, caption: ex.name, title: ex.name });
     }
     this.t = t;
-    // Phase d'intégration : on accueille les sensations, en silence.
+    // Phase d'intégration : on accueille les sensations, avec des relances douces.
     if (integration > 0) {
+      this.relance(t, t + integration, 'sophro');
       this.blocks.push({ kind: 'free', start: t, seconds: integration, pattern: CALM, caption: 'Accueille les sensations', title: ex.name });
       this.t = t + integration;
     }
@@ -475,8 +539,14 @@ class Builder {
       const spoken = t - start;
       const tipLen = speakSeconds(p.tip) + GAP;
       const end = start + Math.max(seconds, spoken + tipLen + 4);
-      // Rappel à mi-chemin de la tenue.
-      this.cues.push({ t: Math.max(t, (t + end - tipLen) / 2), say: p.tip, kind: 'guide' });
+      // Conseil de placement juste après l'entrée, puis relances jusqu'à la fin de la tenue.
+      const tipAt = Math.min(t + 4, end - tipLen);
+      this.cues.push({ t: tipAt, say: p.tip, kind: 'guide' });
+      const endLine = 'Encore quelques secondes.';
+      const endLen = speakSeconds(endLine) + GAP;
+      const long = end - (tipAt + tipLen) > 18 + endLen;
+      const after = this.relance(tipAt + tipLen, long ? end - endLen - 2 : end, 'pose');
+      if (long && end - endLen - 2 >= after) this.cues.push({ t: end - endLen - 2, say: endLine, kind: 'guide' });
       const sub = [p.alt, side].filter(Boolean).join(' · ') || undefined;
       this.blocks.push({ kind: 'pose', start, seconds: end - start, pattern: CALM, caption: next ? `Ensuite : ${next.name}` : 'Dernière posture', title: p.name, sub });
       this.t = end;
@@ -524,9 +594,8 @@ export function buildMeditation(id: ProgramId, minutes: number): MeditationPlan 
     const half = Math.max(cycleSeconds(p), rest / 2);
     b.breath(p, half, 'Suis le cercle');
     if (target - b.t - reserve > cycleSeconds(p) * 2) {
-      const remind = 'Continue à ce rythme. Si ton esprit s’égare, reviens simplement au cercle.';
-      b.cues.push({ t: b.t, say: remind, kind: 'guide' });
-      b.breath(p, target - b.t - reserve, 'Suis le cercle', 0);
+      b.talk(['Très bien. Garde ce rythme. Si ton esprit s’égare, reviens simplement au cercle.'], 'Suis le cercle', p);
+      b.breath(p, target - b.t - reserve, 'Suis le cercle');
     }
   } else if (id === 'recup') {
     b.talk(['Allonge-toi ou assieds-toi, et laisse ton corps redescendre.', patternIntro(RECUP)], 'Récupère');
@@ -554,8 +623,8 @@ export function buildMeditation(id: ProgramId, minutes: number): MeditationPlan 
     const parts = BODY_PARTS.slice(1, 11);
     const scanSeconds = (target - b.t) * 0.7;
     const each = scanSeconds / parts.length;
-    for (const say of parts) b.free(say, each, 'Relâche');
-    b.free('Laisse-toi glisser vers le sommeil. Il n’y a plus rien à faire.', target - b.t, 'Bonne nuit');
+    for (const say of parts) b.free(say, each, 'Relâche', 'sleep', MAX_GAP_SLEEP);
+    b.free('Laisse-toi glisser vers le sommeil. Il n’y a plus rien à faire.', target - b.t, 'Bonne nuit', 'sleep', MAX_GAP_SLEEP);
   }
 
   if (outro.length) b.talk(outro, 'Reviens doucement');
@@ -583,14 +652,14 @@ function buildSophro(b: Builder, id: ProgramId, end: number) {
     const probe = new Builder();
     for (const ex of list) probe.exercise(ex, 0);
     const free = end - b.t - probe.t;
-    const integration = Math.max(8, Math.min(40, (free * 0.6) / list.length));
+    const integration = Math.max(8, Math.min(18, (free * 0.6) / list.length));
     for (const ex of list) b.exercise(ex, integration);
     const left = end - b.t;
     if (id === 'sophro-stress' || left < 40) {
-      b.free('Imagine que tu es entouré d’un calme profond. Respire cette sérénité.', Math.max(15, left), 'Accueille le calme');
+      b.free('Imagine que tu es entouré d’un calme profond. Respire cette sérénité.', Math.max(15, left), 'Accueille le calme', 'sophro');
     } else {
       const each = left / LIEU_RESSOURCE.length;
-      for (const say of LIEU_RESSOURCE) b.free(say, each, 'Lieu ressource');
+      for (const say of LIEU_RESSOURCE) b.free(say, each, 'Lieu ressource', 'sophro');
     }
     return;
   }
@@ -599,8 +668,8 @@ function buildSophro(b: Builder, id: ProgramId, end: number) {
   const visu = id === 'sophro-prepa' ? PREPA_MENTALE : LIEU_RESSOURCE;
   const avail = end - b.t;
   const each = avail / (SOPHRONISATION.length + visu.length * 1.5);
-  for (const say of SOPHRONISATION) b.free(say, each, 'Sophronisation');
-  for (const say of visu) b.free(say, each * 1.5, id === 'sophro-prepa' ? 'Visualisation' : 'Lieu ressource');
+  for (const say of SOPHRONISATION) b.free(say, each, 'Sophronisation', 'sophro');
+  for (const say of visu) b.free(say, each * 1.5, id === 'sophro-prepa' ? 'Visualisation' : 'Lieu ressource', 'sophro');
 }
 
 /** Bloc en cours à l'instant t, et temps écoulé dans ce bloc. */

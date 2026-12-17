@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Animated, Modal, Pressable, StatusBar, StyleSheet, Switch, Text, Vibration, View } from 'react-native';
+import { Alert, Animated, Linking, Modal, Platform, Pressable, StatusBar, StyleSheet, Switch, Text, Vibration, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import * as Speech from 'expo-speech';
@@ -23,6 +23,7 @@ import {
   streak,
 } from '../meditation/meditation';
 import { colors, radius, spacing } from '../theme';
+import { pickVoice, rankFrenchVoices, VoiceInfo, voiceLabel } from '../meditation/voices';
 import { formatClock, formatShortDate, isoDaysAgo, todayISO } from '../utils/format';
 
 const PREFS_KEY = 'fittracker.meditation';
@@ -34,11 +35,15 @@ interface Prefs {
   program: ProgramId;
   minutes: Partial<Record<ProgramId, number>>;
   voice: boolean;
+  /** Identifiant de la voix de synthèse choisie (sinon la meilleure voix française). */
+  voiceId?: string;
+  /** Débit : 'calme' (posé) ou 'normal'. */
+  pace: 'calme' | 'normal';
   breathVoice: boolean;
   haptics: boolean;
 }
 
-const DEFAULT_PREFS: Prefs = { category: 'meditation', program: 'coherence', minutes: {}, voice: true, breathVoice: true, haptics: true };
+const DEFAULT_PREFS: Prefs = { category: 'meditation', program: 'coherence', minutes: {}, voice: true, pace: 'calme', breathVoice: true, haptics: true };
 
 function readJSON<T>(key: string, fallback: T): T {
   try {
@@ -147,6 +152,7 @@ export default function MeditationScreen() {
       <SectionTitle>Réglages</SectionTitle>
       <Card>
         <Toggle label="Voix guide" sub="Consignes et noms des postures lus à voix haute" value={prefs.voice} onChange={(voice) => update({ voice })} />
+        {prefs.voice ? <VoicePicker prefs={prefs} onChange={update} /> : null}
         <Toggle
           label="Annoncer « inspire / expire »"
           sub="Sur les premiers cycles, puis le cercle prend le relais"
@@ -206,6 +212,88 @@ function ProgramTile({ p, selected, onPress }: { p: Program; selected: boolean; 
   );
 }
 
+/** Débit et hauteur de la voix : un peu plus lent et plus grave que la normale, sans excès (trop lent = robotique). */
+export function speechOptions(prefs: Prefs, sleep = false): Speech.SpeechOptions {
+  const rate = prefs.pace === 'normal' ? 1 : sleep ? 0.86 : 0.92;
+  return { language: 'fr-FR', rate, pitch: 0.98, voice: prefs.voiceId };
+}
+
+const PREVIEW = 'Installe-toi confortablement. Inspire profondément… et relâche.';
+
+/** Liste des voix françaises du téléphone, avec écoute. */
+function VoicePicker({ prefs, onChange }: { prefs: Prefs; onChange: (p: Partial<Prefs>) => void }) {
+  const [voices, setVoices] = useState<VoiceInfo[] | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    Speech.getAvailableVoicesAsync()
+      .then((v) => {
+        const ranked = rankFrenchVoices(v as VoiceInfo[]);
+        setVoices(ranked);
+        // Première fois : on retient la meilleure voix trouvée.
+        if (!prefs.voiceId || !ranked.some((x) => x.identifier === prefs.voiceId)) {
+          const best = pickVoice(ranked);
+          if (best) onChange({ voiceId: best });
+        }
+      })
+      .catch(() => setVoices([]));
+    return () => {
+      Speech.stop();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const listen = (id?: string) => {
+    Speech.stop();
+    Speech.speak(PREVIEW, speechOptions({ ...prefs, voiceId: id ?? prefs.voiceId }));
+  };
+  const idx = voices ? voices.findIndex((v) => v.identifier === prefs.voiceId) : -1;
+  return (
+    <View style={styles.voiceBox}>
+      <View style={styles.toggle}>
+        <View style={styles.flex}>
+          <Text style={styles.text}>Voix</Text>
+          <Text style={styles.small}>
+            {voices === null ? 'Recherche des voix…' : idx >= 0 ? voiceLabel(voices[idx], idx) : 'Voix par défaut du téléphone'}
+          </Text>
+        </View>
+        <Button label="Écouter" variant="ghost" small onPress={() => listen()} />
+        {voices && voices.length > 1 ? <Button label={open ? 'Fermer' : 'Changer'} variant="secondary" small onPress={() => setOpen(!open)} /> : null}
+      </View>
+      {open && voices
+        ? voices.map((v, i) => (
+            <Pressable
+              key={v.identifier}
+              onPress={() => {
+                onChange({ voiceId: v.identifier });
+                listen(v.identifier);
+              }}
+              style={[styles.voiceRow, v.identifier === prefs.voiceId && styles.voiceRowOn]}
+              accessibilityLabel={voiceLabel(v, i)}
+            >
+              <Ionicons name={v.identifier === prefs.voiceId ? 'radio-button-on' : 'radio-button-off'} size={18} color={colors.accent} />
+              <Text style={[styles.text, styles.flex]}>{voiceLabel(v, i)}</Text>
+              <Ionicons name="play-circle-outline" size={20} color={colors.textMuted} />
+            </Pressable>
+          ))
+        : null}
+      <View style={[styles.chips, styles.mt]}>
+        <Chip label="Débit posé" selected={prefs.pace !== 'normal'} onPress={() => onChange({ pace: 'calme' })} />
+        <Chip label="Débit normal" selected={prefs.pace === 'normal'} onPress={() => onChange({ pace: 'normal' })} />
+      </View>
+      <Text style={styles.small}>
+        Les voix dépendent du moteur de synthèse du téléphone. Pour une voix plus naturelle : Paramètres Android → Gestion
+        globale → Synthèse vocale → moteur « Services vocaux Google », puis installe la voix française (Français, France).
+      </Text>
+      {Platform.OS === 'android' ? (
+        <Button label="Ouvrir les réglages de synthèse vocale" variant="ghost" small onPress={openTtsSettings} style={styles.mt} />
+      ) : null}
+    </View>
+  );
+}
+
+function openTtsSettings() {
+  Linking.sendIntent('com.android.settings.TTS_SETTINGS').catch(() => Linking.openSettings().catch(() => undefined));
+}
+
 function Toggle({ label, sub, value, onChange }: { label: string; sub: string; value: boolean; onChange: (v: boolean) => void }) {
   return (
     <View style={styles.toggle}>
@@ -239,7 +327,8 @@ function SessionModal({ program, minutes, prefs, onClose }: { program: ProgramId
 
   const speak = useCallback(
     (text: string) =>
-      Speech.speak(text, { language: 'fr-FR', rate: sleepMode ? 0.78 : 0.85, pitch: 0.95 }),
+      Speech.speak(text, speechOptions(prefs, sleepMode)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [sleepMode]
   );
 
@@ -276,7 +365,9 @@ function SessionModal({ program, minutes, prefs, onClose }: { program: ProgramId
       }
       while (nextCue.current < plan.cues.length && plan.cues[nextCue.current].t <= t) {
         const c = plan.cues[nextCue.current++];
-        if (t - c.t > 2) continue; // annonce manquée (reprise) : on ne rattrape pas
+        // Annonce très en retard (application en arrière-plan) : on ne rattrape pas les « inspire / expire »,
+        // mais une consigne est encore dite si elle a moins de 8 s de retard.
+        if (t - c.t > (c.kind === 'breath' ? 1.5 : 8)) continue;
         if (c.kind === 'bell') {
           Vibration.vibrate(sleepMode ? 60 : [0, 250, 150, 250]);
         } else if (c.kind === 'breath') {
@@ -424,6 +515,9 @@ const styles = StyleSheet.create({
   tileEmoji: { fontSize: 24 },
   tileTitle: { color: colors.text, fontWeight: '800', fontSize: 13, marginTop: 4 },
   tileSub: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
+  voiceBox: { paddingLeft: spacing.sm, borderLeftWidth: 2, borderLeftColor: colors.border, marginVertical: 4 },
+  voiceRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 6, borderRadius: radius.md },
+  voiceRowOn: { backgroundColor: colors.accentSoft },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
   logRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
   logEmoji: { fontSize: 18 },
