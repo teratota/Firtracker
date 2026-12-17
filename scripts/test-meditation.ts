@@ -1,4 +1,5 @@
-import { blockAt, breathAt, buildMeditation, cycleSeconds, MAX_GAP, MAX_GAP_SLEEP, PROGRAMS, speakSeconds, streak } from '../src/meditation/meditation.ts';
+import { AUDIO_INDEX } from '../src/meditation/audioIndex.ts';
+import { allPhrases, blockAt, breathAt, buildMeditation, cycleSeconds, MAX_GAP, MAX_GAP_SLEEP, PROGRAMS, speakSeconds, streak } from '../src/meditation/meditation.ts';
 import { pickVoice, rankFrenchVoices } from '../src/meditation/voices.ts';
 import { parseVoiceCommand } from '../src/form/voice.ts';
 
@@ -86,5 +87,9 @@ if (pickVoice(voices) !== 'fr-fr-x-frd-local') fail('meilleure voix');
 if (pickVoice(voices, 'fr-ca-x-cab-local') !== 'fr-ca-x-cab-local') fail('voix choisie');
 if (pickVoice(voices, 'disparue') !== 'fr-fr-x-frd-local') fail('voix disparue');
 if (pickVoice([{ identifier: 'x', name: 'x', quality: 'Default', language: 'fra-FRA' }]) !== 'x') fail('code langue sur 3 lettres');
+
+// Chaque phrase prononcée a sa piste enregistrée (sinon : relancer scripts/generate-meditation-audio.py).
+const missing = allPhrases().filter((p) => !AUDIO_INDEX[p]);
+if (missing.length) fail(`${missing.length} phrase(s) sans piste audio, ex. « ${missing[0]} »`);
 
 console.log('test-meditation OK');
