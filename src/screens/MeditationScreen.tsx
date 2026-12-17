@@ -23,6 +23,7 @@ import {
   streak,
 } from '../meditation/meditation';
 import { colors, radius, spacing } from '../theme';
+import { Narrator } from '../meditation/narrator';
 import { pickVoice, rankFrenchVoices, VoiceInfo, voiceLabel } from '../meditation/voices';
 import { formatClock, formatShortDate, isoDaysAgo, todayISO } from '../utils/format';
 
@@ -39,11 +40,13 @@ interface Prefs {
   voiceId?: string;
   /** Débit : 'calme' (posé) ou 'normal'. */
   pace: 'calme' | 'normal';
+  /** 'enregistree' = pistes pré-enregistrées (voix neuronale naturelle), 'telephone' = synthèse du téléphone. */
+  narration: 'enregistree' | 'telephone';
   breathVoice: boolean;
   haptics: boolean;
 }
 
-const DEFAULT_PREFS: Prefs = { category: 'meditation', program: 'coherence', minutes: {}, voice: true, pace: 'calme', breathVoice: true, haptics: true };
+const DEFAULT_PREFS: Prefs = { category: 'meditation', program: 'coherence', minutes: {}, voice: true, pace: 'calme', narration: 'enregistree', breathVoice: true, haptics: true };
 
 function readJSON<T>(key: string, fallback: T): T {
   try {
@@ -218,6 +221,10 @@ export function speechOptions(prefs: Prefs, sleep = false): Speech.SpeechOptions
   return { language: 'fr-FR', rate, pitch: 0.98, voice: prefs.voiceId };
 }
 
+/** Phrase d'écoute de la voix enregistrée (elle existe dans les pistes). */
+const RECORDED_PREVIEW = 'Installe-toi confortablement, assis ou allongé.';
+let previewNarrator: Narrator | null = null;
+
 const PREVIEW = 'Installe-toi confortablement. Inspire profondément… et relâche.';
 
 /** Liste des voix françaises du téléphone, avec écoute. */
@@ -238,6 +245,8 @@ function VoicePicker({ prefs, onChange }: { prefs: Prefs; onChange: (p: Partial<
       .catch(() => setVoices([]));
     return () => {
       Speech.stop();
+      previewNarrator?.release();
+      previewNarrator = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -246,8 +255,28 @@ function VoicePicker({ prefs, onChange }: { prefs: Prefs; onChange: (p: Partial<
     Speech.speak(PREVIEW, speechOptions({ ...prefs, voiceId: id ?? prefs.voiceId }));
   };
   const idx = voices ? voices.findIndex((v) => v.identifier === prefs.voiceId) : -1;
+  const recorded = prefs.narration !== 'telephone';
+  const listenRecorded = () => {
+    previewNarrator?.release();
+    previewNarrator = new Narrator(true, speechOptions(prefs));
+    previewNarrator.say(RECORDED_PREVIEW);
+  };
   return (
     <View style={styles.voiceBox}>
+      <View style={[styles.chips, styles.mt]}>
+        <Chip label="Voix naturelle (enregistrée)" selected={recorded} onPress={() => onChange({ narration: 'enregistree' })} />
+        <Chip label="Voix du téléphone" selected={!recorded} onPress={() => onChange({ narration: 'telephone' })} />
+      </View>
+      {recorded ? (
+        <View style={styles.toggle}>
+          <View style={styles.flex}>
+            <Text style={styles.text}>Voix naturelle</Text>
+            <Text style={styles.small}>Enregistrée à l’avance avec une voix neuronale, fonctionne hors ligne.</Text>
+          </View>
+          <Button label="Écouter" variant="ghost" small onPress={listenRecorded} />
+        </View>
+      ) : (
+      <>
       <View style={styles.toggle}>
         <View style={styles.flex}>
           <Text style={styles.text}>Voix</Text>
@@ -286,6 +315,8 @@ function VoicePicker({ prefs, onChange }: { prefs: Prefs; onChange: (p: Partial<
       {Platform.OS === 'android' ? (
         <Button label="Ouvrir les réglages de synthèse vocale" variant="ghost" small onPress={openTtsSettings} style={styles.mt} />
       ) : null}
+      </>
+      )}
     </View>
   );
 }
@@ -325,12 +356,8 @@ function SessionModal({ program, minutes, prefs, onClose }: { program: ProgramId
 
   const elapsedNow = () => base.current + (startedAt.current !== null ? (Date.now() - startedAt.current) / 1000 : 0);
 
-  const speak = useCallback(
-    (text: string) =>
-      Speech.speak(text, speechOptions(prefs, sleepMode)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [sleepMode]
-  );
+  const narrator = useMemo(() => new Narrator(prefs.narration !== 'telephone', speechOptions(prefs, sleepMode)), [prefs, sleepMode]);
+  const speak = useCallback((text: string) => narrator.say(text), [narrator]);
 
   // Animation du cercle : boucle d'images, sans re-rendre l'écran.
   useEffect(() => {
@@ -391,7 +418,7 @@ function SessionModal({ program, minutes, prefs, onClose }: { program: ProgramId
     }, 200);
     return () => {
       clearInterval(id);
-      Speech.stop();
+      narrator.release();
       deactivateKeepAwake(KEEP_AWAKE_TAG);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -401,7 +428,7 @@ function SessionModal({ program, minutes, prefs, onClose }: { program: ProgramId
     if (startedAt.current !== null) {
       base.current = elapsedNow();
       startedAt.current = null;
-      Speech.stop();
+      narrator.stop();
       setPaused(true);
     } else {
       startedAt.current = Date.now();

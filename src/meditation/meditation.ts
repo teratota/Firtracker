@@ -11,6 +11,7 @@ import {
   YOGA_RECUP,
 } from './routines';
 import type { Pose, SophroExercise } from './routines';
+import { AUDIO_INDEX } from './audioIndex';
 
 /**
  * Mode détente : méditation guidée (programmes (cohérence cardiaque, respiration carrée, 4-7-8, scan corporel,
@@ -274,8 +275,13 @@ export function programById(id: ProgramId): Program {
   return PROGRAMS.find((p) => p.id === id) ?? PROGRAMS[0];
 }
 
-/** Durée estimée d'une phrase lue posément par la synthèse vocale (débit ralenti). */
+/** Durée d'une phrase : celle de la piste enregistrée si elle existe, sinon une estimation (voix du téléphone). */
 export function speakSeconds(text: string): number {
+  return AUDIO_INDEX[text]?.seconds ?? estimateSeconds(text);
+}
+
+/** Durée estimée d'une phrase lue posément par la synthèse vocale (débit ralenti). */
+export function estimateSeconds(text: string): number {
   const syll = text
     .toLowerCase()
     .normalize('NFD')
@@ -511,7 +517,9 @@ class Builder {
       t = start + dur;
     } else {
       this.cues.push({ t, say: ex.action, kind: 'guide' });
-      t += Math.max(20, action);
+      const end = t + Math.max(20, action);
+      this.relance(t + action, end, 'sophro');
+      t = end;
       this.cues.push({ t, say: ex.release, kind: 'guide' });
       t += release;
       this.blocks.push({ kind: 'exercise', start, seconds: t - start, pattern: CALM, caption: ex.name, title: ex.name });
@@ -704,4 +712,11 @@ export function streak(logs: MeditationLog[], today: string): number {
 
 export function minutesSince(logs: MeditationLog[], fromISO: string): number {
   return Math.round(logs.filter((l) => l.date >= fromISO).reduce((s, l) => s + l.minutes, 0));
+}
+
+/** Toutes les phrases que les séances peuvent prononcer (pour générer les pistes audio). */
+export function allPhrases(): string[] {
+  const set = new Set<string>();
+  for (const p of PROGRAMS) for (const m of p.durations) for (const c of buildMeditation(p.id, m).cues) if (c.say) set.add(c.say);
+  return [...set].sort();
 }
