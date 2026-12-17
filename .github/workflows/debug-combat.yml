@@ -1,0 +1,41 @@
+# Diagnostic temporaire (à supprimer) : rejoue l'ouverture du combat réel sur émulateur avec l'APK de main.
+name: Debug combat réel
+on:
+  push:
+    branches: ['claude/project-thread-txi8ir']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download APK (émulateur) du build de main
+        uses: actions/download-artifact@v8
+        with:
+          name: FitTracker-APK-emulateur
+          path: apk
+          run-id: 50053644535
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Émulateur
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-front emulated -camera-back emulated
+          script: python3 scripts/debug-combat.py apk/FitTracker-emulateur-x86_64.apk out
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: debug-combat
+          path: out
