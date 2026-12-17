@@ -5,6 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import { Storage } from 'expo-sqlite/kv-store';
 import { Button, Card, Chip, Screen, SectionTitle } from '../components/ui';
 import BoxingSession, { BoxingResult } from '../components/BoxingSession';
+import CombatProto from '../components/CombatProto';
 import TechniqueSheet from '../components/TechniqueSheet';
 import StrikeSheet from '../components/StrikeSheet';
 import { BoxStrike, BoxingConfig, boxingTitle, buildPlan, CALL_STYLES, comboSpeech, DEFAULT_BOXING, DISCIPLINES, GLOSSARY, LEVELS, levelHelp, roundTheme, STRIKES, strikeLabel, TEMPOS, themeLabel } from '../boxing/boxing';
@@ -40,6 +41,7 @@ export default function BoxingScreen() {
   const navigation = useNavigation<any>();
   const [p, setP] = useState<Prefs>(readPrefs);
   const [open, setOpen] = useState(false);
+  const [fight, setFight] = useState(false);
   const [result, setResult] = useState<BoxingResult | null>(null);
   const [showHelp, setShowHelp] = useState(false);
   const [tech, setTech] = useState<MartialId | null>(null);
@@ -170,6 +172,9 @@ export default function BoxingScreen() {
       ) : null}
 
       <Button label={`${disc.emoji}  Démarrer · ${formatClock(preview.total)}`} variant="success" onPress={() => setOpen(true)} style={styles.mb} />
+      {liveAvailable && !martial ? (
+        <Button label="🥊  Combat réel en 3D (prototype)" variant="secondary" onPress={() => setFight(true)} style={styles.mb} />
+      ) : null}
 
       <SectionTitle>Niveau</SectionTitle>
       <Card>
@@ -267,6 +272,8 @@ export default function BoxingScreen() {
 
       <StrikeSheet strike={strike} stance={p.stance} onClose={() => setStrike(null)} />
       <TechniqueSheet id={tech} stance={p.stance} onClose={() => setTech(null)} />
+
+      <CombatProto visible={fight} stance={p.stance} onClose={() => setFight(false)} />
 
       <BoxingSession
         visible={open}

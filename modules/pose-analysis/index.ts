@@ -60,11 +60,14 @@ export interface PoseEvent {
   height: number;
   /** 33 points × [x, y, z, probabilité], dans le repère de l'image ; vide si personne n'est détecté. */
   points: number[];
+  /** Durée de traitement de l'image (conversion + détection), en ms. */
+  proc?: number;
 }
 
 interface NativeCamProps {
   facing: 'front' | 'back';
   active: boolean;
+  fast?: boolean;
   style?: StyleProp<ViewStyle>;
   onPose?: (e: { nativeEvent: PoseEvent }) => void;
   onReady?: (e: { nativeEvent: { front: boolean } }) => void;
@@ -91,6 +94,8 @@ export const liveAvailable = !!NativeCam;
 export function PoseCamera(props: {
   facing: 'front' | 'back';
   active?: boolean;
+  /** Détection rapide (modèle léger, image réduite) : pour le combat réel. */
+  fast?: boolean;
   style?: StyleProp<ViewStyle>;
   onPose: (e: PoseEvent) => void;
   onReady?: () => void;
@@ -100,6 +105,7 @@ export function PoseCamera(props: {
   return createElement(NativeCam, {
     facing: props.facing,
     active: props.active ?? true,
+    fast: props.fast ?? false,
     style: props.style,
     onPose: (e) => props.onPose(e.nativeEvent),
     onReady: () => props.onReady?.(),

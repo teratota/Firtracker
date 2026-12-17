@@ -1,0 +1,226 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Modal, Pressable, StyleSheet, Text, Vibration, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { useKeepAwake } from 'expo-keep-awake';
+import * as ImagePicker from 'expo-image-picker';
+import { GLView } from 'expo-gl';
+import Svg from 'react-native-svg';
+import { fitRect, liveAvailable, PoseCamera } from '../../modules/pose-analysis';
+import type { PoseEvent } from '../../modules/pose-analysis';
+import { createArena } from '../fight/arena3d';
+import type { Arena, FighterPose, Quality } from '../fight/arena3d';
+import { DEFENSE_LABELS, RateMeter, STRIKE_LABELS, StrikeDetector } from '../fight/strikes';
+import type { Arm, ArmState, DefenseState, Stance, StrikeKind } from '../fight/strikes';
+import { PoseSkeleton } from './PoseSkeleton';
+import { Chip } from './ui';
+import { colors, radius, spacing } from '../theme';
+
+/**
+ * Combat réel, prototype (phase 0) : un adversaire 3D face à toi, tes gants à l'écran pilotés par ta
+ * caméra frontale, et la reconnaissance des coups en direct. Sert à mesurer, sur l'appareil, la
+ * fluidité de la 3D, la cadence de détection et le délai, avant de construire le vrai combat.
+ */
+interface Props {
+  visible: boolean;
+  stance: Stance;
+  onClose: () => void;
+}
+
+const HIDDEN: ArmState = { x: 0, y: 0, ext: 0, ex: 0, ey: 0, visible: false };
+const MINI_W = 96;
+const MINI_H = 128;
+
+function KeepAwake() {
+  useKeepAwake();
+  return null;
+}
+
+export default function CombatProto({ visible, stance, onClose }: Props) {
+  const [granted, setGranted] = useState<boolean | null>(null);
+  const [camError, setCamError] = useState<string | null>(null);
+  const [glError, setGlError] = useState<string | null>(null);
+  const [quality, setQuality] = useState<Quality>('haute');
+  // Les mesures et le dernier coup sont rafraîchis 4 fois par seconde pour ne pas surcharger React.
+  const [hud, setHud] = useState({ fps3d: 0, fpsPose: 0, proc: 0, defense: 'absent' as DefenseState });
+  const [last, setLast] = useState<{ kind: StrikeKind; at: number } | null>(null);
+  const [counts, setCounts] = useState<Partial<Record<StrikeKind, number>>>({});
+  const [pose, setPose] = useState<PoseEvent | null>(null);
+
+  const detector = useRef(new StrikeDetector(stance));
+  const arms = useRef<Record<Arm, ArmState>>({ L: HIDDEN, R: HIDDEN });
+  const fighterPose = useRef<{ pose: FighterPose; until: number }>({ pose: 'guard', until: 0 });
+  const meters = useRef({ r3d: new RateMeter(), pose: new RateMeter() });
+  const stats = useRef({ proc: 0, defense: 'absent' as DefenseState });
+  const arenaRef = useRef<Arena | null>(null);
+  const raf = useRef<number | null>(null);
+
+  useEffect(() => {
+    detector.current.stance = stance;
+  }, [stance]);
+
+  useEffect(() => {
+    if (!visible) return;
+    detector.current.reset();
+    setCounts({});
+    setLast(null);
+    if (liveAvailable) ImagePicker.requestCameraPermissionsAsync().then((p) => setGranted(p.granted));
+    const id = setInterval(() => {
+      setHud({
+        fps3d: meters.current.r3d.rate(),
+        fpsPose: meters.current.pose.rate(),
+        proc: Math.round(stats.current.proc),
+        defense: stats.current.defense,
+      });
+    }, 250);
+    return () => clearInterval(id);
+  }, [visible]);
+
+  // Arrêt de la boucle 3D à la fermeture (et au démontage).
+  const stopLoop = () => {
+    if (raf.current !== null) cancelAnimationFrame(raf.current);
+    raf.current = null;
+    arenaRef.current?.dispose();
+    arenaRef.current = null;
+  };
+  useEffect(() => {
+    if (!visible) stopLoop();
+  }, [visible]);
+  useEffect(() => stopLoop, []);
+
+  const onPose = (e: PoseEvent) => {
+    const now = Date.now();
+    meters.current.pose.tick(now);
+    // Temps de traitement d'une image (conversion + détection) : l'essentiel du délai coup → écran.
+    stats.current.proc = stats.current.proc * 0.8 + (e.proc ?? 0) * 0.2;
+    const r = detector.current.push(e.t, e.points);
+    arms.current = r.arms;
+    stats.current.defense = r.defense;
+    if (r.strikes.length) {
+      const s = r.strikes[r.strikes.length - 1];
+      setLast({ kind: s.kind, at: now });
+      setCounts((c) => {
+        const n = { ...c };
+        for (const x of r.strikes) n[x.kind] = (n[x.kind] ?? 0) + 1;
+        return n;
+      });
+      fighterPose.current = { pose: 'hit', until: now + 280 };
+      Vibration.vibrate(25);
+    }
+    setPose(e);
+  };
+
+  const onContextCreate = async (gl: any) => {
+    try {
+      // Changement de qualité : nouveau contexte, on arrête l'ancienne boucle.
+      if (raf.current !== null) cancelAnimationFrame(raf.current);
+      raf.current = null;
+      arenaRef.current?.dispose();
+      setGlError(null);
+      const arena = await createArena(gl, quality);
+      arenaRef.current = arena;
+      let prev = Date.now();
+      const start = prev;
+      const loop = () => {
+        const now = Date.now();
+        const dt = Math.min(0.1, (now - prev) / 1000);
+        prev = now;
+        meters.current.r3d.tick(now);
+        const fp = fighterPose.current;
+        // Adversaire : garde, et toutes les 4 s il ouvre sa garde 1,2 s (cible) ; touché = recul de tête.
+        const cycle = ((now - start) / 1000) % 4;
+        const want: FighterPose = now < fp.until ? 'hit' : cycle > 2.8 ? 'open' : 'guard';
+        arena.frame((now - start) / 1000, dt, arms.current, want);
+        raf.current = requestAnimationFrame(loop);
+      };
+      raf.current = requestAnimationFrame(loop);
+    } catch (err: any) {
+      setGlError(err?.message ?? String(err));
+    }
+  };
+
+  const fit = pose ? fitRect(pose.width, pose.height, MINI_W, MINI_H) : { k: 1, x: 0, y: 0 };
+  const seen = !!pose && pose.points.length > 0;
+  const lastFresh = last && Date.now() - last.at < 1200;
+  const total = Object.values(counts).reduce((a, b) => a + (b ?? 0), 0);
+
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+      <KeepAwake />
+      <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+        <View style={styles.header}>
+          <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="Fermer le combat réel">
+            <Ionicons name="close" size={26} color="#fff" />
+          </Pressable>
+          <Text style={styles.title} numberOfLines={1}>
+            Combat réel · prototype
+          </Text>
+        </View>
+
+        <View style={styles.main}>
+          {visible ? <GLView key={quality} style={StyleSheet.absoluteFill} onContextCreate={onContextCreate} /> : null}
+
+          <View style={styles.statsBox} pointerEvents="none">
+            <Text style={styles.stat}>3D : {hud.fps3d} img/s</Text>
+            <Text style={styles.stat}>Détection : {hud.fpsPose} img/s</Text>
+            <Text style={styles.stat}>Traitement : {hud.proc} ms par image</Text>
+            <Text style={styles.stat}>Défense : {DEFENSE_LABELS[hud.defense]}</Text>
+          </View>
+
+          {lastFresh ? (
+            <View style={styles.strikeBadge} pointerEvents="none">
+              <Text style={styles.strikeText}>{STRIKE_LABELS[last!.kind]} !</Text>
+            </View>
+          ) : null}
+
+          {glError ? <Text style={styles.msg}>3D indisponible : {glError}</Text> : null}
+          {!liveAvailable ? <Text style={styles.msg}>La détection en direct n'est pas disponible sur cette version de l'appli.</Text> : null}
+          {granted === false ? <Text style={styles.msg}>Autorise l'appareil photo pour que l'adversaire te voie.</Text> : null}
+          {camError ? <Text style={styles.msg}>Caméra : {camError}</Text> : null}
+          {granted && !seen ? <Text style={styles.msg}>Pose le téléphone debout à 2–3 m, caméra vers toi : il doit te voir au moins de la tête aux hanches.</Text> : null}
+
+          <View style={styles.mini}>
+            {visible && granted && liveAvailable ? (
+              <PoseCamera facing="front" fast style={StyleSheet.absoluteFill} onPose={onPose} onError={setCamError} />
+            ) : null}
+            {seen ? (
+              <Svg width={MINI_W} height={MINI_H} style={StyleSheet.absoluteFill} pointerEvents="none">
+                <PoseSkeleton points={pose!.points} k={fit.k} ox={fit.x} oy={fit.y} side={null} />
+              </Svg>
+            ) : null}
+          </View>
+        </View>
+
+        <View style={styles.bottom}>
+          <Text style={styles.counts}>
+            {total
+              ? (Object.keys(counts) as StrikeKind[]).map((k) => `${STRIKE_LABELS[k]} ${counts[k]}`).join(' · ')
+              : 'Envoie des jabs, directs, crochets et uppercuts : chaque coup reconnu fait reculer la tête de l\u2019adversaire.'}
+          </Text>
+          <View style={styles.row}>
+            <Text style={styles.label}>Qualité 3D</Text>
+            <Chip label="Haute" selected={quality === 'haute'} onPress={() => setQuality('haute')} />
+            <Chip label="Économie" selected={quality === 'economie'} onPress={() => setQuality('economie')} />
+          </View>
+        </View>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#0d0b14' },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md },
+  title: { color: '#fff', fontSize: 16, fontWeight: '800', flex: 1 },
+  main: { flex: 1, overflow: 'hidden' },
+  statsBox: { position: 'absolute', top: spacing.sm, right: spacing.sm, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: radius.md, padding: spacing.sm },
+  stat: { color: '#e2e8f0', fontSize: 11, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  strikeBadge: { position: 'absolute', top: '22%', alignSelf: 'center', backgroundColor: '#4dff9a', borderRadius: 999, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
+  strikeText: { color: '#08301a', fontSize: 26, fontWeight: '900' },
+  msg: { position: 'absolute', left: spacing.lg, right: spacing.lg, top: '42%', color: '#fff', textAlign: 'center', backgroundColor: 'rgba(15,23,42,0.85)', padding: spacing.md, borderRadius: radius.md, overflow: 'hidden' },
+  mini: { position: 'absolute', left: spacing.sm, top: spacing.sm, width: MINI_W, height: MINI_H, borderRadius: radius.md, overflow: 'hidden', backgroundColor: '#000', borderWidth: 2, borderColor: 'rgba(255,255,255,0.35)' },
+  bottom: { padding: spacing.md, gap: spacing.sm, backgroundColor: colors.background },
+  counts: { color: colors.text, fontSize: 13, textAlign: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, justifyContent: 'center' },
+  label: { color: colors.textMuted, fontSize: 13, fontWeight: '700' },
+});

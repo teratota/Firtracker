@@ -21,6 +21,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.pose.PoseDetection
 import com.google.mlkit.vision.pose.PoseDetector
 import com.google.mlkit.vision.pose.accurate.AccuratePoseDetectorOptions
+import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.viewevent.EventDispatcher
 import expo.modules.kotlin.views.ExpoView
@@ -59,6 +60,19 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
     set(value) {
       if (field != value) {
         field = value
+        if (bound) bindCamera()
+      }
+    }
+  /**
+   * Mode rapide (combat réel) : modèle ML Kit « base », plus léger (~30 images/s sur un téléphone
+   * récent) et image analysée plus petite, au prix d'un peu de précision.
+   */
+  var fast = false
+    set(value) {
+      if (field != value) {
+        field = value
+        try { detector?.close() } catch (_: Throwable) {}
+        detector = null
         if (bound) bindCamera()
       }
     }
@@ -102,9 +116,15 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
         provider = cameraProvider
         if (executor == null) executor = Executors.newSingleThreadExecutor()
         if (detector == null) {
-          detector = PoseDetection.getClient(
-            AccuratePoseDetectorOptions.Builder().setDetectorMode(AccuratePoseDetectorOptions.STREAM_MODE).build()
-          )
+          detector = if (fast) {
+            PoseDetection.getClient(
+              PoseDetectorOptions.Builder().setDetectorMode(PoseDetectorOptions.STREAM_MODE).build()
+            )
+          } else {
+            PoseDetection.getClient(
+              AccuratePoseDetectorOptions.Builder().setDetectorMode(AccuratePoseDetectorOptions.STREAM_MODE).build()
+            )
+          }
         }
         preview?.let { cameraProvider.unbind(it) }
         analysis?.let { cameraProvider.unbind(it) }
@@ -114,7 +134,7 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
           .setResolutionSelector(
             ResolutionSelector.Builder()
               .setResolutionStrategy(
-                ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)
+                ResolutionStrategy(if (fast) Size(640, 480) else Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)
               )
               .build()
           )
@@ -162,7 +182,8 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
       proxy.close()
       return
     }
-    val t = (SystemClock.elapsedRealtime() - startedAt).toDouble()
+    val t0 = SystemClock.elapsedRealtime()
+    val t = (t0 - startedAt).toDouble()
     val rotation = proxy.imageInfo.rotationDegrees
     val mirror = front
     var bmp: Bitmap
@@ -199,7 +220,9 @@ class PoseCameraView(context: Context, appContext: AppContext) : ExpoView(contex
             points.add((lm.inFrameLikelihood * 100).roundToInt() / 100.0)
           }
         }
-        post { onPose(mapOf("t" to t, "width" to w, "height" to h, "points" to points)) }
+        // Durée image → points (conversion + détection), pour mesurer le délai en mode combat.
+        val proc = (SystemClock.elapsedRealtime() - t0).toDouble()
+        post { onPose(mapOf("t" to t, "width" to w, "height" to h, "points" to points, "proc" to proc)) }
       }
       .addOnCompleteListener {
         bmp.recycle()

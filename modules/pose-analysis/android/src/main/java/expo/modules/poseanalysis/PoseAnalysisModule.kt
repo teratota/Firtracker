@@ -38,6 +38,9 @@ class PoseAnalysisModule : Module() {
       Prop("facing") { view: PoseCameraView, facing: String? ->
         view.front = facing != "back"
       }
+      Prop("fast") { view: PoseCameraView, fast: Boolean? ->
+        view.fast = fast ?: false
+      }
       Prop("active") { view: PoseCameraView, active: Boolean? ->
         view.active = active ?: true
       }
