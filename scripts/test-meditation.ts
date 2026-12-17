@@ -1,4 +1,5 @@
-import { blockAt, breathAt, buildMeditation, cycleSeconds, PROGRAMS, speakSeconds, streak } from '../src/meditation/meditation.ts';
+import { blockAt, breathAt, buildMeditation, cycleSeconds, MAX_GAP, MAX_GAP_SLEEP, PROGRAMS, speakSeconds, streak } from '../src/meditation/meditation.ts';
+import { pickVoice, rankFrenchVoices } from '../src/meditation/voices.ts';
 import { parseVoiceCommand } from '../src/form/voice.ts';
 
 const fail = (m: string) => {
@@ -33,6 +34,15 @@ for (const prog of PROGRAMS) {
     for (const br of plan.cues.filter((c) => c.kind === 'breath')) {
       for (const g of guides) if (br.t > g.t && br.t < g.t + speakSeconds(g.say) - 0.01) fail(`${prog.id} souffle pendant « ${g.say} »`);
     }
+    // Jamais de long silence : la voix ne doit pas sembler arrêtée (sauf fin de l'endormissement, plus espacée).
+    const spoken = plan.cues.filter((c) => c.say);
+    const maxGap = prog.id === 'sommeil' ? MAX_GAP_SLEEP : MAX_GAP;
+    let prevEnd = 0;
+    for (const c of spoken) {
+      if (c.t - prevEnd > maxGap + 0.01) fail(`${prog.id} ${minutes} min : silence de ${Math.round(c.t - prevEnd)} s avant « ${c.say} » à ${Math.round(c.t)} s`);
+      prevEnd = Math.max(prevEnd, c.t + speakSeconds(c.say));
+    }
+    if (plan.total - prevEnd > maxGap + 4) fail(`${prog.id} ${minutes} min : silence final ${Math.round(plan.total - prevEnd)} s`);
     if (!blockAt(plan, 0) || blockAt(plan, plan.total) !== null) fail(`${prog.id} blockAt`);
     // Cloche de fin sauf pour l'endormissement.
     const bells = plan.cues.filter((c) => c.kind === 'bell').length;
@@ -61,5 +71,20 @@ const logs = [
 if (streak(logs, '2026-12-16') !== 3) fail('série ' + streak(logs, '2026-12-16'));
 if (streak(logs, '2026-12-17') !== 3) fail('série depuis hier');
 if (streak(logs, '2026-12-18') !== 0) fail('série cassée');
+
+// Choix de voix : française, haute qualité, hors ligne d'abord.
+const voices = [
+  { identifier: 'en-us-x-sfg-local', name: 'en', quality: 'Enhanced', language: 'en-US' },
+  { identifier: 'fr-FR-language', name: 'g', quality: 'Default', language: 'fr-FR' },
+  { identifier: 'fr-fr-x-frc-network', name: 'n', quality: 'Enhanced', language: 'fr-FR' },
+  { identifier: 'fr-fr-x-frd-local', name: 'l', quality: 'Enhanced', language: 'fr-FR' },
+  { identifier: 'fr-ca-x-cab-local', name: 'c', quality: 'Enhanced', language: 'fr-CA' },
+];
+const ranked = rankFrenchVoices(voices).map((v) => v.identifier).join(',');
+if (ranked !== 'fr-fr-x-frd-local,fr-fr-x-frc-network,fr-ca-x-cab-local,fr-FR-language') fail('voix ' + ranked);
+if (pickVoice(voices) !== 'fr-fr-x-frd-local') fail('meilleure voix');
+if (pickVoice(voices, 'fr-ca-x-cab-local') !== 'fr-ca-x-cab-local') fail('voix choisie');
+if (pickVoice(voices, 'disparue') !== 'fr-fr-x-frd-local') fail('voix disparue');
+if (pickVoice([{ identifier: 'x', name: 'x', quality: 'Default', language: 'fra-FRA' }]) !== 'x') fail('code langue sur 3 lettres');
 
 console.log('test-meditation OK');
