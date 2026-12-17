@@ -89,6 +89,14 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
   useEffect(() => stopLoop, []);
 
   const onPose = (e: PoseEvent) => {
+    try {
+      handlePose(e);
+    } catch (err: any) {
+      setCamError(err?.message ?? String(err));
+    }
+  };
+
+  const handlePose = (e: PoseEvent) => {
     const now = Date.now();
     meters.current.pose.tick(now);
     // Temps de traitement d'une image (conversion + détection) : l'essentiel du délai coup → écran.
@@ -122,6 +130,16 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
       let prev = Date.now();
       const start = prev;
       const loop = () => {
+        try {
+          frame();
+          raf.current = requestAnimationFrame(loop);
+        } catch (err: any) {
+          // Une erreur dans la boucle 3D ne doit pas fermer l'appli : on arrête la 3D et on l'affiche.
+          raf.current = null;
+          setGlError(err?.message ?? String(err));
+        }
+      };
+      const frame = () => {
         const now = Date.now();
         const dt = Math.min(0.1, (now - prev) / 1000);
         prev = now;
@@ -131,7 +149,6 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
         const cycle = ((now - start) / 1000) % 4;
         const want: FighterPose = now < fp.until ? 'hit' : cycle > 2.8 ? 'open' : 'guard';
         arena.frame((now - start) / 1000, dt, arms.current, want);
-        raf.current = requestAnimationFrame(loop);
       };
       raf.current = requestAnimationFrame(loop);
     } catch (err: any) {
