@@ -29,9 +29,20 @@ def nodes():
     return out
 
 
+def dismiss():
+    for _ in range(3):
+        ns = nodes()
+        w = [n for n in ns if re.match(r'^(Wait|Attendre|OK|Allow|Autoriser|While using the app)', n[0])]
+        if not w:
+            return
+        adb('shell', 'input', 'tap', str(w[0][1]), str(w[0][2]))
+        time.sleep(2)
+
+
 def tap(pat, scroll=6):
     rx = re.compile(pat, re.I)
     for i in range(scroll + 1):
+        dismiss()
         hits = [n for n in nodes() if rx.search(n[0])]
         if hits:
             adb('shell', 'input', 'tap', str(hits[0][1]), str(hits[0][2]))
@@ -56,7 +67,8 @@ if pkgs:
     PKG = pkgs[0].split(':', 1)[1].strip()
 adb('logcat', '-c')
 adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
-time.sleep(25)
+time.sleep(40)
+dismiss()
 shot('01-demarrage')
 tap(r'^Séances(\s|,|$)', scroll=0)
 time.sleep(2)
@@ -66,7 +78,10 @@ shot('02-sac')
 tap('Combat réel en 3D', scroll=8)
 for i in range(4):
     time.sleep(5)
+    if i == 1:
+        dismiss()
     shot(f'03-combat-{i}')
+    print('pid', i, adb('shell', 'pidof', PKG).strip(), flush=True)
 pid = adb('shell', 'pidof', PKG).strip()
 print('pid après ouverture :', pid or '(appli fermée)', flush=True)
 log = adb('logcat', '-d', '-v', 'threadtime')
