@@ -170,6 +170,19 @@ export default function SleepScreen() {
 
         <MascotBubble key={`${mood.mood}-${selected}`} mood={mood.mood} text={mood.text} size={84} style={styles.bubble} />
 
+        <Pressable
+          onPress={() => navigation.navigate('Meditation', { program: 'sommeil', at: Date.now() })}
+          accessibilityLabel="Méditation d'endormissement"
+          style={({ pressed }) => [styles.medLink, { opacity: pressed ? 0.85 : 1 }]}
+        >
+          <Text style={styles.medEmoji}>😴</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.medTitle}>Méditation d'endormissement</Text>
+            <Text style={styles.medSub}>Respiration 4-7-8 et relâchement guidé, à écouter au lit</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textDim} />
+        </Pressable>
+
         {access === 'no_permission' ? (
           <Card>
             <Text style={styles.title}>Autoriser le sommeil de la montre</Text>
@@ -520,4 +533,16 @@ const styles = StyleSheet.create({
   insightEmoji: { fontSize: 22 },
   delta: { fontSize: 18, fontWeight: '800', minWidth: 40, textAlign: 'right' },
   napRow: { color: colors.textMuted, paddingVertical: 3 },
+  medLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    padding: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  medEmoji: { fontSize: 24 },
+  medTitle: { color: colors.text, fontWeight: '800', fontSize: 14 },
+  medSub: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
 });
