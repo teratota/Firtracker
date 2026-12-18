@@ -25,6 +25,12 @@ export interface BodyPose {
   arms: Record<Arm, { upper: Dir; fore: Dir } | null>;
   /** Directions hanche → genou et genou → cheville. null = jambe hors champ. */
   legs: Record<Arm, { thigh: Dir; shin: Dir } | null>;
+  /** Main : poignet → milieu index/auriculaire (orientation du gant). */
+  hands: Record<Arm, Dir | null>;
+  /** Pied : talon → pointe. */
+  feet: Record<Arm, Dir | null>;
+  /** Tête (yeux, oreilles, nez) : yaw > 0 = tournée vers sa droite, pitch > 0 = baissée, roll > 0 = penchée à droite. */
+  head: { yaw: number; pitch: number; roll: number } | null;
   /** Rotation du buste autour de la verticale (rad, > 0 = épaule droite en avant). */
   yaw: number;
   /** Inclinaison latérale (rad, > 0 = penché vers sa droite). */
@@ -40,13 +46,18 @@ const J = {
   sh: { L: 11, R: 12 },
   el: { L: 13, R: 14 },
   wr: { L: 15, R: 16 },
+  ear: { L: 7, R: 8 },
+  pinky: { L: 17, R: 18 },
+  index: { L: 19, R: 20 },
   hip: { L: 23, R: 24 },
   knee: { L: 25, R: 26 },
   ank: { L: 27, R: 28 },
+  heel: { L: 29, R: 30 },
+  toe: { L: 31, R: 32 },
 } as const;
 
 /** Longueurs par défaut, en largeurs d'épaules. */
-const DEFAULT_LEN = { upper: 0.8, fore: 0.75, thigh: 1.25, shin: 1.2 };
+const DEFAULT_LEN = { upper: 0.8, fore: 0.75, thigh: 1.25, shin: 1.2, hand: 0.28, foot: 0.45 };
 type Seg = keyof typeof DEFAULT_LEN;
 
 /** Largeur d'épaules réelle supposée (m), pour convertir décalages et descente. */
@@ -99,6 +110,8 @@ export class BodyTracker {
 
     const arms = { L: null, R: null } as BodyPose['arms'];
     const legs = { L: null, R: null } as BodyPose['legs'];
+    const hands = { L: null, R: null } as BodyPose['hands'];
+    const feet = { L: null, R: null } as BodyPose['feet'];
     for (const a of ['L', 'R'] as Arm[]) {
       const sh = P(J.sh[a]);
       const el = P(J.el[a]);
@@ -109,6 +122,15 @@ export class BodyTracker {
           fore: this.dir(el, wr, s, `${a}fore`, DEFAULT_LEN.fore, 0.15),
         };
       }
+      const pk = P(J.pinky[a]);
+      const ix = P(J.index[a]);
+      if (seen(wr, pk, ix)) {
+        const tip = { x: (pk.x + ix.x) / 2, y: (pk.y + ix.y) / 2, z: (pk.z + ix.z) / 2, v: 1 };
+        hands[a] = this.dir(wr, tip, s, `${a}hand`, DEFAULT_LEN.hand, 0.1);
+      }
+      const hl = P(J.heel[a]);
+      const tp = P(J.toe[a]);
+      if (seen(hl, tp)) feet[a] = this.dir(hl, tp, s, `${a}foot`, DEFAULT_LEN.foot, 0.3);
       const hp = P(J.hip[a]);
       const kn = P(J.knee[a]);
       const an = P(J.ank[a]);
@@ -136,6 +158,21 @@ export class BodyTracker {
     const shift = clamp((-(cx - this.ref.x) / s) * SHOULDER_M, -0.5, 0.5);
     const drop = clamp(((ny - this.ref.nose) / s) * SHOULDER_M, 0, 0.45);
 
-    return { arms, legs, yaw, roll, shift, drop };
+    // Tête : nez par rapport au milieu des oreilles (image en miroir : sa droite est à droite de l'image).
+    let head: BodyPose['head'] = null;
+    const le = P(J.ear.L);
+    const re = P(J.ear.R);
+    if (seen(nose, le, re)) {
+      const ed = Math.max(Math.hypot(le.x - re.x, le.y - re.y), 0.25 * s);
+      const mx = (le.x + re.x) / 2;
+      const my = (le.y + re.y) / 2;
+      head = {
+        yaw: Math.asin(clamp((nose.x - mx) / (ed * 0.7), -1, 1)) * 0.8,
+        pitch: clamp(((nose.y - my) / ed - 0.2) * 1.2, -0.6, 0.6),
+        roll: clamp(Math.atan2(re.y - le.y, Math.abs(le.x - re.x)), -0.5, 0.5),
+      };
+    }
+
+    return { arms, legs, hands, feet, head, yaw, roll, shift, drop };
   }
 }
