@@ -2,12 +2,14 @@
  * Combat réel : scène 3D (three.js dans un GLView expo-gl).
  * Ring éclairé, adversaire = modèle humain rigué (CC0, voir maleBaseMesh.ts) posé par visée des os
  * (épaule → coude → poignet, hanche → genou → cheville), avec gants, short et chaussures, et tes
- * gants en vue à la première personne, pilotés par ton squelette.
+ * gants en vue à la première personne, ou ton avatar (même modèle) en vue à la troisième personne,
+ * pilotés par ton squelette.
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MALE_BASE_MESH_GLB_BASE64 } from './maleBaseMesh';
 import type { Arm, ArmState } from './strikes';
+import type { BodyPose, Dir } from './bodyPose';
 
 export type Quality = 'haute' | 'economie';
 export type FighterPose = 'guard' | 'open' | 'hit' | 'hook';
@@ -22,6 +24,10 @@ interface PoseDef {
   tilt: number;
   yaw: number;
   lean: number;
+  /** Inclinaison latérale du buste (avatar). */
+  roll?: number;
+  /** Jambes (avatar) : directions hanche → genou et genou → cheville, repère du combattant. */
+  legs?: Record<Arm, { thigh: THREE.Vector3; shin: THREE.Vector3 } | null>;
 }
 
 /** Positions des gants (g) et coudes (e) de l'adversaire, dans son repère (il regarde vers +z, sa gauche = +x). */
@@ -97,6 +103,7 @@ function makeMaterials() {
     white: mat(0xf2f2f2, 0.5),
     glove: mat(0xc81e2e, 0.28, 0.05),
     glovePlayer: mat(0x1f7ae0, 0.28, 0.05),
+    shortsPlayer: mat(0x111111, 0.35, 0.05),
     shoe: mat(0x202226, 0.4),
     tape: mat(0xeeeeee, 0.8),
   };
@@ -157,7 +164,15 @@ function aim(bone: THREE.Object3D, child: THREE.Object3D, target: THREE.Vector3)
   bone.updateMatrixWorld(true);
 }
 
-class Opponent {
+interface FighterLook {
+  glove: THREE.Material;
+  shorts: THREE.Material;
+  /** Balancement de garde automatique (adversaire) ; l'avatar suit uniquement tes mouvements. */
+  idle: boolean;
+}
+
+/** Un combattant : l'adversaire, ou ton avatar en vue à la troisième personne. */
+class Fighter {
   root = new THREE.Group();
   private model: THREE.Group;
   private bones: Record<string, THREE.Object3D> = {};
@@ -168,7 +183,18 @@ class Opponent {
   /** Pose courante (interpolée vers la pose voulue). */
   private cur: PoseDef = clonePose(POSES.guard);
 
-  constructor(model: THREE.Group, m: Mats, shadows: boolean) {
+  private look: FighterLook;
+  private curLegs: Record<Arm, { thigh: THREE.Vector3; shin: THREE.Vector3 }> = {
+    L: { thigh: V(0.05, -1, 0.25).normalize(), shin: V(0.02, -1, 0.05).normalize() },
+    R: { thigh: V(-0.05, -1, -0.1).normalize(), shin: V(-0.02, -1, -0.15).normalize() },
+  };
+  /** Abaissement (m) quand tu te baisses et que tes jambes sont hors champ. */
+  drop = 0;
+  /** Coup assisté en cours par bras : le poing file vers `target` (monde). */
+  private punches: Partial<Record<Arm, { t: number; target: THREE.Vector3 }>> = {};
+
+  constructor(model: THREE.Group, m: Mats, shadows: boolean, look: FighterLook) {
+    this.look = look;
     this.model = model;
     // Modèle : regarde vers +x à l'origine, 1,94 m centré → tourné vers la caméra (+z), pieds au sol, 1,80 m.
     model.rotation.y = -Math.PI / 2;
@@ -186,9 +212,9 @@ class Opponent {
       }
     });
     this.root.add(model);
-    this.gloves = { L: makeGlove(m.glove, m.white, 0.95), R: makeGlove(m.glove, m.white, 0.95) };
+    this.gloves = { L: makeGlove(look.glove, m.white, 0.95), R: makeGlove(look.glove, m.white, 0.95) };
     this.root.add(this.gloves.L, this.gloves.R);
-    const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.215, 0.3, 28, 1, true), m.shorts);
+    const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.215, 0.3, 28, 1, true), look.shorts);
     (sh.material as THREE.Material).side = THREE.DoubleSide;
     sh.scale.z = 0.78;
     const wb = new THREE.Mesh(new THREE.CylinderGeometry(0.192, 0.192, 0.05, 28, 1, true), m.white);
@@ -202,7 +228,7 @@ class Opponent {
     };
     this.root.add(this.shoes.L, this.shoes.R);
     for (const s of ['L', 'R'] as Arm[]) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.11, 0.26, 20, 1, true), m.shorts);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.11, 0.26, 20, 1, true), look.shorts);
       leg.name = 'shortLeg' + s;
       this.shorts.push(leg);
       this.root.add(leg);
@@ -213,20 +239,34 @@ class Opponent {
     return this.bones[n];
   }
 
+  /** Coup assisté : le poing part vers `target` (monde) puis revient. */
+  punch(s: Arm, target: THREE.Vector3) {
+    this.punches[s] = { t: 0, target };
+  }
+
   /** Avance la pose vers `want` (k = part du chemin) puis repose le squelette. */
-  update(want: PoseDef, k: number, time: number) {
+  update(want: PoseDef, k: number, time: number, dt = 0) {
     const c = this.cur;
     for (const key of ['lg', 'rg', 'le', 're'] as const) c[key].lerp(want[key], k);
     c.tilt += (want.tilt - c.tilt) * k;
     c.yaw += (want.yaw - c.yaw) * k;
     c.lean += (want.lean - c.lean) * k;
+    c.roll = (c.roll ?? 0) + ((want.roll ?? 0) - (c.roll ?? 0)) * k;
+    for (const s of ['L', 'R'] as Arm[]) {
+      const w = want.legs?.[s];
+      if (w) {
+        this.curLegs[s].thigh.lerp(w.thigh, k).normalize();
+        this.curLegs[s].shin.lerp(w.shin, k).normalize();
+      }
+    }
 
     for (const [b, q] of this.rest) b.quaternion.copy(q);
     const B = (n: string) => this.bone(n);
-    // Respiration / balancement de garde.
-    const sway = Math.sin(time * 2.2) * 0.04;
-    this.root.position.x = Math.sin(time * 1.1) * 0.06;
+    // Respiration / balancement de garde (adversaire seulement).
+    const sway = this.look.idle ? Math.sin(time * 2.2) * 0.04 : 0;
+    if (this.look.idle) this.root.position.x = Math.sin(time * 1.1) * 0.06;
     B('spine001').rotateY(c.yaw * 0.6 + sway);
+    B('spine002').rotateZ(-(c.roll ?? 0));
     B('spine003').rotateY(c.yaw * 0.4);
     B('spine002').rotateX(c.lean);
     B('spine004').rotateX(-c.tilt * 0.5);
@@ -234,6 +274,17 @@ class Opponent {
     B('spine005').rotateZ(c.tilt * 0.4);
     this.root.updateMatrixWorld(true);
 
+    // Coup assisté : le corps avance un peu (pas + rotation) pour que le poing arrive au visage.
+    let lunge = 0;
+    for (const s of ['L', 'R'] as Arm[]) {
+      const p = this.punches[s];
+      if (p) {
+        const q = (p.t + dt) / 0.26;
+        lunge = Math.max(lunge, q < 0.35 ? Math.sin(((q / 0.35) * Math.PI) / 2) : Math.max(0, 1 - ((q - 0.35) / 0.65) ** 2));
+      }
+    }
+    this.model.position.z = lunge * 0.14;
+    this.root.updateMatrixWorld(true);
     const W = (v: THREE.Vector3) => this.root.localToWorld(v.clone());
     const L = (o: THREE.Object3D) => this.root.worldToLocal(o.getWorldPosition(new THREE.Vector3()));
     for (const [s, ge, gg] of [['L', 'le', 'lg'], ['R', 're', 'rg']] as const) {
@@ -242,14 +293,39 @@ class Opponent {
       const hd = B('hand' + s);
       const sh = L(ua);
       const ref = SHOULDER_REF[s];
-      aim(ua, fa, W(sh.clone().add(c[ge].clone().sub(ref))));
-      aim(fa, hd, W(sh.clone().add(c[gg].clone().sub(ref))));
+      let elbow = W(sh.clone().add(c[ge].clone().sub(ref)));
+      let wrist = W(sh.clone().add(c[gg].clone().sub(ref)));
+      const p = this.punches[s];
+      if (p) {
+        p.t += dt;
+        const q = p.t / 0.26;
+        if (q >= 1) delete this.punches[s];
+        else {
+          // Aller en 35 % du temps, puis retour : bras tendu, coude sur la ligne épaule → poing.
+          const env = q < 0.35 ? Math.sin(((q / 0.35) * Math.PI) / 2) : 1 - ((q - 0.35) / 0.65) ** 2;
+          const shW = W(sh);
+          wrist = wrist.lerp(p.target, env);
+          elbow = elbow.lerp(shW.lerp(p.target, 0.5).add(V(0, -0.04, 0)), env);
+        }
+      }
+      aim(ua, fa, elbow);
+      aim(fa, hd, wrist);
     }
-    const bob = Math.sin(time * 4.4) * 0.015;
-    const legs = { L: { k: V(0.15, 0.5 + bob, 0.16), a: V(0.17, 0.08, 0.2) }, R: { k: V(-0.15, 0.5 + bob, -0.06), a: V(-0.18, 0.08, -0.18) } };
-    for (const s of ['L', 'R'] as Arm[]) {
-      aim(B('thigh' + s), B('shin' + s), W(legs[s].k));
-      aim(B('shin' + s), B('foot' + s), W(legs[s].a));
+    if (want.legs) {
+      // Avatar : jambes d'après tes hanches/genoux/chevilles (ou position de garde si hors champ).
+      for (const s of ['L', 'R'] as Arm[]) {
+        const hip = L(B('thigh' + s));
+        const knee = hip.clone().addScaledVector(this.curLegs[s].thigh, 0.45);
+        aim(B('thigh' + s), B('shin' + s), W(knee));
+        aim(B('shin' + s), B('foot' + s), W(knee.addScaledVector(this.curLegs[s].shin, 0.43)));
+      }
+    } else {
+      const bob = Math.sin(time * 4.4) * 0.015;
+      const legs = { L: { k: V(0.15, 0.5 + bob, 0.16), a: V(0.17, 0.08, 0.2) }, R: { k: V(-0.15, 0.5 + bob, -0.06), a: V(-0.18, 0.08, -0.18) } };
+      for (const s of ['L', 'R'] as Arm[]) {
+        aim(B('thigh' + s), B('shin' + s), W(legs[s].k));
+        aim(B('shin' + s), B('foot' + s), W(legs[s].a));
+      }
     }
     this.root.updateMatrixWorld(true);
 
@@ -272,6 +348,11 @@ class Opponent {
     this.shorts[1].position.set(hip.x, hip.y + 0.14, hip.z);
   }
 
+  /** Position monde d'un gant. */
+  gloveWorld(s: Arm) {
+    return this.gloves[s].getWorldPosition(new THREE.Vector3());
+  }
+
   /** Position monde de la tête (pour la cible). */
   headWorld() {
     return this.bone('spine005').getWorldPosition(new THREE.Vector3()).add(V(0, 0.1, 0));
@@ -280,6 +361,27 @@ class Opponent {
 
 function clonePose(p: PoseDef): PoseDef {
   return { lg: p.lg.clone(), rg: p.rg.clone(), le: p.le.clone(), re: p.re.clone(), tilt: p.tilt, yaw: p.yaw, lean: p.lean };
+}
+
+/** Pose de l'avatar d'après ton corps (null = rien de visible : garde). */
+function avatarPose(body: BodyPose | null): PoseDef {
+  const base = clonePose(POSES.guard);
+  base.yaw = 0;
+  if (!body) return base;
+  const v = (d: Dir) => V(d.x, d.y, d.z);
+  for (const [s, ge, gg] of [['L', 'le', 'lg'], ['R', 're', 'rg']] as const) {
+    const a = body.arms[s];
+    if (!a) continue;
+    base[ge] = SHOULDER_REF[s].clone().addScaledVector(v(a.upper), 0.29);
+    base[gg] = base[ge].clone().addScaledVector(v(a.fore), 0.27);
+  }
+  base.yaw = body.yaw;
+  base.roll = body.roll;
+  base.legs = {
+    L: body.legs.L ? { thigh: v(body.legs.L.thigh), shin: v(body.legs.L.shin) } : null,
+    R: body.legs.R ? { thigh: v(body.legs.R.thigh), shin: v(body.legs.R.shin) } : null,
+  };
+  return base;
 }
 
 /* ------------------------------ Tes gants (première personne) ------------------------------ */
@@ -375,9 +477,16 @@ function clamp(v: number, a: number, b: number) {
 
 /* ------------------------------ Scène ------------------------------ */
 
+export type View = 'troisieme' | 'premiere';
+
 export interface Arena {
-  /** Une image : `time` en secondes, `arms` = tes bras, `pose` = pose voulue de l'adversaire. */
-  frame(time: number, dt: number, arms: Record<Arm, ArmState>, pose: FighterPose): void;
+  /**
+   * Une image : `time` en secondes, `arms` = tes bras (gants en 1re personne), `body` = ton corps
+   * (avatar en 3e personne), `pose` = pose voulue de l'adversaire. Renvoie le nombre de gants qui
+   * touchent la tête de l'adversaire à cette image.
+   */
+  frame(time: number, dt: number, arms: Record<Arm, ArmState>, pose: FighterPose, body?: BodyPose | null): number;
+  setView(view: View): void;
   /** Un coup reconnu : le gant part jusqu'à la tête de l'adversaire (crochet/uppercut : un peu décalé). */
   punch(arm: Arm, kind: string): void;
   dispose(): void;
@@ -386,8 +495,9 @@ export interface Arena {
 /** Contexte WebGL d'expo-gl (WebGL2 + endFrameEXP). */
 type ExpoGL = WebGL2RenderingContext & { endFrameEXP(): void; drawingBufferWidth: number; drawingBufferHeight: number };
 
-export async function createArena(gl: ExpoGL, quality: Quality): Promise<Arena> {
+export async function createArena(gl: ExpoGL, quality: Quality, initialView: View = 'troisieme'): Promise<Arena> {
   const model = await loadModel();
+  const avatarModel = await loadModel();
   const w = gl.drawingBufferWidth;
   const h = gl.drawingBufferHeight;
   const high = quality === 'haute';
@@ -486,9 +596,15 @@ export async function createArena(gl: ExpoGL, quality: Quality): Promise<Arena> 
     scene.add(d);
   }
 
-  const opp = new Opponent(model, m, high);
+  const opp = new Fighter(model, m, high, { glove: m.glove, shorts: m.shorts, idle: true });
   opp.root.position.z = dist;
   scene.add(opp.root);
+  // Ton avatar (3e personne) : face à l'adversaire, à portée de bras.
+  const avatarZ = dist + 0.62;
+  const me = new Fighter(avatarModel, m, high, { glove: m.glovePlayer, shorts: m.shortsPlayer, idle: false });
+  me.root.rotation.y = Math.PI;
+  me.root.position.z = avatarZ;
+  scene.add(me.root);
   const player = new PlayerArms(m);
   cam.add(player.group);
   // Éclair d'impact sur la tête de l'adversaire.
@@ -499,32 +615,81 @@ export async function createArena(gl: ExpoGL, quality: Quality): Promise<Arena> 
   scene.add(flash);
   let flashT = 1;
   let shake = 0;
+  let hitUntil = 0;
+  const lastContact: Record<Arm, number> = { L: -9, R: -9 };
+
+  let view: View = initialView;
+  const camBase = V(0, 1.62, 0.4);
+  const setView = (v: View) => {
+    view = v;
+    player.group.visible = v === 'premiere';
+    me.root.visible = v === 'troisieme';
+    if (v === 'premiere') {
+      camBase.set(0, 1.62, 0.4);
+      cam.position.copy(camBase);
+      cam.lookAt(0, 1.15, dist);
+    } else {
+      // Derrière toi, un peu au-dessus et à droite : on voit ton avatar et l'adversaire en entier.
+      camBase.set(1.0, 2.3, avatarZ + 2.3);
+      cam.position.copy(camBase);
+      cam.lookAt(-0.1, 1.25, (dist + avatarZ) / 2 - 0.15);
+    }
+  };
+  setView(view);
 
   return {
-    frame(time, dt, arms, pose) {
-      // Lissage indépendant de la cadence : ~60 % du chemin en 1/30 s pour les gants, plus doux pour l'adversaire.
+    frame(time, dt, arms, pose, body) {
+      // Lissage indépendant de la cadence : ~60 % du chemin en 1/30 s pour toi, plus doux pour l'adversaire.
       const kPlayer = 1 - Math.pow(0.4, dt * 30);
-      const kOpp = 1 - Math.pow(pose === 'hit' ? 0.5 : 0.8, dt * 30);
-      opp.update(POSES[pose], kOpp, time);
-      if (player.update(arms, kPlayer, dt).length) {
+      const want: FighterPose = time < hitUntil ? 'hit' : pose;
+      const kOpp = 1 - Math.pow(want === 'hit' ? 0.5 : 0.8, dt * 30);
+      opp.update(POSES[want], kOpp, time, dt);
+      let contacts = 0;
+      if (view === 'premiere') {
+        contacts = player.update(arms, kPlayer, dt).length;
+      } else {
+        // Baissé sans jambes visibles : l'avatar descend en entier.
+        const legsSeen = !!body && (body.legs.L || body.legs.R);
+        const drop = body && !legsSeen ? body.drop : 0;
+        me.root.position.y += (-drop - me.root.position.y) * kPlayer;
+        me.root.position.x += (-(body?.shift ?? 0) - me.root.position.x) * kPlayer;
+        me.update(avatarPose(body ?? null), kPlayer, time, dt);
+        const head = opp.headWorld();
+        for (const s of ['L', 'R'] as Arm[]) {
+          if (time - lastContact[s] < 0.35) continue;
+          if (me.gloveWorld(s).distanceTo(head) < 0.25) {
+            lastContact[s] = time;
+            contacts++;
+          }
+        }
+      }
+      if (contacts) {
         flash.position.copy(opp.headWorld());
         flashT = 0;
         shake = 0.025;
+        hitUntil = time + 0.35;
       }
       flashT = Math.min(1, flashT + dt / 0.2);
       (flash.material as THREE.MeshBasicMaterial).opacity = 0.85 * (1 - flashT);
       flash.scale.setScalar(1 + flashT * 1.8);
       flash.visible = flashT < 1;
-      cam.position.x = (Math.random() - 0.5) * shake;
+      cam.position.x = camBase.x + (Math.random() - 0.5) * shake;
       shake *= Math.pow(0.02, dt);
       renderer.render(scene, cam);
       gl.endFrameEXP();
+      return contacts;
     },
+    setView,
     punch(arm, kind) {
       const head = opp.headWorld();
       const side = arm === 'L' ? -1 : 1;
       if (kind.startsWith('crochet')) head.add(V(side * 0.1, 0, 0));
       else if (kind.startsWith('uppercut')) head.add(V(0, -0.12, 0));
+      if (view === 'troisieme') {
+        // Le poing de l'avatar file jusqu'au visage (un peu devant, pour que le contact soit net).
+        me.punch(arm, head.add(V(0, 0, 0.06)));
+        return;
+      }
       // Le gant part sur la ligne de visée de la tête, bras tendu (~1,2 m) : à l'écran il couvre le visage
       // sans devenir minuscule ni étirer l'avant-bras jusqu'à l'adversaire.
       cam.updateMatrixWorld();

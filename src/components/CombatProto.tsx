@@ -9,7 +9,9 @@ import Svg from 'react-native-svg';
 import { fitRect, liveAvailable, PoseCamera } from '../../modules/pose-analysis';
 import type { PoseEvent } from '../../modules/pose-analysis';
 import { createArena } from '../fight/arena3d';
-import type { Arena, FighterPose, Quality } from '../fight/arena3d';
+import type { Arena, FighterPose, Quality, View as CamView } from '../fight/arena3d';
+import { BodyTracker } from '../fight/bodyPose';
+import type { BodyPose } from '../fight/bodyPose';
 import { DEFENSE_LABELS, RateMeter, STRIKE_LABELS, StrikeDetector } from '../fight/strikes';
 import type { Arm, ArmState, DefenseState, Sensitivity, Stance, StrikeKind } from '../fight/strikes';
 import { PoseSkeleton } from './PoseSkeleton';
@@ -42,6 +44,12 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
   const [glError, setGlError] = useState<string | null>(null);
   const [quality, setQuality] = useState<Quality>('haute');
   const [sensitivity, setSensitivity] = useState<Sensitivity>('normale');
+  const [view, setView] = useState<CamView>('troisieme');
+  const viewRef = useRef<CamView>('troisieme');
+  const [touches, setTouches] = useState(0);
+  const touchCount = useRef(0);
+  const bodyTracker = useRef(new BodyTracker());
+  const body = useRef<BodyPose | null>(null);
   // Les mesures et le dernier coup sont rafraîchis 4 fois par seconde pour ne pas surcharger React.
   const [hud, setHud] = useState({ fps3d: 0, fpsPose: 0, proc: 0, defense: 'absent' as DefenseState });
   const [last, setLast] = useState<{ kind: StrikeKind; at: number } | null>(null);
@@ -50,7 +58,6 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
 
   const detector = useRef(new StrikeDetector(stance));
   const arms = useRef<Record<Arm, ArmState>>({ L: HIDDEN, R: HIDDEN });
-  const fighterPose = useRef<{ pose: FighterPose; until: number }>({ pose: 'guard', until: 0 });
   const meters = useRef({ r3d: new RateMeter(), pose: new RateMeter() });
   const stats = useRef({ proc: 0, defense: 'absent' as DefenseState });
   const arenaRef = useRef<Arena | null>(null);
@@ -62,10 +69,18 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
   useEffect(() => {
     detector.current.setSensitivity(sensitivity);
   }, [sensitivity]);
+  useEffect(() => {
+    viewRef.current = view;
+    arenaRef.current?.setView(view);
+  }, [view]);
 
   useEffect(() => {
     if (!visible) return;
     detector.current.reset();
+    bodyTracker.current.reset();
+    body.current = null;
+    touchCount.current = 0;
+    setTouches(0);
     setCounts({});
     setLast(null);
     if (liveAvailable) ImagePicker.requestCameraPermissionsAsync().then((p) => setGranted(p.granted));
@@ -76,6 +91,7 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
         proc: Math.round(stats.current.proc),
         defense: stats.current.defense,
       });
+      setTouches(touchCount.current);
     }, 250);
     return () => clearInterval(id);
   }, [visible]);
@@ -107,6 +123,7 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
     stats.current.proc = stats.current.proc * 0.8 + (e.proc ?? 0) * 0.2;
     const r = detector.current.push(e.t, e.points);
     arms.current = r.arms;
+    body.current = bodyTracker.current.push(e.points);
     stats.current.defense = r.defense;
     if (r.strikes.length) {
       const s = r.strikes[r.strikes.length - 1];
@@ -118,7 +135,6 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
       });
       // Ton gant part jusqu'à l'adversaire ; il encaisse au moment du contact.
       for (const x of r.strikes) arenaRef.current?.punch(x.arm, x.kind);
-      fighterPose.current = { pose: 'hit', until: now + 360 };
       Vibration.vibrate(25);
     }
     setPose(e);
@@ -131,7 +147,7 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
       raf.current = null;
       arenaRef.current?.dispose();
       setGlError(null);
-      const arena = await createArena(gl, quality);
+      const arena = await createArena(gl, quality, viewRef.current);
       arenaRef.current = arena;
       let prev = Date.now();
       const start = prev;
@@ -150,11 +166,11 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
         const dt = Math.min(0.1, (now - prev) / 1000);
         prev = now;
         meters.current.r3d.tick(now);
-        const fp = fighterPose.current;
-        // Adversaire : garde, et toutes les 4 s il ouvre sa garde 1,2 s (cible) ; touché = recul de tête.
+        // Adversaire : garde, et toutes les 4 s il ouvre sa garde 1,2 s (cible).
         const cycle = ((now - start) / 1000) % 4;
-        const want: FighterPose = now < fp.until ? 'hit' : cycle > 2.8 ? 'open' : 'guard';
-        arena.frame((now - start) / 1000, dt, arms.current, want);
+        const want: FighterPose = cycle > 2.8 ? 'open' : 'guard';
+        // L'adversaire encaisse (recul de tête) quand un de tes gants touche sa tête.
+        touchCount.current += arena.frame((now - start) / 1000, dt, arms.current, want, body.current);
       };
       raf.current = requestAnimationFrame(loop);
     } catch (err: any) {
@@ -188,6 +204,7 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
             <Text style={styles.stat}>Détection : {hud.fpsPose} img/s</Text>
             <Text style={styles.stat}>Traitement : {hud.proc} ms par image</Text>
             <Text style={styles.stat}>Défense : {DEFENSE_LABELS[hud.defense]}</Text>
+            <Text style={styles.stat}>Touchés : {touches}</Text>
           </View>
 
           {lastFresh ? (
@@ -218,8 +235,13 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
           <Text style={styles.counts}>
             {total
               ? (Object.keys(counts) as StrikeKind[]).map((k) => `${STRIKE_LABELS[k]} ${counts[k]}`).join(' · ')
-              : 'Envoie des jabs, directs, crochets et uppercuts : chaque coup reconnu fait reculer la tête de l\u2019adversaire.'}
+              : 'Envoie des jabs, directs, crochets et uppercuts : ton avatar reprend tes mouvements et chaque coup reconnu part vers la tête de l\u2019adversaire.'}
           </Text>
+          <View style={styles.row}>
+            <Text style={styles.label}>Vue</Text>
+            <Chip label="3e personne" selected={view === 'troisieme'} onPress={() => setView('troisieme')} />
+            <Chip label="1re personne" selected={view === 'premiere'} onPress={() => setView('premiere')} />
+          </View>
           <View style={styles.row}>
             <Text style={styles.label}>Qualité 3D</Text>
             <Chip label="Haute" selected={quality === 'haute'} onPress={() => setQuality('haute')} />
