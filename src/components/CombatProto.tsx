@@ -45,6 +45,8 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
   const [quality, setQuality] = useState<Quality>('haute');
   const [sensitivity, setSensitivity] = useState<Sensitivity>('normale');
   const [view, setView] = useState<CamView>('troisieme');
+  // Détection précise : modèle ML Kit plus fin (mêmes 33 points, mieux placés) mais moins d'images par seconde.
+  const [precise, setPrecise] = useState(false);
   const viewRef = useRef<CamView>('troisieme');
   const [touches, setTouches] = useState(0);
   const touchCount = useRef(0);
@@ -221,7 +223,7 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
 
           <View style={styles.mini}>
             {visible && granted && liveAvailable ? (
-              <PoseCamera facing="front" fast style={StyleSheet.absoluteFill} onPose={onPose} onError={setCamError} />
+              <PoseCamera key={precise ? 'precis' : 'rapide'} facing="front" fast={!precise} style={StyleSheet.absoluteFill} onPose={onPose} onError={setCamError} />
             ) : null}
             {seen ? (
               <Svg width={MINI_W} height={MINI_H} style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -241,6 +243,11 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
             <Text style={styles.label}>Vue</Text>
             <Chip label="3e personne" selected={view === 'troisieme'} onPress={() => setView('troisieme')} />
             <Chip label="1re personne" selected={view === 'premiere'} onPress={() => setView('premiere')} />
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.label}>Détection</Text>
+            <Chip label="Rapide" selected={!precise} onPress={() => setPrecise(false)} />
+            <Chip label="Précise" selected={precise} onPress={() => setPrecise(true)} />
           </View>
           <View style={styles.row}>
             <Text style={styles.label}>Qualité 3D</Text>
