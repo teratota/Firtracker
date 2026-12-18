@@ -291,6 +291,9 @@ class PlayerArms {
   private tapes: Record<Arm, THREE.Mesh>;
   private wrist: Record<Arm, THREE.Vector3> = { L: V(-0.24, -0.38, -0.72), R: V(0.24, -0.38, -0.72) };
   private elbow: Record<Arm, THREE.Vector3> = { L: V(-0.42, -0.72, -0.45), R: V(0.42, -0.72, -0.45) };
+  /** Coup en cours par bras : temps écoulé (s) et cible (repère caméra). */
+  private punches: Partial<Record<Arm, { t: number; target: THREE.Vector3 }>> = {};
+  static PUNCH_S = 0.24;
 
   constructor(m: Mats) {
     this.gloves = { L: makeGlove(m.glovePlayer, m.white, 0.8), R: makeGlove(m.glovePlayer, m.white, 0.8) };
@@ -305,7 +308,14 @@ class PlayerArms {
    * Place les gants d'après tes bras (repère normalisé du détecteur). Image en miroir : ton bras
    * gauche est à gauche de l'écran, comme ton gant gauche.
    */
-  update(arms: Record<Arm, ArmState>, k: number) {
+  /** Lance le gant `s` jusqu'à `target` (repère caméra) : aller rapide, retour plus doux. */
+  punch(s: Arm, target: THREE.Vector3) {
+    this.punches[s] = { t: 0, target };
+  }
+
+  /** Place les gants ; renvoie les bras dont le gant touche l'adversaire à cette image. */
+  update(arms: Record<Arm, ArmState>, k: number, dt = 0): Arm[] {
+    const contacts: Arm[] = [];
     for (const s of ['L', 'R'] as Arm[]) {
       const a = arms[s];
       const side = s === 'L' ? -1 : 1;
@@ -323,8 +333,23 @@ class PlayerArms {
       }
       this.wrist[s].lerp(wt, k);
       this.elbow[s].lerp(et, k);
-      const w = this.wrist[s];
-      const e = this.elbow[s];
+      let w = this.wrist[s];
+      let e = this.elbow[s];
+      const p = this.punches[s];
+      if (p) {
+        const before = p.t / PlayerArms.PUNCH_S;
+        p.t += dt;
+        const q = p.t / PlayerArms.PUNCH_S;
+        if (q >= 1) delete this.punches[s];
+        else {
+          if (before < 0.35 && q >= 0.35) contacts.push(s);
+          // Aller en 35 % du temps, puis retour en garde.
+          const env = q < 0.35 ? Math.sin((q / 0.35) * Math.PI / 2) : 1 - ((q - 0.35) / 0.65) ** 2;
+          w = w.clone().lerp(p.target, env);
+          // Bras tendu : l'avant-bras part de l'épaule (hors champ, sous la caméra) jusqu'au poing.
+          e = e.clone().lerp(V(s === 'L' ? -0.22 : 0.22, -0.42, 0.1), env);
+        }
+      }
       const d = w.clone().sub(e);
       const len = d.length();
       const f = this.forearms[s];
@@ -335,6 +360,7 @@ class PlayerArms {
       this.tapes[s].quaternion.copy(f.quaternion);
       placeGlove(this.gloves[s], w, d);
     }
+    return contacts;
   }
 
   /** Position monde d'un gant (pour savoir s'il atteint la tête de l'adversaire). */
@@ -352,6 +378,8 @@ function clamp(v: number, a: number, b: number) {
 export interface Arena {
   /** Une image : `time` en secondes, `arms` = tes bras, `pose` = pose voulue de l'adversaire. */
   frame(time: number, dt: number, arms: Record<Arm, ArmState>, pose: FighterPose): void;
+  /** Un coup reconnu : le gant part jusqu'à la tête de l'adversaire (crochet/uppercut : un peu décalé). */
+  punch(arm: Arm, kind: string): void;
   dispose(): void;
 }
 
@@ -463,6 +491,14 @@ export async function createArena(gl: ExpoGL, quality: Quality): Promise<Arena> 
   scene.add(opp.root);
   const player = new PlayerArms(m);
   cam.add(player.group);
+  // Éclair d'impact sur la tête de l'adversaire.
+  const flash = new THREE.Mesh(
+    new THREE.SphereGeometry(0.12, 16, 12),
+    new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0, depthWrite: false }),
+  );
+  scene.add(flash);
+  let flashT = 1;
+  let shake = 0;
 
   return {
     frame(time, dt, arms, pose) {
@@ -470,9 +506,30 @@ export async function createArena(gl: ExpoGL, quality: Quality): Promise<Arena> 
       const kPlayer = 1 - Math.pow(0.4, dt * 30);
       const kOpp = 1 - Math.pow(pose === 'hit' ? 0.5 : 0.8, dt * 30);
       opp.update(POSES[pose], kOpp, time);
-      player.update(arms, kPlayer);
+      if (player.update(arms, kPlayer, dt).length) {
+        flash.position.copy(opp.headWorld());
+        flashT = 0;
+        shake = 0.025;
+      }
+      flashT = Math.min(1, flashT + dt / 0.2);
+      (flash.material as THREE.MeshBasicMaterial).opacity = 0.85 * (1 - flashT);
+      flash.scale.setScalar(1 + flashT * 1.8);
+      flash.visible = flashT < 1;
+      cam.position.x = (Math.random() - 0.5) * shake;
+      shake *= Math.pow(0.02, dt);
       renderer.render(scene, cam);
       gl.endFrameEXP();
+    },
+    punch(arm, kind) {
+      const head = opp.headWorld();
+      const side = arm === 'L' ? -1 : 1;
+      if (kind.startsWith('crochet')) head.add(V(side * 0.1, 0, 0));
+      else if (kind.startsWith('uppercut')) head.add(V(0, -0.12, 0));
+      // Le gant part sur la ligne de visée de la tête, bras tendu (~1,2 m) : à l'écran il couvre le visage
+      // sans devenir minuscule ni étirer l'avant-bras jusqu'à l'adversaire.
+      cam.updateMatrixWorld();
+      const local = cam.worldToLocal(head);
+      player.punch(arm, local.setLength(Math.min(1.2, local.length())));
     },
     dispose() {
       renderer.dispose();

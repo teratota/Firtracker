@@ -11,7 +11,7 @@ import type { PoseEvent } from '../../modules/pose-analysis';
 import { createArena } from '../fight/arena3d';
 import type { Arena, FighterPose, Quality } from '../fight/arena3d';
 import { DEFENSE_LABELS, RateMeter, STRIKE_LABELS, StrikeDetector } from '../fight/strikes';
-import type { Arm, ArmState, DefenseState, Stance, StrikeKind } from '../fight/strikes';
+import type { Arm, ArmState, DefenseState, Sensitivity, Stance, StrikeKind } from '../fight/strikes';
 import { PoseSkeleton } from './PoseSkeleton';
 import { Chip } from './ui';
 import { colors, radius, spacing } from '../theme';
@@ -41,6 +41,7 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
   const [camError, setCamError] = useState<string | null>(null);
   const [glError, setGlError] = useState<string | null>(null);
   const [quality, setQuality] = useState<Quality>('haute');
+  const [sensitivity, setSensitivity] = useState<Sensitivity>('normale');
   // Les mesures et le dernier coup sont rafraîchis 4 fois par seconde pour ne pas surcharger React.
   const [hud, setHud] = useState({ fps3d: 0, fpsPose: 0, proc: 0, defense: 'absent' as DefenseState });
   const [last, setLast] = useState<{ kind: StrikeKind; at: number } | null>(null);
@@ -58,6 +59,9 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
   useEffect(() => {
     detector.current.stance = stance;
   }, [stance]);
+  useEffect(() => {
+    detector.current.setSensitivity(sensitivity);
+  }, [sensitivity]);
 
   useEffect(() => {
     if (!visible) return;
@@ -112,7 +116,9 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
         for (const x of r.strikes) n[x.kind] = (n[x.kind] ?? 0) + 1;
         return n;
       });
-      fighterPose.current = { pose: 'hit', until: now + 280 };
+      // Ton gant part jusqu'à l'adversaire ; il encaisse au moment du contact.
+      for (const x of r.strikes) arenaRef.current?.punch(x.arm, x.kind);
+      fighterPose.current = { pose: 'hit', until: now + 360 };
       Vibration.vibrate(25);
     }
     setPose(e);
@@ -218,6 +224,12 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
             <Text style={styles.label}>Qualité 3D</Text>
             <Chip label="Haute" selected={quality === 'haute'} onPress={() => setQuality('haute')} />
             <Chip label="Économie" selected={quality === 'economie'} onPress={() => setQuality('economie')} />
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.label}>Sensibilité</Text>
+            <Chip label="Basse" selected={sensitivity === 'basse'} onPress={() => setSensitivity('basse')} />
+            <Chip label="Normale" selected={sensitivity === 'normale'} onPress={() => setSensitivity('normale')} />
+            <Chip label="Haute" selected={sensitivity === 'haute'} onPress={() => setSensitivity('haute')} />
           </View>
         </View>
       </SafeAreaView>

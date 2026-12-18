@@ -163,8 +163,55 @@ function expectOne(name: string, strikes: StrikeEvent[], kind: string) {
 }
 
 // Classement direct.
-if (classify({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -1 }, { x: 1, y: 0 }, true, 1.2) !== 'jab') fail('classify jab');
-if (classify({ x: 0, y: 0, z: 0 }, { x: 0.1, y: 0, z: -0.1 }, { x: 1, y: 0 }, true, 1.2) !== null) fail('classify court');
+const S = (x: number, y: number, z: number, ex = NaN, ey = NaN, reach = 1) => ({ x, y, z, ex, ey, reach, t: 0 });
+if (classify(S(0, 0, 0), S(0, 0, -1), { x: 1, y: 0 }, true) !== 'jab') fail('classify jab');
+if (classify(S(0, 0, 0), S(0.1, 0, -0.1), { x: 1, y: 0 }, true) !== null) fail('classify court');
+// Coup droit vu de face : le poignet bouge peu, le coude remonte → reconnu.
+if (classify(S(0, 0, 0, -0.3, 1.1), S(0.1, -0.1, -0.1, -0.1, 0.45), { x: 1, y: 0 }, true) !== 'jab') fail('classify coude');
+
+// Coup droit de face sans profondeur fiable : poignet quasi fixe, coude qui se lève vite.
+{
+  const det = new StrikeDetector();
+  let t = 0;
+  for (let k = 0; k < 10; k++) { det.push(t, frame()); t += 33; }
+  const strikes: StrikeEvent[] = [];
+  const steps = 5;
+  for (let k = 0; k <= steps; k++) {
+    const q = k / steps;
+    strikes.push(...det.push(t, frame({
+      [P.lWrist]: [175 + 10 * q, 150 - 10 * q, -50],
+      [P.lElbow]: [140 + 25 * q, 260 - 70 * q, -20],
+    })).strikes);
+    t += 33;
+  }
+  for (let k = 0; k < 6; k++) { strikes.push(...det.push(t, frame({ [P.lWrist]: [185, 140, -50], [P.lElbow]: [165, 190, -20] })).strikes); t += 33; }
+  expectOne('coup droit 2D', strikes, 'jab');
+}
+
+// Retour en garde après un coup : pas compté comme un second coup.
+{
+  const det = new StrikeDetector();
+  let t = 0;
+  for (let k = 0; k < 10; k++) { det.push(t, frame()); t += 33; }
+  const a = play(det, t, P.lWrist, [175, 150, -50], [190, 145, -250], 150);
+  const b = play(det, a.t + 100, P.lWrist, [190, 145, -250], [175, 150, -50], 200);
+  expectOne('aller-retour', [...a.strikes, ...b.strikes], 'jab');
+}
+
+// Sensibilité haute : un coup plus court est reconnu ; basse : ignoré.
+{
+  const run = (lvl: 'basse' | 'haute') => {
+    const det = new StrikeDetector();
+    det.setSensitivity(lvl);
+    let t = 0;
+    for (let k = 0; k < 10; k++) { det.push(t, frame()); t += 33; }
+    const r = play(det, t, P.lWrist, [175, 150, -50], [182, 146, -95], 120).strikes.length;
+    det.setSensitivity('normale');
+    return r;
+  };
+  if (run('haute') !== 1) fail('sensibilité haute');
+  if (run('basse') !== 0) fail('sensibilité basse');
+}
 
 // Cadence.
 {
