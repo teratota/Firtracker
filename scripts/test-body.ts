@@ -76,6 +76,16 @@ function pts(over: Record<number, [number, number, number]> = {}, shift: [number
   if (!(b.yaw > 0.2)) fail('rotation : ' + b.yaw);
 }
 
+// Tête tournée vers sa droite (nez vers la droite de l'image), mains et pieds orientés.
+{
+  const b = new BodyTracker().push(
+    pts({ 0: [214, 150, -40], 7: [180, 145, 0], 8: [220, 145, 0], 17: [140, 380, 0], 19: [140, 385, 0], 29: [165, 650, 10], 31: [165, 655, -40] }),
+  )!;
+  if (!(b.head && b.head.yaw > 0.3)) fail('tête : ' + JSON.stringify(b.head));
+  if (!(b.hands.L && b.hands.L.y < -0.5)) fail('main : ' + JSON.stringify(b.hands.L));
+  if (!(b.feet.L && b.feet.L.z > 0.8)) fail('pied : ' + JSON.stringify(b.feet.L));
+}
+
 // Personne / épaules invisibles : null.
 if (new BodyTracker().push([]) !== null) fail('vide');
 

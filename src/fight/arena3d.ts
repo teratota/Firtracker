@@ -1,7 +1,7 @@
 /**
  * Combat réel : scène 3D (three.js dans un GLView expo-gl).
- * Ring éclairé, adversaire = modèle humain rigué (CC0, voir maleBaseMesh.ts) posé par visée des os
- * (épaule → coude → poignet, hanche → genou → cheville), avec gants, short et chaussures, et tes
+ * Décor épuré (fond clair uni), adversaire = mannequin rigué (CC0, voir maleBaseMesh.ts) posé par visée
+ * des os (épaule → coude → poignet, hanche → genou → cheville), avec des gants, et tes
  * gants en vue à la première personne, ou ton avatar (même modèle) en vue à la troisième personne,
  * pilotés par ton squelette.
  */
@@ -12,6 +12,8 @@ import type { Arm, ArmState } from './strikes';
 import type { BodyPose, Dir } from './bodyPose';
 
 export type Quality = 'haute' | 'economie';
+/** Style épuré : fond clair uni, mannequins d'une seule couleur (toi blanc, l'adversaire gris). */
+const LOOK = { bg: 0xeef0f4, floor: 0xe6e9ef, disc: 0xd9dde6, me: 0xf4f4f2, meGlove: 0x3b6cf6, opp: 0x8a8f99, oppGlove: 0xf2552c };
 export type FighterPose = 'guard' | 'open' | 'hit' | 'hook';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -28,6 +30,10 @@ interface PoseDef {
   roll?: number;
   /** Jambes (avatar) : directions hanche → genou et genou → cheville, repère du combattant. */
   legs?: Record<Arm, { thigh: THREE.Vector3; shin: THREE.Vector3 } | null>;
+  /** Avatar : orientation des mains et des pieds, et de la tête (yeux, oreilles). */
+  hands?: Record<Arm, THREE.Vector3 | null>;
+  feet?: Record<Arm, THREE.Vector3 | null>;
+  head?: { yaw: number; pitch: number; roll: number } | null;
 }
 
 /** Positions des gants (g) et coudes (e) de l'adversaire, dans son repère (il regarde vers +z, sa gauche = +x). */
@@ -98,12 +104,10 @@ const mat = (color: number, roughness = 0.55, metalness = 0) => new THREE.MeshSt
 
 function makeMaterials() {
   return {
-    skin: mat(0xc08a64, 0.55),
-    shorts: mat(0x1d3fb8, 0.35, 0.05),
+    skin: mat(0xf4f4f2, 0.6),
     white: mat(0xf2f2f2, 0.5),
     glove: mat(0xc81e2e, 0.28, 0.05),
-    glovePlayer: mat(0x1f7ae0, 0.28, 0.05),
-    shortsPlayer: mat(0x111111, 0.35, 0.05),
+    glovePlayer: mat(0x3b6cf6, 0.4, 0.05),
     shoe: mat(0x202226, 0.4),
     tape: mat(0xeeeeee, 0.8),
   };
@@ -166,7 +170,8 @@ function aim(bone: THREE.Object3D, child: THREE.Object3D, target: THREE.Vector3)
 
 interface FighterLook {
   glove: THREE.Material;
-  shorts: THREE.Material;
+  /** Corps d'une seule couleur. */
+  body: THREE.Material;
   /** Balancement de garde automatique (adversaire) ; l'avatar suit uniquement tes mouvements. */
   idle: boolean;
 }
@@ -178,8 +183,6 @@ class Fighter {
   private bones: Record<string, THREE.Object3D> = {};
   private rest = new Map<THREE.Object3D, THREE.Quaternion>();
   private gloves: Record<Arm, THREE.Object3D>;
-  private shorts: THREE.Object3D[] = [];
-  private shoes: Record<Arm, THREE.Object3D>;
   /** Pose courante (interpolée vers la pose voulue). */
   private cur: PoseDef = clonePose(POSES.guard);
 
@@ -188,6 +191,9 @@ class Fighter {
     L: { thigh: V(0.05, -1, 0.25).normalize(), shin: V(0.02, -1, 0.05).normalize() },
     R: { thigh: V(-0.05, -1, -0.1).normalize(), shin: V(-0.02, -1, -0.15).normalize() },
   };
+  private curHands: Record<Arm, THREE.Vector3 | null> = { L: null, R: null };
+  private curFeet: Record<Arm, THREE.Vector3 | null> = { L: null, R: null };
+  private curHead = { yaw: 0, pitch: 0, roll: 0 };
   /** Abaissement (m) quand tu te baisses et que tes jambes sont hors champ. */
   drop = 0;
   /** Coup assisté en cours par bras : le poing file vers `target` (monde). */
@@ -202,7 +208,7 @@ class Fighter {
     model.position.y = 0.997 * 0.93;
     model.traverse((o: any) => {
       if (o.isMesh) {
-        o.material = m.skin;
+        o.material = look.body;
         o.castShadow = shadows;
         o.frustumCulled = false;
       }
@@ -214,25 +220,6 @@ class Fighter {
     this.root.add(model);
     this.gloves = { L: makeGlove(look.glove, m.white, 0.95), R: makeGlove(look.glove, m.white, 0.95) };
     this.root.add(this.gloves.L, this.gloves.R);
-    const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.215, 0.3, 28, 1, true), look.shorts);
-    (sh.material as THREE.Material).side = THREE.DoubleSide;
-    sh.scale.z = 0.78;
-    const wb = new THREE.Mesh(new THREE.CylinderGeometry(0.192, 0.192, 0.05, 28, 1, true), m.white);
-    (wb.material as THREE.Material).side = THREE.DoubleSide;
-    wb.scale.z = 0.78;
-    this.shorts.push(sh, wb);
-    this.root.add(sh, wb);
-    this.shoes = {
-      L: new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.058, 0.13, 18), m.shoe),
-      R: new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.058, 0.13, 18), m.shoe),
-    };
-    this.root.add(this.shoes.L, this.shoes.R);
-    for (const s of ['L', 'R'] as Arm[]) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.11, 0.26, 20, 1, true), look.shorts);
-      leg.name = 'shortLeg' + s;
-      this.shorts.push(leg);
-      this.root.add(leg);
-    }
   }
 
   private bone(n: string) {
@@ -258,7 +245,15 @@ class Fighter {
         this.curLegs[s].thigh.lerp(w.thigh, k).normalize();
         this.curLegs[s].shin.lerp(w.shin, k).normalize();
       }
+      const h = want.hands?.[s];
+      if (h) this.curHands[s] = (this.curHands[s] ?? h.clone()).lerp(h, k).normalize();
+      else if (want.hands) this.curHands[s] = null;
+      const f = want.feet?.[s];
+      if (f) this.curFeet[s] = (this.curFeet[s] ?? f.clone()).lerp(f, k).normalize();
+      else if (want.feet) this.curFeet[s] = null;
     }
+    const wh = want.head ?? { yaw: 0, pitch: 0, roll: 0 };
+    for (const key of ['yaw', 'pitch', 'roll'] as const) this.curHead[key] += (wh[key] - this.curHead[key]) * k;
 
     for (const [b, q] of this.rest) b.quaternion.copy(q);
     const B = (n: string) => this.bone(n);
@@ -267,6 +262,12 @@ class Fighter {
     if (this.look.idle) this.root.position.x = Math.sin(time * 1.1) * 0.06;
     B('spine001').rotateY(c.yaw * 0.6 + sway);
     B('spine002').rotateZ(-(c.roll ?? 0));
+    if (want.head !== undefined) {
+      // Tête de l'avatar : d'après ton nez, tes yeux et tes oreilles.
+      B('spine005').rotateY(-this.curHead.yaw);
+      B('spine005').rotateX(this.curHead.pitch);
+      B('spine005').rotateZ(-this.curHead.roll);
+    }
     B('spine003').rotateY(c.yaw * 0.4);
     B('spine002').rotateX(c.lean);
     B('spine004').rotateX(-c.tilt * 0.5);
@@ -310,6 +311,9 @@ class Fighter {
       }
       aim(ua, fa, elbow);
       aim(fa, hd, wrist);
+      // Poignet : la main (et le gant) suit l'orientation de ta main (index/auriculaire).
+      const hand = this.curHands[s];
+      if (hand && !p) aim(hd, B('f_middle01' + s), W(L(hd).addScaledVector(hand, 0.15)));
     }
     if (want.legs) {
       // Avatar : jambes d'après tes hanches/genoux/chevilles (ou position de garde si hors champ).
@@ -318,6 +322,8 @@ class Fighter {
         const knee = hip.clone().addScaledVector(this.curLegs[s].thigh, 0.45);
         aim(B('thigh' + s), B('shin' + s), W(knee));
         aim(B('shin' + s), B('foot' + s), W(knee.addScaledVector(this.curLegs[s].shin, 0.43)));
+        const foot = this.curFeet[s];
+        if (foot) aim(B('foot' + s), B('toe' + s), W(L(B('foot' + s)).addScaledVector(foot, 0.15)));
       }
     } else {
       const bob = Math.sin(time * 4.4) * 0.015;
@@ -331,21 +337,9 @@ class Fighter {
 
     for (const s of ['L', 'R'] as Arm[]) {
       const h = L(B('hand' + s));
-      const f = L(B('forearm' + s));
-      const dir = h.clone().sub(f);
+      const dir = L(B('f_middle01' + s)).sub(h);
       placeGlove(this.gloves[s], h.addScaledVector(dir.clone().normalize(), -0.03), dir);
-      const a = L(B('foot' + s));
-      this.shoes[s].position.copy(a);
-      const t = L(B('thigh' + s));
-      const k2 = L(B('shin' + s));
-      const d = k2.sub(t).normalize();
-      const leg = this.root.getObjectByName('shortLeg' + s)!;
-      leg.position.copy(t).addScaledVector(d, 0.1);
-      leg.quaternion.setFromUnitVectors(V(0, 1, 0), d);
     }
-    const hip = L(B('spine'));
-    this.shorts[0].position.set(hip.x, hip.y - 0.02, hip.z);
-    this.shorts[1].position.set(hip.x, hip.y + 0.14, hip.z);
   }
 
   /** Position monde d'un gant. */
@@ -381,6 +375,9 @@ function avatarPose(body: BodyPose | null): PoseDef {
     L: body.legs.L ? { thigh: v(body.legs.L.thigh), shin: v(body.legs.L.shin) } : null,
     R: body.legs.R ? { thigh: v(body.legs.R.thigh), shin: v(body.legs.R.shin) } : null,
   };
+  base.hands = { L: body.hands.L ? v(body.hands.L) : null, R: body.hands.R ? v(body.hands.R) : null };
+  base.feet = { L: body.feet.L ? v(body.feet.L) : null, R: body.feet.R ? v(body.feet.R) : null };
+  base.head = body.head;
   return base;
 }
 
@@ -530,78 +527,41 @@ export async function createArena(gl: ExpoGL, quality: Quality, initialView: Vie
 
   const m = makeMaterials();
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0d0b14);
-  scene.fog = new THREE.Fog(0x0d0b14, 6, 16);
+  const st = LOOK;
+  scene.background = new THREE.Color(st.bg);
+  scene.fog = new THREE.Fog(st.bg, 4, 11);
   const dist = -2.7;
   const cam = new THREE.PerspectiveCamera(60, w / h, 0.05, 50);
   cam.position.set(0, 1.62, 0.4);
   cam.lookAt(0, 1.15, dist);
   scene.add(cam);
 
-  scene.add(new THREE.HemisphereLight(0x8899ff, 0x221122, 0.5));
-  const spot = new THREE.SpotLight(0xfff1dd, 75, 20, 0.55, 0.5, 1.2);
-  spot.position.set(0.6, 5, 1);
-  spot.target.position.set(0, 1, dist);
-  spot.castShadow = high;
-  spot.shadow.mapSize.set(1024, 1024);
-  scene.add(spot, spot.target);
-  const rim = new THREE.DirectionalLight(0x6a8cff, 2.2);
-  rim.position.set(-2, 2.5, -5);
-  scene.add(rim);
-  const fill = new THREE.DirectionalLight(0xffd0a0, 0.6);
-  fill.position.set(2, 1.5, 3);
-  scene.add(fill);
-
-  // Ring : tapis, poteaux, cordes.
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(7, 0.1, 7), mat(0x2b3a66, 0.85));
-  floor.position.set(0, -0.05, dist - 1.2);
+  // Décor épuré : sol uni qui se fond dans le fond, un disque discret sous les combattants, lumière douce.
+  scene.add(new THREE.HemisphereLight(0xffffff, st.floor, 1.6));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+  sun.position.set(1.5, 5, 2);
+  sun.target.position.set(0, 0, dist + 0.3);
+  sun.castShadow = high;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2 });
+  scene.add(sun, sun.target);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), mat(st.floor, 1));
+  floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = high;
   scene.add(floor);
-  const logo = new THREE.Mesh(new THREE.CircleGeometry(1.1, 40), mat(0x34467a, 0.85));
-  logo.rotation.x = -Math.PI / 2;
-  logo.position.set(0, 0.002, dist - 0.4);
-  logo.receiveShadow = high;
-  scene.add(logo);
-  const zb = dist - 3.4;
-  const ropeColors = [0xd8283a, 0xf0f0f0, 0x2a5bd8];
-  for (const x of [-3.3, 3.3]) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.6, 12), mat(0xbbbbbb, 0.3, 0.8));
-    post.position.set(x, 0.8, zb);
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.3, 0.25), mat(0xc81e2e, 0.5));
-    pad.position.set(x, 0.85, zb + 0.05);
-    scene.add(post, pad);
-  }
-  [0.55, 0.95, 1.35].forEach((y, i) => {
-    for (const side of [-1, 1]) {
-      const r = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 7, 8), mat(ropeColors[i], 0.4));
-      r.rotation.x = Math.PI / 2;
-      r.position.set(3.3 * side, y, zb + 3.4);
-      scene.add(r);
-    }
-    const back = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 6.6, 8), mat(ropeColors[i], 0.4));
-    back.rotation.z = Math.PI / 2;
-    back.position.set(0, y, zb);
-    scene.add(back);
-  });
-  // Public : points lumineux flous au fond (moins en mode économie).
-  const bokeh = high ? 140 : 50;
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const dotGeo = new THREE.SphereGeometry(1, 6, 4);
-  const palette = [0xffcf7a, 0xff7a9a, 0x8ab4ff, 0xffffff];
-  for (let i = 0; i < bokeh; i++) {
-    const d = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: palette[i % 4], transparent: true, opacity: 0.25 + rnd() * 0.5 }));
-    d.scale.setScalar(0.03 + rnd() * 0.05);
-    d.position.set((rnd() - 0.5) * 16, 0.8 + rnd() * 4.5, zb - 2 - rnd() * 6);
-    scene.add(d);
-  }
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.15, 64), mat(st.disc, 1));
+  disc.rotation.x = -Math.PI / 2;
+  disc.position.set(0, 0.002, dist + 0.3);
+  disc.receiveShadow = high;
+  scene.add(disc);
 
-  const opp = new Fighter(model, m, high, { glove: m.glove, shorts: m.shorts, idle: true });
+  const flat = (c: number) => mat(c, 0.6);
+  const opp = new Fighter(model, m, high, { glove: flat(LOOK.oppGlove), body: flat(LOOK.opp), idle: true });
   opp.root.position.z = dist;
   scene.add(opp.root);
   // Ton avatar (3e personne) : face à l'adversaire, à portée de bras.
   const avatarZ = dist + 0.62;
-  const me = new Fighter(avatarModel, m, high, { glove: m.glovePlayer, shorts: m.shortsPlayer, idle: false });
+  const me = new Fighter(avatarModel, m, high, { glove: flat(LOOK.meGlove), body: flat(LOOK.me), idle: false });
   me.root.rotation.y = Math.PI;
   me.root.position.z = avatarZ;
   scene.add(me.root);
