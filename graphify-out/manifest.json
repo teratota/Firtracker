@@ -1,0 +1,1472 @@
+{
+  ".github/workflows/build-apk.yml": {
+    "mtime": 1797751323.2369776,
+    "seen": 1797751502.7711678,
+    "ast_hash": "6d225f20d5d693cbaed74c92f3978b37",
+    "semantic_hash": "6d225f20d5d693cbaed74c92f3978b37"
+  },
+  "App.tsx": {
+    "mtime": 1797751323.2369776,
+    "seen": 1797751502.7711754,
+    "ast_hash": "a4fc43e474a17ce0ddb86aa15fca067b",
+    "semantic_hash": "a4fc43e474a17ce0ddb86aa15fca067b"
+  },
+  "app.json": {
+    "mtime": 1797751323.2369776,
+    "seen": 1797751502.7711787,
+    "ast_hash": "4378a9b9350ccb98c55e9cb8be2782cf",
+    "semantic_hash": "4378a9b9350ccb98c55e9cb8be2782cf"
+  },
+  "eas.json": {
+    "mtime": 1797751323.2841446,
+    "seen": 1797751502.7711806,
+    "ast_hash": "491ba5e33df00001b771193a7dd2fb7a",
+    "semantic_hash": "491ba5e33df00001b771193a7dd2fb7a"
+  },
+  "index.ts": {
+    "mtime": 1797751323.2841446,
+    "seen": 1797751502.7711818,
+    "ast_hash": "d17a88710f76628fe4840fa6c43b8377",
+    "semantic_hash": "d17a88710f76628fe4840fa6c43b8377"
+  },
+  "metro.config.js": {
+    "mtime": 1797751323.2841446,
+    "seen": 1797751502.771183,
+    "ast_hash": "b6e0270997ba9f3c95fd51205887eb98",
+    "semantic_hash": "b6e0270997ba9f3c95fd51205887eb98"
+  },
+  "modules/label-ocr/android/build.gradle": {
+    "mtime": 1797751323.287668,
+    "seen": 1797751502.7711844,
+    "ast_hash": "3a4394a9cfbccca2cc8b33baf1c8add0",
+    "semantic_hash": "3a4394a9cfbccca2cc8b33baf1c8add0"
+  },
+  "modules/label-ocr/android/src/main/java/expo/modules/labelocr/LabelOcrModule.kt": {
+    "mtime": 1797751323.2877774,
+    "seen": 1797751502.7711854,
+    "ast_hash": "8648373f75a49740327e2639f97bc83a",
+    "semantic_hash": "8648373f75a49740327e2639f97bc83a"
+  },
+  "modules/label-ocr/expo-module.config.json": {
+    "mtime": 1797751323.2877774,
+    "seen": 1797751502.7711864,
+    "ast_hash": "eba7217705933cd63d15509dd29c2e03",
+    "semantic_hash": "eba7217705933cd63d15509dd29c2e03"
+  },
+  "modules/label-ocr/index.ts": {
+    "mtime": 1797751323.2877774,
+    "seen": 1797751502.771188,
+    "ast_hash": "a63cb5cc112a958330b95097c76b7a79",
+    "semantic_hash": "a63cb5cc112a958330b95097c76b7a79"
+  },
+  "modules/pose-analysis/android/build.gradle": {
+    "mtime": 1797751323.287874,
+    "seen": 1797751502.771189,
+    "ast_hash": "f61d5e38220b05a06c21638df2cdd574",
+    "semantic_hash": "f61d5e38220b05a06c21638df2cdd574"
+  },
+  "modules/pose-analysis/android/src/main/java/expo/modules/poseanalysis/PoseAnalysisModule.kt": {
+    "mtime": 1797751323.2879572,
+    "seen": 1797751502.7711906,
+    "ast_hash": "2e5d0a47b90120690392431f739f0a69",
+    "semantic_hash": "2e5d0a47b90120690392431f739f0a69"
+  },
+  "modules/pose-analysis/android/src/main/java/expo/modules/poseanalysis/PoseCameraView.kt": {
+    "mtime": 1797751323.2880495,
+    "seen": 1797751502.7711916,
+    "ast_hash": "727e03507d56a6c26b2a9930a83690eb",
+    "semantic_hash": "727e03507d56a6c26b2a9930a83690eb"
+  },
+  "modules/pose-analysis/expo-module.config.json": {
+    "mtime": 1797751323.2880495,
+    "seen": 1797751502.7711926,
+    "ast_hash": "5e8c2b3226666ee47d0deef42ab67d83",
+    "semantic_hash": "5e8c2b3226666ee47d0deef42ab67d83"
+  },
+  "modules/pose-analysis/index.ts": {
+    "mtime": 1797751323.2880495,
+    "seen": 1797751502.7711935,
+    "ast_hash": "e367a87e74adf7e2dd792e03f733e2ac",
+    "semantic_hash": "e367a87e74adf7e2dd792e03f733e2ac"
+  },
+  "modules/wear-link/android/build.gradle": {
+    "mtime": 1797751323.288193,
+    "seen": 1797751502.7711947,
+    "ast_hash": "a45698649c5eb46a7dfe38a608d916ac",
+    "semantic_hash": "a45698649c5eb46a7dfe38a608d916ac"
+  },
+  "modules/wear-link/android/src/main/java/expo/modules/wearlink/WearEventService.kt": {
+    "mtime": 1797751323.288298,
+    "seen": 1797751502.7711954,
+    "ast_hash": "2dcfdd34ff320d87322ecfc8e41d4e51",
+    "semantic_hash": "2dcfdd34ff320d87322ecfc8e41d4e51"
+  },
+  "modules/wear-link/android/src/main/java/expo/modules/wearlink/WearLinkModule.kt": {
+    "mtime": 1797751323.2883508,
+    "seen": 1797751502.7711966,
+    "ast_hash": "9dcc2f8a08e38dbc70b07e898518cce3",
+    "semantic_hash": "9dcc2f8a08e38dbc70b07e898518cce3"
+  },
+  "modules/wear-link/expo-module.config.json": {
+    "mtime": 1797751323.2883508,
+    "seen": 1797751502.7711978,
+    "ast_hash": "d0d0fa746181413b2411c9546afe8fac",
+    "semantic_hash": "d0d0fa746181413b2411c9546afe8fac"
+  },
+  "modules/wear-link/index.ts": {
+    "mtime": 1797751323.2883508,
+    "seen": 1797751502.771199,
+    "ast_hash": "ed12bf2512bf82c8fadac4b0d43a2389",
+    "semantic_hash": "ed12bf2512bf82c8fadac4b0d43a2389"
+  },
+  "package.json": {
+    "mtime": 1797751323.2883508,
+    "seen": 1797751502.7712,
+    "ast_hash": "1b3732d3a76cbf7dc4a1b6f9b73d8097",
+    "semantic_hash": "1b3732d3a76cbf7dc4a1b6f9b73d8097"
+  },
+  "plugins/with-abi-splits.js": {
+    "mtime": 1797751323.2883508,
+    "seen": 1797751502.7712014,
+    "ast_hash": "d678a75aeede7c6b56863d798d7bc614",
+    "semantic_hash": "d678a75aeede7c6b56863d798d7bc614"
+  },
+  "scripts/ciqual_build.py": {
+    "mtime": 1797751323.289433,
+    "seen": 1797751502.7712026,
+    "ast_hash": "b20cd88e1fd4ba744f160420659fb091",
+    "semantic_hash": "b20cd88e1fd4ba744f160420659fb091"
+  },
+  "scripts/download-food-model.sh": {
+    "mtime": 1797751323.289433,
+    "seen": 1797751502.7712038,
+    "ast_hash": "f86cad509d2b229e89d05c8b703bda67",
+    "semantic_hash": "f86cad509d2b229e89d05c8b703bda67"
+  },
+  "scripts/generate-icons.js": {
+    "mtime": 1797751323.289433,
+    "seen": 1797751502.7712052,
+    "ast_hash": "49866fdd74cf9e27900f90dc8f783bb7",
+    "semantic_hash": "49866fdd74cf9e27900f90dc8f783bb7"
+  },
+  "scripts/generate-meditation-audio.py": {
+    "mtime": 1797751323.289433,
+    "seen": 1797751502.771206,
+    "ast_hash": "f63c2291a31d98520c3195ae99500325",
+    "semantic_hash": "f63c2291a31d98520c3195ae99500325"
+  },
+  "scripts/meditation-phrases.ts": {
+    "mtime": 1797751323.289433,
+    "seen": 1797751502.7712069,
+    "ast_hash": "f2a7e967961b9e2ad79838309aff2573",
+    "semantic_hash": "f2a7e967961b9e2ad79838309aff2573"
+  },
+  "scripts/screenshots.py": {
+    "mtime": 1797751323.289433,
+    "seen": 1797751502.771208,
+    "ast_hash": "3c6f2e890045267e1f45d8dbdcb46226",
+    "semantic_hash": "3c6f2e890045267e1f45d8dbdcb46226"
+  },
+  "scripts/test-adaptive.ts": {
+    "mtime": 1797751323.289433,
+    "seen": 1797751502.7712088,
+    "ast_hash": "d7f8a5868acbd709a0abdb0176319f39",
+    "semantic_hash": "d7f8a5868acbd709a0abdb0176319f39"
+  },
+  "scripts/test-assets/etiquette-creme-mlkit.json": {
+    "mtime": 1797751323.289433,
+    "seen": 1797751502.7712097,
+    "ast_hash": "b7e06c74b9227dc8f70927ee0e7ecb0d",
+    "semantic_hash": "b7e06c74b9227dc8f70927ee0e7ecb0d"
+  },
+  "scripts/test-assets/etiquette-mlkit.json": {
+    "mtime": 1797751323.2901247,
+    "seen": 1797751502.771211,
+    "ast_hash": "c36802e2fa6aaf578e2ebb3b6400cbea",
+    "semantic_hash": "c36802e2fa6aaf578e2ebb3b6400cbea"
+  },
+  "scripts/test-assets/etiquette-ocr.json": {
+    "mtime": 1797751323.2901247,
+    "seen": 1797751502.771212,
+    "ast_hash": "398a1eacf328989a8966e99f0f0d2cfc",
+    "semantic_hash": "398a1eacf328989a8966e99f0f0d2cfc"
+  },
+  "scripts/test-body.ts": {
+    "mtime": 1797751323.2901247,
+    "seen": 1797751502.7712128,
+    "ast_hash": "d49bdbedc16faa34b7329e3a88dbc201",
+    "semantic_hash": "d49bdbedc16faa34b7329e3a88dbc201"
+  },
+  "scripts/test-boxing.ts": {
+    "mtime": 1797751323.2901247,
+    "seen": 1797751502.7712138,
+    "ast_hash": "93843e37d29e174046d5c2fc17f16854",
+    "semantic_hash": "93843e37d29e174046d5c2fc17f16854"
+  },
+  "scripts/test-challenge.ts": {
+    "mtime": 1797751323.2901247,
+    "seen": 1797751502.7712145,
+    "ast_hash": "c86713fe1fba9a0f5e9f53005cb9e3ae",
+    "semantic_hash": "c86713fe1fba9a0f5e9f53005cb9e3ae"
+  },
+  "scripts/test-fight.ts": {
+    "mtime": 1797751323.2901247,
+    "seen": 1797751502.7712157,
+    "ast_hash": "ecde4098bfe2e3e68b897fb288259cc2",
+    "semantic_hash": "ecde4098bfe2e3e68b897fb288259cc2"
+  },
+  "scripts/test-form.ts": {
+    "mtime": 1797751323.2901247,
+    "seen": 1797751502.7712164,
+    "ast_hash": "b0e16cf5b7fadb18ad5d162a5e3b1f7b",
+    "semantic_hash": "b0e16cf5b7fadb18ad5d162a5e3b1f7b"
+  },
+  "scripts/test-health-score.ts": {
+    "mtime": 1797751323.2901247,
+    "seen": 1797751502.7712173,
+    "ast_hash": "2a7ff7379bb05f477247790c2703115b",
+    "semantic_hash": "2a7ff7379bb05f477247790c2703115b"
+  },
+  "scripts/test-intervals.ts": {
+    "mtime": 1797751323.2901247,
+    "seen": 1797751502.7712185,
+    "ast_hash": "fb2a07be47c09cc2dca10246b0536881",
+    "semantic_hash": "fb2a07be47c09cc2dca10246b0536881"
+  },
+  "scripts/test-label-parser.ts": {
+    "mtime": 1797751323.2901247,
+    "seen": 1797751502.7712193,
+    "ast_hash": "752651948826c58463dfd416bd274c50",
+    "semantic_hash": "752651948826c58463dfd416bd274c50"
+  },
+  "scripts/test-martial.ts": {
+    "mtime": 1797751323.2901247,
+    "seen": 1797751502.7712204,
+    "ast_hash": "865680f2827b1fc64b9731697d9a4e81",
+    "semantic_hash": "865680f2827b1fc64b9731697d9a4e81"
+  },
+  "scripts/test-meditation.ts": {
+    "mtime": 1797751323.2901247,
+    "seen": 1797751502.7712214,
+    "ast_hash": "39f39ad0f73ea875c8c63a58b2bb1468",
+    "semantic_hash": "39f39ad0f73ea875c8c63a58b2bb1468"
+  },
+  "scripts/test-micros.ts": {
+    "mtime": 1797751323.2901247,
+    "seen": 1797751502.7712226,
+    "ast_hash": "6e5e390e338aabb3e509e942d8fb2ac0",
+    "semantic_hash": "6e5e390e338aabb3e509e942d8fb2ac0"
+  },
+  "scripts/test-overload.ts": {
+    "mtime": 1797751323.2901247,
+    "seen": 1797751502.7712264,
+    "ast_hash": "3dbb643603be61eb626e301e5915a107",
+    "semantic_hash": "3dbb643603be61eb626e301e5915a107"
+  },
+  "scripts/test-pain.ts": {
+    "mtime": 1797751323.2901247,
+    "seen": 1797751502.7712274,
+    "ast_hash": "013dbfa1d12adb7ec625448986721628",
+    "semantic_hash": "013dbfa1d12adb7ec625448986721628"
+  },
+  "scripts/test-plates.ts": {
+    "mtime": 1797751323.2901247,
+    "seen": 1797751502.771228,
+    "ast_hash": "171deba9c1b743388eb6f72cfe5a6100",
+    "semantic_hash": "171deba9c1b743388eb6f72cfe5a6100"
+  },
+  "scripts/test-programs.ts": {
+    "mtime": 1797751323.2901247,
+    "seen": 1797751502.7712293,
+    "ast_hash": "4bf29f61bd96b8eb95fdbf8405625f95",
+    "semantic_hash": "4bf29f61bd96b8eb95fdbf8405625f95"
+  },
+  "scripts/test-readiness.ts": {
+    "mtime": 1797751323.2901247,
+    "seen": 1797751502.77123,
+    "ast_hash": "7d5c89f2cd3fcf095223d2f5455840be",
+    "semantic_hash": "7d5c89f2cd3fcf095223d2f5455840be"
+  },
+  "scripts/test-voice.ts": {
+    "mtime": 1797751323.2901247,
+    "seen": 1797751502.771231,
+    "ast_hash": "9ca8b76e57943f55dba903990d8ff003",
+    "semantic_hash": "9ca8b76e57943f55dba903990d8ff003"
+  },
+  "scripts/ts-resolve.mjs": {
+    "mtime": 1797751323.2901247,
+    "seen": 1797751502.7712324,
+    "ast_hash": "7967df600fbbacd10d7475d0df77b2a2",
+    "semantic_hash": "7967df600fbbacd10d7475d0df77b2a2"
+  },
+  "scripts/vectorize-logo.py": {
+    "mtime": 1797751323.2901247,
+    "seen": 1797751502.7712333,
+    "ast_hash": "533504cb8cde012e18aee42cc7330bef",
+    "semantic_hash": "533504cb8cde012e18aee42cc7330bef"
+  },
+  "scripts/vectorize-mascot.py": {
+    "mtime": 1797751323.2901247,
+    "seen": 1797751502.771234,
+    "ast_hash": "8af274e1872b69cd85c4012e79506668",
+    "semantic_hash": "8af274e1872b69cd85c4012e79506668"
+  },
+  "src/ai/claude.ts": {
+    "mtime": 1797751323.2917533,
+    "seen": 1797751502.771235,
+    "ast_hash": "473b9ea15ccf7cba6fc7c6b5dac334f8",
+    "semantic_hash": "473b9ea15ccf7cba6fc7c6b5dac334f8"
+  },
+  "src/ai/coach.ts": {
+    "mtime": 1797751323.291801,
+    "seen": 1797751502.771236,
+    "ast_hash": "483789b409a939d4dd32959331463384",
+    "semantic_hash": "483789b409a939d4dd32959331463384"
+  },
+  "src/ai/gemini.ts": {
+    "mtime": 1797751323.291801,
+    "seen": 1797751502.771237,
+    "ast_hash": "cbf0955ea576e21619ad97185df002dd",
+    "semantic_hash": "cbf0955ea576e21619ad97185df002dd"
+  },
+  "src/ai/insights.ts": {
+    "mtime": 1797751323.291801,
+    "seen": 1797751502.7712379,
+    "ast_hash": "5cff48f90ae2993f6c0de5335e7c6047",
+    "semantic_hash": "5cff48f90ae2993f6c0de5335e7c6047"
+  },
+  "src/ai/llm.ts": {
+    "mtime": 1797751323.291801,
+    "seen": 1797751502.7712393,
+    "ast_hash": "d4b87522295fd93355ae721ba1b34666",
+    "semantic_hash": "d4b87522295fd93355ae721ba1b34666"
+  },
+  "src/backup/backup.ts": {
+    "mtime": 1797751323.291801,
+    "seen": 1797751502.7712407,
+    "ast_hash": "26d9e1ee0839d90b6951011482d652b2",
+    "semantic_hash": "26d9e1ee0839d90b6951011482d652b2"
+  },
+  "src/body/body.ts": {
+    "mtime": 1797751323.291801,
+    "seen": 1797751502.7712417,
+    "ast_hash": "7905413d8496a3c17af1e556189bd76a",
+    "semantic_hash": "7905413d8496a3c17af1e556189bd76a"
+  },
+  "src/body/photos.ts": {
+    "mtime": 1797751323.2922158,
+    "seen": 1797751502.7712424,
+    "ast_hash": "72ddc144fa438e63a2ae3f0275f0f8ed",
+    "semantic_hash": "72ddc144fa438e63a2ae3f0275f0f8ed"
+  },
+  "src/boxing/boxing.ts": {
+    "mtime": 1797751323.2922158,
+    "seen": 1797751502.7712436,
+    "ast_hash": "131b3c00f1fdb9f42810538e246655ca",
+    "semantic_hash": "131b3c00f1fdb9f42810538e246655ca"
+  },
+  "src/boxing/guard.ts": {
+    "mtime": 1797751323.2924018,
+    "seen": 1797751502.7712448,
+    "ast_hash": "5d8bed6fe4b32cad13c69761152f7cdf",
+    "semantic_hash": "5d8bed6fe4b32cad13c69761152f7cdf"
+  },
+  "src/boxing/strikeAnims.ts": {
+    "mtime": 1797751323.2924018,
+    "seen": 1797751502.7712457,
+    "ast_hash": "2d30f3c8fdbcf99347479b1a3cc4da6c",
+    "semantic_hash": "2d30f3c8fdbcf99347479b1a3cc4da6c"
+  },
+  "src/brand/logo.ts": {
+    "mtime": 1797751323.2924018,
+    "seen": 1797751502.771247,
+    "ast_hash": "5fd1992afa863b2c32ed20e8c6be53fc",
+    "semantic_hash": "5fd1992afa863b2c32ed20e8c6be53fc"
+  },
+  "src/components/AlternativesSection.tsx": {
+    "mtime": 1797751323.2924018,
+    "seen": 1797751502.7712479,
+    "ast_hash": "7cbdacea918e76f1c26f74a5c66325b0",
+    "semantic_hash": "7cbdacea918e76f1c26f74a5c66325b0"
+  },
+  "src/components/AmbientGlow.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712486,
+    "ast_hash": "f640ffafbdc917b59a5fddc4f9c4a9d6",
+    "semantic_hash": "f640ffafbdc917b59a5fddc4f9c4a9d6"
+  },
+  "src/components/AppearanceSettings.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712498,
+    "ast_hash": "6c08079d9ed69e00ac04754326a0e83e",
+    "semantic_hash": "6c08079d9ed69e00ac04754326a0e83e"
+  },
+  "src/components/BackupSection.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712507,
+    "ast_hash": "417c9f9a10c4b98f74370c49440e3c63",
+    "semantic_hash": "417c9f9a10c4b98f74370c49440e3c63"
+  },
+  "src/components/BarcodeScanner.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712514,
+    "ast_hash": "806f94fc049239d3ce57d9bbb07d9e2b",
+    "semantic_hash": "806f94fc049239d3ce57d9bbb07d9e2b"
+  },
+  "src/components/BodyMap.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712524,
+    "ast_hash": "3afeaea2a897f6d739b31e53947ef1c9",
+    "semantic_hash": "3afeaea2a897f6d739b31e53947ef1c9"
+  },
+  "src/components/BoxingSession.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712536,
+    "ast_hash": "bcc9cf45a6a3a89b3826b8f3c94d6e81",
+    "semantic_hash": "bcc9cf45a6a3a89b3826b8f3c94d6e81"
+  },
+  "src/components/CoachSheet.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712545,
+    "ast_hash": "74bd8b861e3fcc803d61ef506cda20f7",
+    "semantic_hash": "74bd8b861e3fcc803d61ef506cda20f7"
+  },
+  "src/components/CombatProto.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712557,
+    "ast_hash": "3ad1f4e28df2398ee4fb23f9b51bf45b",
+    "semantic_hash": "3ad1f4e28df2398ee4fb23f9b51bf45b"
+  },
+  "src/components/DashboardExtras.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.771257,
+    "ast_hash": "943f90800ddf535b91a0f341c2498e7e",
+    "semantic_hash": "943f90800ddf535b91a0f341c2498e7e"
+  },
+  "src/components/DishComposer.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712579,
+    "ast_hash": "c81c4510a7fd92830b1a9725d7e57dac",
+    "semantic_hash": "c81c4510a7fd92830b1a9725d7e57dac"
+  },
+  "src/components/ExerciseAnimation.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712588,
+    "ast_hash": "29c4f6c70554d207ec77e979f5866dde",
+    "semantic_hash": "29c4f6c70554d207ec77e979f5866dde"
+  },
+  "src/components/ExerciseGuideSheet.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.77126,
+    "ast_hash": "b8c5451f82dbce61f14b632d744b221d",
+    "semantic_hash": "b8c5451f82dbce61f14b632d744b221d"
+  },
+  "src/components/ExercisePicker.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.771261,
+    "ast_hash": "68f0b1863b897e957b06187f454429be",
+    "semantic_hash": "68f0b1863b897e957b06187f454429be"
+  },
+  "src/components/FloatingTabBar.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.771262,
+    "ast_hash": "dedf34fa7dd885c3d272ed5c30768c4b",
+    "semantic_hash": "dedf34fa7dd885c3d272ed5c30768c4b"
+  },
+  "src/components/FormCheckPlayer.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.771263,
+    "ast_hash": "8744b09c2becf1123d9bebe23d3ef575",
+    "semantic_hash": "8744b09c2becf1123d9bebe23d3ef575"
+  },
+  "src/components/GuidedSession.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.771264,
+    "ast_hash": "13f9fb5ed9353660b3d5655a2bc403e5",
+    "semantic_hash": "13f9fb5ed9353660b3d5655a2bc403e5"
+  },
+  "src/components/HealthActivityCard.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.771265,
+    "ast_hash": "82bcb7ce746b7a54783cb1772489ecbe",
+    "semantic_hash": "82bcb7ce746b7a54783cb1772489ecbe"
+  },
+  "src/components/LabelScanner.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712657,
+    "ast_hash": "3d190d53d91138e62e5958d38944059d",
+    "semantic_hash": "3d190d53d91138e62e5958d38944059d"
+  },
+  "src/components/LineChart.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712667,
+    "ast_hash": "233b35cf9bf6599739cd9109b8d4e8c9",
+    "semantic_hash": "233b35cf9bf6599739cd9109b8d4e8c9"
+  },
+  "src/components/LiveFormCheck.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.771268,
+    "ast_hash": "7252ae60d8a824af615de2cabc59d112",
+    "semantic_hash": "7252ae60d8a824af615de2cabc59d112"
+  },
+  "src/components/Mascot.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712686,
+    "ast_hash": "9b2c84cea22d0d60713d188a04e12c19",
+    "semantic_hash": "9b2c84cea22d0d60713d188a04e12c19"
+  },
+  "src/components/MascotBubble.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712715,
+    "ast_hash": "c8d39ff494539c2828b00ba20e226a1c",
+    "semantic_hash": "c8d39ff494539c2828b00ba20e226a1c"
+  },
+  "src/components/MascotCelebration.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712724,
+    "ast_hash": "03eb6875e8ce3554c76c1d039eeb7ae1",
+    "semantic_hash": "03eb6875e8ce3554c76c1d039eeb7ae1"
+  },
+  "src/components/MascotDrawing.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712734,
+    "ast_hash": "2c50ca752d4a1118517097b8628ca43e",
+    "semantic_hash": "2c50ca752d4a1118517097b8628ca43e"
+  },
+  "src/components/MascotReaction.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712743,
+    "ast_hash": "dd8d6a9c0c2831ca701f265394ae42b1",
+    "semantic_hash": "dd8d6a9c0c2831ca701f265394ae42b1"
+  },
+  "src/components/MascotView.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712753,
+    "ast_hash": "f2c74bdf3a758395454316aa315e9d29",
+    "semantic_hash": "f2c74bdf3a758395454316aa315e9d29"
+  },
+  "src/components/MicrosCard.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712762,
+    "ast_hash": "14e851357dd08220a342fb407b01650f",
+    "semantic_hash": "14e851357dd08220a342fb407b01650f"
+  },
+  "src/components/MusclesSummary.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.771277,
+    "ast_hash": "8d66e62afd14f7da7ec26d9298e1c793",
+    "semantic_hash": "8d66e62afd14f7da7ec26d9298e1c793"
+  },
+  "src/components/PlannedRoutes.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712781,
+    "ast_hash": "2e55fbc7e0c1041a491fd44432018f28",
+    "semantic_hash": "2e55fbc7e0c1041a491fd44432018f28"
+  },
+  "src/components/PlateLine.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712789,
+    "ast_hash": "1ce34708af8fe7c194238e3d4413f4a7",
+    "semantic_hash": "1ce34708af8fe7c194238e3d4413f4a7"
+  },
+  "src/components/PoseSkeleton.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712798,
+    "ast_hash": "f1ce4fc3700099e649d6b8b74ff91f6d",
+    "semantic_hash": "f1ce4fc3700099e649d6b8b74ff91f6d"
+  },
+  "src/components/RestTimer.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712812,
+    "ast_hash": "0099c0c83fcde289fa935dac56e78733",
+    "semantic_hash": "0099c0c83fcde289fa935dac56e78733"
+  },
+  "src/components/RoutePlanner.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712822,
+    "ast_hash": "22ebfe652b88b1a58b1017a47d1151d5",
+    "semantic_hash": "22ebfe652b88b1a58b1017a47d1151d5"
+  },
+  "src/components/SleepCard.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712831,
+    "ast_hash": "4b800bcabb52b455595f477fa1c1a521",
+    "semantic_hash": "4b800bcabb52b455595f477fa1c1a521"
+  },
+  "src/components/SleepCharts.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712843,
+    "ast_hash": "8c2b17e2642feb93d6c8cd5027e4ecfc",
+    "semantic_hash": "8c2b17e2642feb93d6c8cd5027e4ecfc"
+  },
+  "src/components/StartupSplash.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712853,
+    "ast_hash": "772c553ca77954bbd6f53477a44c5147",
+    "semantic_hash": "772c553ca77954bbd6f53477a44c5147"
+  },
+  "src/components/StepsCard.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712862,
+    "ast_hash": "9c106a8833266f53ee92398280009e73",
+    "semantic_hash": "9c106a8833266f53ee92398280009e73"
+  },
+  "src/components/StrikeSheet.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.771287,
+    "ast_hash": "93cbf00baf42a2b4406c52e066bc655a",
+    "semantic_hash": "93cbf00baf42a2b4406c52e066bc655a"
+  },
+  "src/components/SupplementsCard.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712882,
+    "ast_hash": "5a5a4ac58c2d9aff9093550c4ad28ade",
+    "semantic_hash": "5a5a4ac58c2d9aff9093550c4ad28ade"
+  },
+  "src/components/TechniqueAnimation.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.771289,
+    "ast_hash": "b6ae463fe6f5f00a9c0ec2ae53974939",
+    "semantic_hash": "b6ae463fe6f5f00a9c0ec2ae53974939"
+  },
+  "src/components/TechniqueSheet.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.77129,
+    "ast_hash": "c6e206426bdad577118f3e0f7d3d5734",
+    "semantic_hash": "c6e206426bdad577118f3e0f7d3d5734"
+  },
+  "src/components/VoiceMealSheet.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.771291,
+    "ast_hash": "c41a431096f74aa6e529db64073b3a92",
+    "semantic_hash": "c41a431096f74aa6e529db64073b3a92"
+  },
+  "src/components/WatchStatus.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712922,
+    "ast_hash": "2118f3dc1e3c94df2ca68a344f7bd908",
+    "semantic_hash": "2118f3dc1e3c94df2ca68a344f7bd908"
+  },
+  "src/components/WaterCard.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712932,
+    "ast_hash": "285cd06ae030f4c0ab8b3c11a2e20d0f",
+    "semantic_hash": "285cd06ae030f4c0ab8b3c11a2e20d0f"
+  },
+  "src/components/WorkoutCard.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.771294,
+    "ast_hash": "32db5b0507342d5666d2a70c3b31a4ae",
+    "semantic_hash": "32db5b0507342d5666d2a70c3b31a4ae"
+  },
+  "src/components/WorkoutGenerator.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712953,
+    "ast_hash": "919df9218d03f5a5ae2c2d025c9c6271",
+    "semantic_hash": "919df9218d03f5a5ae2c2d025c9c6271"
+  },
+  "src/components/ui.tsx": {
+    "mtime": 1797751323.2926002,
+    "seen": 1797751502.7712963,
+    "ast_hash": "3a5c20b9eb5e16e0f564af51797d9edb",
+    "semantic_hash": "3a5c20b9eb5e16e0f564af51797d9edb"
+  },
+  "src/data/ciqual.json": {
+    "mtime": 1797751323.2961445,
+    "seen": 1797751502.771297,
+    "ast_hash": "3d8889a10cdebc14d1dfef9b1b0c0294",
+    "semantic_hash": "3d8889a10cdebc14d1dfef9b1b0c0294"
+  },
+  "src/data/exerciseGuides.ts": {
+    "mtime": 1797751323.2961445,
+    "seen": 1797751502.771298,
+    "ast_hash": "1a708a3ed4e98e980904d744103166be",
+    "semantic_hash": "1a708a3ed4e98e980904d744103166be"
+  },
+  "src/data/exerciseMedia.ts": {
+    "mtime": 1797751323.2961445,
+    "seen": 1797751502.7712994,
+    "ast_hash": "d18fc6457f572fe264778faeebe5f0d4",
+    "semantic_hash": "d18fc6457f572fe264778faeebe5f0d4"
+  },
+  "src/data/exercises.ts": {
+    "mtime": 1797751323.2961445,
+    "seen": 1797751502.7713,
+    "ast_hash": "39fd8aa4bcd4ade1736f5aea1bc64b64",
+    "semantic_hash": "39fd8aa4bcd4ade1736f5aea1bc64b64"
+  },
+  "src/data/homeGym.ts": {
+    "mtime": 1797751323.2961445,
+    "seen": 1797751502.771301,
+    "ast_hash": "ae96aa6e75b21e565a67275d9d6db9c4",
+    "semantic_hash": "ae96aa6e75b21e565a67275d9d6db9c4"
+  },
+  "src/data/mobility.ts": {
+    "mtime": 1797751323.2961445,
+    "seen": 1797751502.7713022,
+    "ast_hash": "83fe8ff7405fbab647b671518ee6d4ee",
+    "semantic_hash": "83fe8ff7405fbab647b671518ee6d4ee"
+  },
+  "src/data/muscles.ts": {
+    "mtime": 1797751323.2961445,
+    "seen": 1797751502.7713032,
+    "ast_hash": "cf3eb7b01068c9f7fac2466b949033ae",
+    "semantic_hash": "cf3eb7b01068c9f7fac2466b949033ae"
+  },
+  "src/db/database.ts": {
+    "mtime": 1797751323.2961445,
+    "seen": 1797751502.7713041,
+    "ast_hash": "f86ce2a72564758831a8287b99e746e8",
+    "semantic_hash": "f86ce2a72564758831a8287b99e746e8"
+  },
+  "src/fasting/fasting.ts": {
+    "mtime": 1797751323.2961445,
+    "seen": 1797751502.7713053,
+    "ast_hash": "972d172eb80eb686090b6dea193c6e56",
+    "semantic_hash": "972d172eb80eb686090b6dea193c6e56"
+  },
+  "src/fight/arena3d.ts": {
+    "mtime": 1797751323.2961445,
+    "seen": 1797751502.7713063,
+    "ast_hash": "8524ccf70f2af1f2dc6704aa39d4f5bf",
+    "semantic_hash": "8524ccf70f2af1f2dc6704aa39d4f5bf"
+  },
+  "src/fight/bodyPose.ts": {
+    "mtime": 1797751323.2991014,
+    "seen": 1797751502.771307,
+    "ast_hash": "da74c64e4e4db69bae8e965e2908db5b",
+    "semantic_hash": "da74c64e4e4db69bae8e965e2908db5b"
+  },
+  "src/fight/maleBaseMesh.ts": {
+    "mtime": 1797751323.2991014,
+    "seen": 1797751502.771308,
+    "ast_hash": "5438e2601eab1cf42cf9b1e5ccd5ae4c",
+    "semantic_hash": "5438e2601eab1cf42cf9b1e5ccd5ae4c"
+  },
+  "src/fight/strikes.ts": {
+    "mtime": 1797751323.2991014,
+    "seen": 1797751502.7713091,
+    "ast_hash": "0b0c7b69edc7387bc7d5b755cddb08ce",
+    "semantic_hash": "0b0c7b69edc7387bc7d5b755cddb08ce"
+  },
+  "src/form/analysis.ts": {
+    "mtime": 1797751323.2991014,
+    "seen": 1797751502.77131,
+    "ast_hash": "55ba99c5e70b12c5378c4914652da48d",
+    "semantic_hash": "55ba99c5e70b12c5378c4914652da48d"
+  },
+  "src/form/geometry.ts": {
+    "mtime": 1797751323.3004484,
+    "seen": 1797751502.7713108,
+    "ast_hash": "d1af415467bb1dc37d2ef45e370ad2f4",
+    "semantic_hash": "d1af415467bb1dc37d2ef45e370ad2f4"
+  },
+  "src/form/live.ts": {
+    "mtime": 1797751323.3004484,
+    "seen": 1797751502.7713115,
+    "ast_hash": "8420cdb90e5bc78e72b14bb07e8822cc",
+    "semantic_hash": "8420cdb90e5bc78e72b14bb07e8822cc"
+  },
+  "src/form/run.ts": {
+    "mtime": 1797751323.3004484,
+    "seen": 1797751502.7713127,
+    "ast_hash": "4e832aebebf6c83f127a6083b9393675",
+    "semantic_hash": "4e832aebebf6c83f127a6083b9393675"
+  },
+  "src/form/store.ts": {
+    "mtime": 1797751323.3004484,
+    "seen": 1797751502.7713137,
+    "ast_hash": "134b32cf05a6ea4d870a737a39b7d5c3",
+    "semantic_hash": "134b32cf05a6ea4d870a737a39b7d5c3"
+  },
+  "src/form/voice.ts": {
+    "mtime": 1797751323.3004484,
+    "seen": 1797751502.7713146,
+    "ast_hash": "933a4ab15ebd5aee905de507920af9a3",
+    "semantic_hash": "933a4ab15ebd5aee905de507920af9a3"
+  },
+  "src/health/activities.ts": {
+    "mtime": 1797751323.3004484,
+    "seen": 1797751502.7713156,
+    "ast_hash": "dd06434f5f9e33e67b57a2b67a348c2c",
+    "semantic_hash": "dd06434f5f9e33e67b57a2b67a348c2c"
+  },
+  "src/health/heart.ts": {
+    "mtime": 1797751323.300746,
+    "seen": 1797751502.7713165,
+    "ast_hash": "1f405faad6f620ee4366903af2fa92d2",
+    "semantic_hash": "1f405faad6f620ee4366903af2fa92d2"
+  },
+  "src/health/readiness.ts": {
+    "mtime": 1797751323.300746,
+    "seen": 1797751502.7713172,
+    "ast_hash": "9f3f6b4b972703847f910b72beebb3d5",
+    "semantic_hash": "9f3f6b4b972703847f910b72beebb3d5"
+  },
+  "src/health/steps.ts": {
+    "mtime": 1797751323.300746,
+    "seen": 1797751502.7713182,
+    "ast_hash": "35688a9df06244d29e85b9deaaf6e7c4",
+    "semantic_hash": "35688a9df06244d29e85b9deaaf6e7c4"
+  },
+  "src/hooks/useCompact.ts": {
+    "mtime": 1797751323.300746,
+    "seen": 1797751502.7713194,
+    "ast_hash": "d746ca4e30b03784de3f1634dbb3cc72",
+    "semantic_hash": "d746ca4e30b03784de3f1634dbb3cc72"
+  },
+  "src/hooks/useVoiceCommands.ts": {
+    "mtime": 1797751323.3009396,
+    "seen": 1797751502.7713203,
+    "ast_hash": "5484e1691f312e01d79eacc236233432",
+    "semantic_hash": "5484e1691f312e01d79eacc236233432"
+  },
+  "src/intervals/intervals.ts": {
+    "mtime": 1797751323.3009396,
+    "seen": 1797751502.771321,
+    "ast_hash": "4da291f230f3b2a50b89b1a3c6577118",
+    "semantic_hash": "4da291f230f3b2a50b89b1a3c6577118"
+  },
+  "src/martial/pose.ts": {
+    "mtime": 1797751323.3009396,
+    "seen": 1797751502.771322,
+    "ast_hash": "bb5ff5aad05d5e76322383be3b76f5d3",
+    "semantic_hash": "bb5ff5aad05d5e76322383be3b76f5d3"
+  },
+  "src/martial/techniques.ts": {
+    "mtime": 1797751323.3011026,
+    "seen": 1797751502.771323,
+    "ast_hash": "1652418d0e89a4352a2a1be4e041b359",
+    "semantic_hash": "1652418d0e89a4352a2a1be4e041b359"
+  },
+  "src/mascots/index.ts": {
+    "mtime": 1797751323.3011026,
+    "seen": 1797751502.771324,
+    "ast_hash": "a0cc5bc33b0fd46db81dff71fed5e678",
+    "semantic_hash": "a0cc5bc33b0fd46db81dff71fed5e678"
+  },
+  "src/mascots/reactions.ts": {
+    "mtime": 1797751323.3013766,
+    "seen": 1797751502.7713249,
+    "ast_hash": "685631df840079c045d4236e7138e2d1",
+    "semantic_hash": "685631df840079c045d4236e7138e2d1"
+  },
+  "src/mascots/svg/chat.ts": {
+    "mtime": 1797751323.3013766,
+    "seen": 1797751502.771326,
+    "ast_hash": "1369df2fcb7a7bf34f23b0759dbc298c",
+    "semantic_hash": "1369df2fcb7a7bf34f23b0759dbc298c"
+  },
+  "src/mascots/svg/crocodile.ts": {
+    "mtime": 1797751323.301779,
+    "seen": 1797751502.771327,
+    "ast_hash": "112c45faf89a748b4aaea67d18c78d2f",
+    "semantic_hash": "112c45faf89a748b4aaea67d18c78d2f"
+  },
+  "src/mascots/svg/ecureuil.ts": {
+    "mtime": 1797751323.301779,
+    "seen": 1797751502.7713277,
+    "ast_hash": "1efb9d80c526744a5345cc2c101f71f0",
+    "semantic_hash": "1efb9d80c526744a5345cc2c101f71f0"
+  },
+  "src/mascots/svg/grenouille.ts": {
+    "mtime": 1797751323.301779,
+    "seen": 1797751502.7713287,
+    "ast_hash": "3e663a7424bfcbc7b1c916c7579a9eac",
+    "semantic_hash": "3e663a7424bfcbc7b1c916c7579a9eac"
+  },
+  "src/mascots/svg/hibou.ts": {
+    "mtime": 1797751323.301779,
+    "seen": 1797751502.7713296,
+    "ast_hash": "28f57af34c94bf2df312be4cc33396e2",
+    "semantic_hash": "28f57af34c94bf2df312be4cc33396e2"
+  },
+  "src/mascots/svg/koala.ts": {
+    "mtime": 1797751323.301779,
+    "seen": 1797751502.7713306,
+    "ast_hash": "ad3e91fbb90c4f26eb9db797a8135ceb",
+    "semantic_hash": "ad3e91fbb90c4f26eb9db797a8135ceb"
+  },
+  "src/mascots/svg/lapin.ts": {
+    "mtime": 1797751323.301779,
+    "seen": 1797751502.7713315,
+    "ast_hash": "df36658e7130b40d5df293b56bfbdc6e",
+    "semantic_hash": "df36658e7130b40d5df293b56bfbdc6e"
+  },
+  "src/mascots/svg/lion.ts": {
+    "mtime": 1797751323.301779,
+    "seen": 1797751502.7713323,
+    "ast_hash": "6c51d554ed99ee0af76c82202196b5c1",
+    "semantic_hash": "6c51d554ed99ee0af76c82202196b5c1"
+  },
+  "src/mascots/svg/loup.ts": {
+    "mtime": 1797751323.301779,
+    "seen": 1797751502.7713335,
+    "ast_hash": "5e8ab46fde70ed5717453433930b92c2",
+    "semantic_hash": "5e8ab46fde70ed5717453433930b92c2"
+  },
+  "src/mascots/svg/ours.ts": {
+    "mtime": 1797751323.301779,
+    "seen": 1797751502.7713344,
+    "ast_hash": "74d3bdadc80f5d998deb2b80b6050624",
+    "semantic_hash": "74d3bdadc80f5d998deb2b80b6050624"
+  },
+  "src/mascots/svg/panda.ts": {
+    "mtime": 1797751323.301779,
+    "seen": 1797751502.7713351,
+    "ast_hash": "abd5d1fb69a7e51c14b23b7084492acd",
+    "semantic_hash": "abd5d1fb69a7e51c14b23b7084492acd"
+  },
+  "src/mascots/svg/panda_roux.ts": {
+    "mtime": 1797751323.301779,
+    "seen": 1797751502.771336,
+    "ast_hash": "3d41463b1550679e8217f72e7103e6d3",
+    "semantic_hash": "3d41463b1550679e8217f72e7103e6d3"
+  },
+  "src/mascots/svg/pingouin.ts": {
+    "mtime": 1797751323.301779,
+    "seen": 1797751502.7713373,
+    "ast_hash": "9226e0f43a295b5a0e4716f9c62f52ec",
+    "semantic_hash": "9226e0f43a295b5a0e4716f9c62f52ec"
+  },
+  "src/mascots/svg/raton_laveur.ts": {
+    "mtime": 1797751323.301779,
+    "seen": 1797751502.771338,
+    "ast_hash": "e77116cedd2fcfdea5ce2362c8d3044e",
+    "semantic_hash": "e77116cedd2fcfdea5ce2362c8d3044e"
+  },
+  "src/mascots/svg/renard.ts": {
+    "mtime": 1797751323.3041446,
+    "seen": 1797751502.7713387,
+    "ast_hash": "1be8b90effcc64c07be97fc537eb347a",
+    "semantic_hash": "1be8b90effcc64c07be97fc537eb347a"
+  },
+  "src/mascots/svg/requin.ts": {
+    "mtime": 1797751323.3041446,
+    "seen": 1797751502.77134,
+    "ast_hash": "1d18d49007ca45e13f1df41b4da58525",
+    "semantic_hash": "1d18d49007ca45e13f1df41b4da58525"
+  },
+  "src/mascots/svg/rhinoceros.ts": {
+    "mtime": 1797751323.3041446,
+    "seen": 1797751502.7713408,
+    "ast_hash": "6c63c67cd71bf5da3034fdb113899838",
+    "semantic_hash": "6c63c67cd71bf5da3034fdb113899838"
+  },
+  "src/mascots/svg/shiba_inu.ts": {
+    "mtime": 1797751323.3041446,
+    "seen": 1797751502.7713418,
+    "ast_hash": "33b3df62b570651ca795340ccdc52452",
+    "semantic_hash": "33b3df62b570651ca795340ccdc52452"
+  },
+  "src/mascots/svg/singe.ts": {
+    "mtime": 1797751323.3041446,
+    "seen": 1797751502.7713428,
+    "ast_hash": "1b03e554b28c6319e26de8c81c845e00",
+    "semantic_hash": "1b03e554b28c6319e26de8c81c845e00"
+  },
+  "src/mascots/svg/tigre.ts": {
+    "mtime": 1797751323.3041446,
+    "seen": 1797751502.7713437,
+    "ast_hash": "6f0563187a5e7cbb4fd3bf5db9350d21",
+    "semantic_hash": "6f0563187a5e7cbb4fd3bf5db9350d21"
+  },
+  "src/meditation/audioFiles.ts": {
+    "mtime": 1797751323.3041446,
+    "seen": 1797751502.771345,
+    "ast_hash": "268eb6981279b1ce69308aca43488018",
+    "semantic_hash": "268eb6981279b1ce69308aca43488018"
+  },
+  "src/meditation/audioIndex.ts": {
+    "mtime": 1797751323.307277,
+    "seen": 1797751502.7713456,
+    "ast_hash": "aaa505ae1cda374bc1c18e125e259666",
+    "semantic_hash": "aaa505ae1cda374bc1c18e125e259666"
+  },
+  "src/meditation/meditation.ts": {
+    "mtime": 1797751323.307277,
+    "seen": 1797751502.7713466,
+    "ast_hash": "be1c351ab52401a11b180c8a7867ff1a",
+    "semantic_hash": "be1c351ab52401a11b180c8a7867ff1a"
+  },
+  "src/meditation/narrator.ts": {
+    "mtime": 1797751323.307277,
+    "seen": 1797751502.7713478,
+    "ast_hash": "48423162dd739f82c003c6383b0ca948",
+    "semantic_hash": "48423162dd739f82c003c6383b0ca948"
+  },
+  "src/meditation/routines.ts": {
+    "mtime": 1797751323.307277,
+    "seen": 1797751502.7713487,
+    "ast_hash": "8f4d6d6f7f5f537b16a2b08f56cd84cb",
+    "semantic_hash": "8f4d6d6f7f5f537b16a2b08f56cd84cb"
+  },
+  "src/meditation/voices.ts": {
+    "mtime": 1797751323.307277,
+    "seen": 1797751502.7713497,
+    "ast_hash": "32475874a1092fb7da54bea532839d1f",
+    "semantic_hash": "32475874a1092fb7da54bea532839d1f"
+  },
+  "src/motivation/achievements.ts": {
+    "mtime": 1797751323.307277,
+    "seen": 1797751502.7713506,
+    "ast_hash": "fa2f89f15406a25ba647cedb25a5fdc4",
+    "semantic_hash": "fa2f89f15406a25ba647cedb25a5fdc4"
+  },
+  "src/motivation/motivation.ts": {
+    "mtime": 1797751323.3078756,
+    "seen": 1797751502.7713516,
+    "ast_hash": "17ae8b652917492f7f16fe4fa1034fe1",
+    "semantic_hash": "17ae8b652917492f7f16fe4fa1034fe1"
+  },
+  "src/notify.ts": {
+    "mtime": 1797751323.3078756,
+    "seen": 1797751502.7713525,
+    "ast_hash": "df0ea0e696646826efe4d230f3c5e7a0",
+    "semantic_hash": "df0ea0e696646826efe4d230f3c5e7a0"
+  },
+  "src/nutrition/adaptive.ts": {
+    "mtime": 1797751323.3078756,
+    "seen": 1797751502.771355,
+    "ast_hash": "022c67c4e72d0488366bdc408c8560c9",
+    "semantic_hash": "022c67c4e72d0488366bdc408c8560c9"
+  },
+  "src/nutrition/adaptiveAuto.ts": {
+    "mtime": 1797751323.308039,
+    "seen": 1797751502.7713559,
+    "ast_hash": "38f31db5e5a74d378ac01ffdddd38ce5",
+    "semantic_hash": "38f31db5e5a74d378ac01ffdddd38ce5"
+  },
+  "src/nutrition/alternatives.ts": {
+    "mtime": 1797751323.308039,
+    "seen": 1797751502.7713568,
+    "ast_hash": "7a88e654694d009447b5bfd6d2201f3a",
+    "semantic_hash": "7a88e654694d009447b5bfd6d2201f3a"
+  },
+  "src/nutrition/foodVision.ts": {
+    "mtime": 1797751323.308039,
+    "seen": 1797751502.771358,
+    "ast_hash": "caf33c7a8cd8b090533fd4f6b2ea75b0",
+    "semantic_hash": "caf33c7a8cd8b090533fd4f6b2ea75b0"
+  },
+  "src/nutrition/foods.ts": {
+    "mtime": 1797751323.308039,
+    "seen": 1797751502.7713587,
+    "ast_hash": "102dd9055900e2fa19e8f180e8d65015",
+    "semantic_hash": "102dd9055900e2fa19e8f180e8d65015"
+  },
+  "src/nutrition/glossary.ts": {
+    "mtime": 1797751323.308039,
+    "seen": 1797751502.7713594,
+    "ast_hash": "59f39fb24734458e1ff7b0ba84bd4089",
+    "semantic_hash": "59f39fb24734458e1ff7b0ba84bd4089"
+  },
+  "src/nutrition/healthScore.ts": {
+    "mtime": 1797751323.308039,
+    "seen": 1797751502.7713604,
+    "ast_hash": "1c487c375c8397c3ec58fcd1dbc02740",
+    "semantic_hash": "1c487c375c8397c3ec58fcd1dbc02740"
+  },
+  "src/nutrition/labelParser.ts": {
+    "mtime": 1797751323.308039,
+    "seen": 1797751502.7713616,
+    "ast_hash": "a4af323adc9179482e98dd5e7ef6e2b2",
+    "semantic_hash": "a4af323adc9179482e98dd5e7ef6e2b2"
+  },
+  "src/nutrition/micros.ts": {
+    "mtime": 1797751323.308039,
+    "seen": 1797751502.7713625,
+    "ast_hash": "e4eb847e1456d4786b94cded08d2e7d1",
+    "semantic_hash": "e4eb847e1456d4786b94cded08d2e7d1"
+  },
+  "src/nutrition/openFoodFacts.ts": {
+    "mtime": 1797751323.308039,
+    "seen": 1797751502.7713635,
+    "ast_hash": "13ccc543407c8fe866ed62af378c6abe",
+    "semantic_hash": "13ccc543407c8fe866ed62af378c6abe"
+  },
+  "src/nutrition/voiceParser.ts": {
+    "mtime": 1797751323.308039,
+    "seen": 1797751502.7713647,
+    "ast_hash": "a11ccc1ae3f12e6d859abdc299e19c14",
+    "semantic_hash": "a11ccc1ae3f12e6d859abdc299e19c14"
+  },
+  "src/pain/store.ts": {
+    "mtime": 1797751323.308039,
+    "seen": 1797751502.7713654,
+    "ast_hash": "5287c9a7a2db9bf5a594a0d69191f007",
+    "semantic_hash": "5287c9a7a2db9bf5a594a0d69191f007"
+  },
+  "src/pain/zones.ts": {
+    "mtime": 1797751323.3086407,
+    "seen": 1797751502.7713664,
+    "ast_hash": "997a1202cd18743bb94a7449ded6bf5e",
+    "semantic_hash": "997a1202cd18743bb94a7449ded6bf5e"
+  },
+  "src/profiles/active.ts": {
+    "mtime": 1797751323.3086407,
+    "seen": 1797751502.771367,
+    "ast_hash": "aa36f1632a955c20253dffed990a3d1f",
+    "semantic_hash": "aa36f1632a955c20253dffed990a3d1f"
+  },
+  "src/profiles/challenge.ts": {
+    "mtime": 1797751323.308703,
+    "seen": 1797751502.7713683,
+    "ast_hash": "4aa76d189b405b1bb840693f55949ede",
+    "semantic_hash": "4aa76d189b405b1bb840693f55949ede"
+  },
+  "src/profiles/challengeMath.ts": {
+    "mtime": 1797751323.308703,
+    "seen": 1797751502.7713692,
+    "ast_hash": "64a6c2218a7e63c656305bd1394815ea",
+    "semantic_hash": "64a6c2218a7e63c656305bd1394815ea"
+  },
+  "src/profiles/profiles.ts": {
+    "mtime": 1797751323.308703,
+    "seen": 1797751502.7713702,
+    "ast_hash": "3ed5b0df14262814b8c9986deb20fabf",
+    "semantic_hash": "3ed5b0df14262814b8c9986deb20fabf"
+  },
+  "src/programs/programs.ts": {
+    "mtime": 1797751323.308703,
+    "seen": 1797751502.7713711,
+    "ast_hash": "b6c3ef737c7259eec12e4d9d08785690",
+    "semantic_hash": "b6c3ef737c7259eec12e4d9d08785690"
+  },
+  "src/programs/store.ts": {
+    "mtime": 1797751323.3088627,
+    "seen": 1797751502.771372,
+    "ast_hash": "46654d3cb1782f9388f5cd363c10dc18",
+    "semantic_hash": "46654d3cb1782f9388f5cd363c10dc18"
+  },
+  "src/progress/records.ts": {
+    "mtime": 1797751323.3088627,
+    "seen": 1797751502.771373,
+    "ast_hash": "1979bc88de01e7fd9e5e9dced7e0bc67",
+    "semantic_hash": "1979bc88de01e7fd9e5e9dced7e0bc67"
+  },
+  "src/recap/recap.ts": {
+    "mtime": 1797751323.3088627,
+    "seen": 1797751502.7713737,
+    "ast_hash": "40efd1d213ed121380e3db7c019a5b1e",
+    "semantic_hash": "40efd1d213ed121380e3db7c019a5b1e"
+  },
+  "src/reminders/reminders.ts": {
+    "mtime": 1797751323.3088627,
+    "seen": 1797751502.771375,
+    "ast_hash": "d01339eb4546dc10382459eb1fc70cb7",
+    "semantic_hash": "d01339eb4546dc10382459eb1fc70cb7"
+  },
+  "src/routes/mapHtml.ts": {
+    "mtime": 1797751323.3088627,
+    "seen": 1797751502.771376,
+    "ast_hash": "97a626aa2ae4b7063914d2f0e0890448",
+    "semantic_hash": "97a626aa2ae4b7063914d2f0e0890448"
+  },
+  "src/run/tracker.ts": {
+    "mtime": 1797751323.3088627,
+    "seen": 1797751502.7713768,
+    "ast_hash": "e335685ee7d5801552ec2d8f67871c08",
+    "semantic_hash": "e335685ee7d5801552ec2d8f67871c08"
+  },
+  "src/screens/AiInsightsScreen.tsx": {
+    "mtime": 1797751323.3088627,
+    "seen": 1797751502.7713776,
+    "ast_hash": "4b1062fba37c60cee80ea41e1ddf8ab0",
+    "semantic_hash": "4b1062fba37c60cee80ea41e1ddf8ab0"
+  },
+  "src/screens/BodyScreen.tsx": {
+    "mtime": 1797751323.3098395,
+    "seen": 1797751502.7713788,
+    "ast_hash": "67f62317dc8f78dac2dd191248c07218",
+    "semantic_hash": "67f62317dc8f78dac2dd191248c07218"
+  },
+  "src/screens/BoxingScreen.tsx": {
+    "mtime": 1797751323.3098395,
+    "seen": 1797751502.7713795,
+    "ast_hash": "546c4afa68a473fa45565f5362adaad5",
+    "semantic_hash": "546c4afa68a473fa45565f5362adaad5"
+  },
+  "src/screens/ChallengeScreen.tsx": {
+    "mtime": 1797751323.3098395,
+    "seen": 1797751502.7713804,
+    "ast_hash": "b02ecb7a07a53e572d074a013d72b32a",
+    "semantic_hash": "b02ecb7a07a53e572d074a013d72b32a"
+  },
+  "src/screens/DashboardScreen.tsx": {
+    "mtime": 1797751323.3098395,
+    "seen": 1797751502.7713811,
+    "ast_hash": "c41a8d600ebce9a052eb2ef4fd551b6d",
+    "semantic_hash": "c41a8d600ebce9a052eb2ef4fd551b6d"
+  },
+  "src/screens/FastingScreen.tsx": {
+    "mtime": 1797751323.3098395,
+    "seen": 1797751502.7713823,
+    "ast_hash": "b7e47b4d588e561fa33c015d0532f2d5",
+    "semantic_hash": "b7e47b4d588e561fa33c015d0532f2d5"
+  },
+  "src/screens/FormCheckScreen.tsx": {
+    "mtime": 1797751323.3098395,
+    "seen": 1797751502.7713833,
+    "ast_hash": "fd0f8ee490ae03443808bc71787cc291",
+    "semantic_hash": "fd0f8ee490ae03443808bc71787cc291"
+  },
+  "src/screens/HomeGymScreen.tsx": {
+    "mtime": 1797751323.3098395,
+    "seen": 1797751502.771384,
+    "ast_hash": "732bc9b6294b22cbde6ab32abcbfaf9e",
+    "semantic_hash": "732bc9b6294b22cbde6ab32abcbfaf9e"
+  },
+  "src/screens/IntervalScreen.tsx": {
+    "mtime": 1797751323.3098395,
+    "seen": 1797751502.7713852,
+    "ast_hash": "082aebf1ba8fdcac53256c71aa25e4b9",
+    "semantic_hash": "082aebf1ba8fdcac53256c71aa25e4b9"
+  },
+  "src/screens/MealPlanScreen.tsx": {
+    "mtime": 1797751323.3098395,
+    "seen": 1797751502.7713861,
+    "ast_hash": "3e3168ae7f89e0e8c8bf7eb809b03b62",
+    "semantic_hash": "3e3168ae7f89e0e8c8bf7eb809b03b62"
+  },
+  "src/screens/MealsScreen.tsx": {
+    "mtime": 1797751323.3098395,
+    "seen": 1797751502.771387,
+    "ast_hash": "930d2c16f48ba97b902a79a7076de0d1",
+    "semantic_hash": "930d2c16f48ba97b902a79a7076de0d1"
+  },
+  "src/screens/MeditationScreen.tsx": {
+    "mtime": 1797751323.3098395,
+    "seen": 1797751502.7713926,
+    "ast_hash": "95b302a24faddd4efe1d32b2544dfcdc",
+    "semantic_hash": "95b302a24faddd4efe1d32b2544dfcdc"
+  },
+  "src/screens/MobilityScreen.tsx": {
+    "mtime": 1797751323.3098395,
+    "seen": 1797751502.7713933,
+    "ast_hash": "4b9b159c72122c9f69a3798e36f117d3",
+    "semantic_hash": "4b9b159c72122c9f69a3798e36f117d3"
+  },
+  "src/screens/MotivationScreen.tsx": {
+    "mtime": 1797751323.3098395,
+    "seen": 1797751502.7713943,
+    "ast_hash": "d12d0eb41047015157b964e3dce62b7b",
+    "semantic_hash": "d12d0eb41047015157b964e3dce62b7b"
+  },
+  "src/screens/NutritionScreen.tsx": {
+    "mtime": 1797751323.3098395,
+    "seen": 1797751502.771395,
+    "ast_hash": "5abdd84fc034b71229894b29f1b61e76",
+    "semantic_hash": "5abdd84fc034b71229894b29f1b61e76"
+  },
+  "src/screens/PainScreen.tsx": {
+    "mtime": 1797751323.3098395,
+    "seen": 1797751502.7713962,
+    "ast_hash": "2815bd61fb32a920d8c60884da406857",
+    "semantic_hash": "2815bd61fb32a920d8c60884da406857"
+  },
+  "src/screens/ProfilesScreen.tsx": {
+    "mtime": 1797751323.3098395,
+    "seen": 1797751502.771397,
+    "ast_hash": "8670b46125da3048ee4b7f4bd8a42bd7",
+    "semantic_hash": "8670b46125da3048ee4b7f4bd8a42bd7"
+  },
+  "src/screens/ProgramScreen.tsx": {
+    "mtime": 1797751323.3098395,
+    "seen": 1797751502.771398,
+    "ast_hash": "756be0aecc9a23ece82d68841cb105f1",
+    "semantic_hash": "756be0aecc9a23ece82d68841cb105f1"
+  },
+  "src/screens/ProgressScreen.tsx": {
+    "mtime": 1797751323.3098395,
+    "seen": 1797751502.771399,
+    "ast_hash": "8b2d386f359f8ffe8d7a569a2209bbd5",
+    "semantic_hash": "8b2d386f359f8ffe8d7a569a2209bbd5"
+  },
+  "src/screens/RecapScreen.tsx": {
+    "mtime": 1797751323.3098395,
+    "seen": 1797751502.7714,
+    "ast_hash": "2e08203a7c042faa33675872be32cbe7",
+    "semantic_hash": "2e08203a7c042faa33675872be32cbe7"
+  },
+  "src/screens/RemindersScreen.tsx": {
+    "mtime": 1797751323.3098395,
+    "seen": 1797751502.771401,
+    "ast_hash": "2acbf910758729c904b10d36d0fd9689",
+    "semantic_hash": "2acbf910758729c904b10d36d0fd9689"
+  },
+  "src/screens/RunScreen.tsx": {
+    "mtime": 1797751323.3098395,
+    "seen": 1797751502.7714016,
+    "ast_hash": "3bc1af995ae22cc79aad41036f25d244",
+    "semantic_hash": "3bc1af995ae22cc79aad41036f25d244"
+  },
+  "src/screens/SettingsScreen.tsx": {
+    "mtime": 1797751323.3098395,
+    "seen": 1797751502.7714028,
+    "ast_hash": "3973ac8661428bebfc79e4320f239658",
+    "semantic_hash": "3973ac8661428bebfc79e4320f239658"
+  },
+  "src/screens/ShoppingScreen.tsx": {
+    "mtime": 1797751323.3098395,
+    "seen": 1797751502.7714038,
+    "ast_hash": "6829c9e4fd5fbfa425f9fbf6946c8e83",
+    "semantic_hash": "6829c9e4fd5fbfa425f9fbf6946c8e83"
+  },
+  "src/screens/SleepScreen.tsx": {
+    "mtime": 1797751323.3098395,
+    "seen": 1797751502.7714047,
+    "ast_hash": "7eb4205f86847bc14f7df0823bbf5624",
+    "semantic_hash": "7eb4205f86847bc14f7df0823bbf5624"
+  },
+  "src/screens/SupplementsScreen.tsx": {
+    "mtime": 1797751323.3098395,
+    "seen": 1797751502.771406,
+    "ast_hash": "a2c0e7bb13b33b1f50e8987d4c55ebb6",
+    "semantic_hash": "a2c0e7bb13b33b1f50e8987d4c55ebb6"
+  },
+  "src/screens/WorkoutsScreen.tsx": {
+    "mtime": 1797751323.3121445,
+    "seen": 1797751502.7714067,
+    "ast_hash": "e36e7de1841436dd7fe777dab96e1e9c",
+    "semantic_hash": "e36e7de1841436dd7fe777dab96e1e9c"
+  },
+  "src/shopping/aisles.ts": {
+    "mtime": 1797751323.3121445,
+    "seen": 1797751502.7714076,
+    "ast_hash": "e2036e10b5973f94cd11814230fc865c",
+    "semantic_hash": "e2036e10b5973f94cd11814230fc865c"
+  },
+  "src/sleep/reminder.ts": {
+    "mtime": 1797751323.3121445,
+    "seen": 1797751502.7714086,
+    "ast_hash": "74269701d695ddd5dff7a0156d8bfbbd",
+    "semantic_hash": "74269701d695ddd5dff7a0156d8bfbbd"
+  },
+  "src/sleep/sleep.ts": {
+    "mtime": 1797751323.3138578,
+    "seen": 1797751502.7714097,
+    "ast_hash": "5797a7f4f9fc57f97b63148d5e89841d",
+    "semantic_hash": "5797a7f4f9fc57f97b63148d5e89841d"
+  },
+  "src/supplements/streak.ts": {
+    "mtime": 1797751323.3138578,
+    "seen": 1797751502.7714107,
+    "ast_hash": "a02878f3d8e9c9f4ec95257742d1364a",
+    "semantic_hash": "a02878f3d8e9c9f4ec95257742d1364a"
+  },
+  "src/supplements/supplements.ts": {
+    "mtime": 1797751323.3140495,
+    "seen": 1797751502.7714114,
+    "ast_hash": "4edceada88fff3eb11aa44b6f0b64f15",
+    "semantic_hash": "4edceada88fff3eb11aa44b6f0b64f15"
+  },
+  "src/theme.ts": {
+    "mtime": 1797751323.3140495,
+    "seen": 1797751502.7714124,
+    "ast_hash": "f408389a5d838727d18628aaf382c6d1",
+    "semantic_hash": "f408389a5d838727d18628aaf382c6d1"
+  },
+  "src/types.ts": {
+    "mtime": 1797751323.3140495,
+    "seen": 1797751502.7714133,
+    "ast_hash": "9b77b28164b0af840e6285ae5e99b8aa",
+    "semantic_hash": "9b77b28164b0af840e6285ae5e99b8aa"
+  },
+  "src/utils/format.ts": {
+    "mtime": 1797751323.3140495,
+    "seen": 1797751502.7714143,
+    "ast_hash": "e5c5dc0a1ff82f83ca9b455096973e41",
+    "semantic_hash": "e5c5dc0a1ff82f83ca9b455096973e41"
+  },
+  "src/water/water.ts": {
+    "mtime": 1797751323.3140495,
+    "seen": 1797751502.7714152,
+    "ast_hash": "8429650c9199394d7ba001c67827a671",
+    "semantic_hash": "8429650c9199394d7ba001c67827a671"
+  },
+  "src/wear/wearSync.ts": {
+    "mtime": 1797751323.3140495,
+    "seen": 1797751502.771416,
+    "ast_hash": "571959e869009aa21974a0c76ffc0d16",
+    "semantic_hash": "571959e869009aa21974a0c76ffc0d16"
+  },
+  "src/widget/FitWidget.tsx": {
+    "mtime": 1797751323.3140495,
+    "seen": 1797751502.7714171,
+    "ast_hash": "0b818aa4708b210cfc07d0fef2fab61a",
+    "semantic_hash": "0b818aa4708b210cfc07d0fef2fab61a"
+  },
+  "src/widget/SessionWidget.tsx": {
+    "mtime": 1797751323.3160105,
+    "seen": 1797751502.771418,
+    "ast_hash": "69584727d7679c3dcebbc8917a198daf",
+    "semantic_hash": "69584727d7679c3dcebbc8917a198daf"
+  },
+  "src/widget/widgetTask.tsx": {
+    "mtime": 1797751323.3160105,
+    "seen": 1797751502.7714188,
+    "ast_hash": "7cb3547e477c1abab44d28be85fb67a1",
+    "semantic_hash": "7cb3547e477c1abab44d28be85fb67a1"
+  },
+  "src/workouts/generator.ts": {
+    "mtime": 1797751323.3160105,
+    "seen": 1797751502.7714198,
+    "ast_hash": "b8000f4e71c8ca4a282790747ee5decb",
+    "semantic_hash": "b8000f4e71c8ca4a282790747ee5decb"
+  },
+  "src/workouts/overload.ts": {
+    "mtime": 1797751323.3163028,
+    "seen": 1797751502.7714207,
+    "ast_hash": "6ff842deeb7bc4dc6b64fd859c881249",
+    "semantic_hash": "6ff842deeb7bc4dc6b64fd859c881249"
+  },
+  "src/workouts/plates.ts": {
+    "mtime": 1797751323.3163028,
+    "seen": 1797751502.7714214,
+    "ast_hash": "dbec6b6d3efe475175977777a868b554",
+    "semantic_hash": "dbec6b6d3efe475175977777a868b554"
+  },
+  "tsconfig.json": {
+    "mtime": 1797751323.3163028,
+    "seen": 1797751502.7714224,
+    "ast_hash": "567b3a2d68458f85d97584b6039100bf",
+    "semantic_hash": "567b3a2d68458f85d97584b6039100bf"
+  },
+  "wear/app/build.gradle.kts": {
+    "mtime": 1797751323.316426,
+    "seen": 1797751502.7714233,
+    "ast_hash": "561182b14d9729346330118e86982989",
+    "semantic_hash": "561182b14d9729346330118e86982989"
+  },
+  "wear/app/src/main/java/com/fittracker/wear/MainActivity.kt": {
+    "mtime": 1797751323.3165581,
+    "seen": 1797751502.7714243,
+    "ast_hash": "cbd1b5dcec2ce5b4b772a51143e742c5",
+    "semantic_hash": "cbd1b5dcec2ce5b4b772a51143e742c5"
+  },
+  "wear/app/src/main/java/com/fittracker/wear/WatchRepo.kt": {
+    "mtime": 1797751323.3166742,
+    "seen": 1797751502.771425,
+    "ast_hash": "0405f8149689a13096f0a590d8049c48",
+    "semantic_hash": "0405f8149689a13096f0a590d8049c48"
+  },
+  "wear/build.gradle.kts": {
+    "mtime": 1797751323.3167396,
+    "seen": 1797751502.771426,
+    "ast_hash": "e08bca6c103d23b3466cf0ae597fcdff",
+    "semantic_hash": "e08bca6c103d23b3466cf0ae597fcdff"
+  },
+  "wear/settings.gradle.kts": {
+    "mtime": 1797751323.3167396,
+    "seen": 1797751502.771427,
+    "ast_hash": "599da2d8c48e12435d38349964039c4a",
+    "semantic_hash": "599da2d8c48e12435d38349964039c4a"
+  },
+  "README.md": {
+    "mtime": 1797751323.2369776,
+    "seen": 1797751502.7714279,
+    "ast_hash": "a1957226f80f45ab4c896df241cb9b4a",
+    "semantic_hash": "a1957226f80f45ab4c896df241cb9b4a"
+  }
+}
