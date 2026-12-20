@@ -8,9 +8,12 @@ OK  03-entrainement
 (coach : introuvable : ^Coach IA$)
 (générateur : introuvable : Créer ma séance automatiquement)
 OK  04-seance-calories
-OK  05-bibliotheque-exercices
-ERR entrainement: introuvable : Jambes
-ERR sorties: introuvable : ^Planifier une sortie$
+ERR entrainement: introuvable : Ajouter un exercice
+OK  03h-sortie-carte
+OK  03i-sortie-trace
+OK  03j-sortie-boucle
+OK  03k-sortie-velo
+OK  03l-sorties-liste
 OK  60-sommeil-vide
 OK  61-sommeil-nuit
 OK  62-sommeil-historique
