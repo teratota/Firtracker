@@ -66,19 +66,80 @@ const MIN_VIS = 0.5;
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
+/**
+ * Filtre « One Euro » (Casiez et al.) : lisse fort quand le point bouge peu (supprime le tremblement),
+ * presque pas quand il bouge vite (pas de retard sur un coup).
+ */
+class OneEuro {
+  private x: number | null = null;
+  private dx = 0;
+  minCutoff: number;
+  beta: number;
+  constructor(minCutoff: number, beta: number) {
+    this.minCutoff = minCutoff;
+    this.beta = beta;
+  }
+  private static alpha(cutoff: number, dt: number) {
+    const r = 2 * Math.PI * cutoff * dt;
+    return r / (r + 1);
+  }
+  filter(v: number, dt: number) {
+    if (this.x === null || dt <= 0) {
+      this.x = v;
+      return v;
+    }
+    const d = (v - this.x) / dt;
+    this.dx += OneEuro.alpha(1, dt) * (d - this.dx);
+    const a = OneEuro.alpha(this.minCutoff + this.beta * Math.abs(this.dx), dt);
+    this.x += a * (v - this.x);
+    return this.x;
+  }
+}
+
+/** Lisse les 33 points (x, y, z) ; la vitesse est ramenée à la taille du corps à l'image. */
+export class PointSmoother {
+  private f: OneEuro[] = [];
+  private last = -1;
+  reset() {
+    this.f = [];
+    this.last = -1;
+  }
+  push(points: number[], t: number, scale: number): number[] {
+    const dt = this.last < 0 ? 0 : Math.min(0.2, (t - this.last) / 1000);
+    this.last = t;
+    const out = points.slice();
+    // beta en « largeurs d'épaules » : même comportement quelle que soit ta distance au téléphone.
+    const beta = 0.6 / Math.max(scale, 1);
+    for (let i = 0; i < points.length; i++) {
+      if (i % 4 === 3) continue; // visibilité : telle quelle
+      if (!this.f[i]) this.f[i] = new OneEuro(1.2, beta);
+      this.f[i].beta = beta;
+      out[i] = this.f[i].filter(points[i], dt);
+    }
+    return out;
+  }
+}
+
 export class BodyTracker {
   private len: Record<`${Arm}${Seg}`, number> = {} as any;
+  private sign: Record<string, number> = {};
   private ref: { x: number; nose: number } | null = null;
+  private smoother = new PointSmoother();
 
   reset() {
     this.len = {} as any;
+    this.sign = {};
     this.ref = null;
+    this.smoother.reset();
   }
 
-  /** Longueur apprise d'un segment : max vu à l'écran (légèrement oublié), jamais sous le défaut. */
+  /**
+   * Longueur apprise d'un segment : monte doucement vers ce qui est vu à l'écran (un point mal placé
+   * ne la fait pas exploser), plafonnée à 1,4 × le défaut, et revient lentement vers le défaut.
+   */
   private learn(key: `${Arm}${Seg}`, seen: number, def: number) {
     const cur = this.len[key] ?? def;
-    const next = Math.max(def, seen > cur ? cur + (seen - cur) * 0.5 : cur - (cur - def) * 0.002);
+    const next = clamp(seen > cur ? cur + (Math.min(seen, def * 1.4) - cur) * 0.05 : cur - (cur - def) * 0.002, def, def * 1.4);
     this.len[key] = next;
     return next;
   }
@@ -90,21 +151,40 @@ export class BodyTracker {
     const L = this.learn(key, d2, def);
     const depth = d2 < L ? Math.sqrt(L * L - d2 * d2) : 0;
     // z ML Kit : plus petit = plus près de la caméra = vers l'adversaire.
+    // Avant / arrière avec hystérésis : il faut un indice net pour basculer (sinon ça clignote).
     const zHint = (a.z - b.z) / s + forwardBias;
-    const z = (zHint >= 0 ? 1 : -1) * depth;
+    const prev = this.sign[key] ?? 1;
+    const sign = prev > 0 ? (zHint < -0.2 ? -1 : 1) : zHint > 0.2 ? 1 : -1;
+    this.sign[key] = sign;
+    const z = sign * depth;
     const x = -dx;
     const y = -dy;
     const n = Math.hypot(x, y, z) || 1;
     return { x: x / n, y: y / n, z: z / n };
   }
 
-  push(points: number[]): BodyPose | null {
-    if (!points || points.length < 33 * 4) return null;
+  /** `t` en ms (horodatage de l'image) : sert au lissage. */
+  push(raw: number[], t = 0): BodyPose | null {
+    if (!raw || raw.length < 33 * 4) return null;
+    const R = (i: number) => pt(raw, i);
+    if (R(J.sh.L).v < MIN_VIS || R(J.sh.R).v < MIN_VIS) return null;
+    // Échelle : largeur d'épaules, mais quand tu te tournes elle rétrécit ; la hauteur du buste
+    // (épaules → hanches) ne change pas, on prend la plus grande des deux.
+    const scale = (pts: number[]) => {
+      const a = pt(pts, J.sh.L);
+      const b = pt(pts, J.sh.R);
+      const w = Math.hypot(a.x - b.x, a.y - b.y);
+      const hl = pt(pts, J.hip.L);
+      const hr = pt(pts, J.hip.R);
+      if (hl.v < MIN_VIS || hr.v < MIN_VIS) return w;
+      const torso = Math.hypot((a.x + b.x - hl.x - hr.x) / 2, (a.y + b.y - hl.y - hr.y) / 2);
+      return Math.max(w, torso / 1.45);
+    };
+    const points = this.smoother.push(raw, t, scale(raw));
     const P = (i: number) => pt(points, i);
     const ls = P(J.sh.L);
     const rs = P(J.sh.R);
-    if (ls.v < MIN_VIS || rs.v < MIN_VIS) return null;
-    const s = Math.hypot(ls.x - rs.x, ls.y - rs.y);
+    const s = scale(points);
     if (s < 8) return null;
     const seen = (...v: Vec[]) => v.every((p) => p.v >= MIN_VIS);
 

@@ -17,6 +17,8 @@ import type { Arm, ArmState, DefenseState, Sensitivity, Stance, StrikeKind } fro
 import { PoseSkeleton } from './PoseSkeleton';
 import { Chip } from './ui';
 import { colors, radius, spacing } from '../theme';
+import { shareGestureRecording } from '../fight/recording';
+import type { RecordedFrame } from '../fight/recording';
 
 /**
  * Combat réel, prototype (phase 0) : un adversaire 3D face à toi, tes gants à l'écran pilotés par ta
@@ -47,6 +49,9 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
   const [view, setView] = useState<CamView>('troisieme');
   // Détection précise : modèle ML Kit plus fin (mêmes 33 points, mieux placés) mais moins d'images par seconde.
   const [precise, setPrecise] = useState(false);
+  // Enregistrement de tes gestes (points bruts) à partager, pour les rejouer et régler l'avatar.
+  const recording = useRef<{ start: number; frames: RecordedFrame[] } | null>(null);
+  const [recLeft, setRecLeft] = useState(0);
   const viewRef = useRef<CamView>('troisieme');
   const [touches, setTouches] = useState(0);
   const touchCount = useRef(0);
@@ -125,7 +130,16 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
     stats.current.proc = stats.current.proc * 0.8 + (e.proc ?? 0) * 0.2;
     const r = detector.current.push(e.t, e.points);
     arms.current = r.arms;
-    body.current = bodyTracker.current.push(e.points);
+    body.current = bodyTracker.current.push(e.points, e.t);
+    const rec = recording.current;
+    if (rec) {
+      rec.frames.push({ t: e.t, w: e.width, h: e.height, p: e.points.map((v) => Math.round(v * 10) / 10) });
+      if (now - rec.start >= RECORD_MS) {
+        recording.current = null;
+        setRecLeft(0);
+        shareGestureRecording(rec.frames, { stance, precise, view }).catch((err) => setCamError(err?.message ?? String(err)));
+      } else setRecLeft(Math.ceil((RECORD_MS - (now - rec.start)) / 1000));
+    }
     stats.current.defense = r.defense;
     if (r.strikes.length) {
       const s = r.strikes[r.strikes.length - 1];
@@ -239,6 +253,17 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
               ? (Object.keys(counts) as StrikeKind[]).map((k) => `${STRIKE_LABELS[k]} ${counts[k]}`).join(' · ')
               : 'Envoie des jabs, directs, crochets et uppercuts : ton avatar reprend tes mouvements et chaque coup reconnu part vers la tête de l\u2019adversaire.'}
           </Text>
+          <Pressable
+            style={styles.recBtn}
+            disabled={recLeft > 0}
+            onPress={() => {
+              recording.current = { start: Date.now(), frames: [] };
+              setRecLeft(Math.ceil(RECORD_MS / 1000));
+            }}
+            accessibilityLabel="Enregistrer mes gestes pendant 10 secondes"
+          >
+            <Text style={styles.recText}>{recLeft > 0 ? `● Enregistrement… ${recLeft} s` : '● Enregistrer mes gestes (10 s)'}</Text>
+          </Pressable>
           <View style={styles.row}>
             <Text style={styles.label}>Vue</Text>
             <Chip label="3e personne" selected={view === 'troisieme'} onPress={() => setView('troisieme')} />
@@ -266,6 +291,8 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
   );
 }
 
+const RECORD_MS = 10000;
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#0d0b14' },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md },
@@ -279,6 +306,8 @@ const styles = StyleSheet.create({
   mini: { position: 'absolute', left: spacing.sm, top: spacing.sm, width: MINI_W, height: MINI_H, borderRadius: radius.md, overflow: 'hidden', backgroundColor: '#000', borderWidth: 2, borderColor: 'rgba(255,255,255,0.35)' },
   bottom: { padding: spacing.md, gap: spacing.sm, backgroundColor: colors.background },
   counts: { color: colors.text, fontSize: 13, textAlign: 'center' },
+  recBtn: { alignSelf: 'center', paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border },
+  recText: { color: colors.text, fontSize: 13, fontWeight: '700' },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, justifyContent: 'center' },
   label: { color: colors.textMuted, fontSize: 13, fontWeight: '700' },
 });
