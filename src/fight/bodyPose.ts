@@ -57,11 +57,13 @@ const J = {
 } as const;
 
 /** Longueurs par défaut, en largeurs d'épaules. */
-const DEFAULT_LEN = { upper: 0.8, fore: 0.75, thigh: 1.25, shin: 1.2, hand: 0.28, foot: 0.45 };
+const DEFAULT_LEN = { upper: 0.75, fore: 0.7, thigh: 1.1, shin: 1.05, hand: 0.28, foot: 0.45 };
 type Seg = keyof typeof DEFAULT_LEN;
 
 /** Largeur d'épaules réelle supposée (m), pour convertir décalages et descente. */
 const SHOULDER_M = 0.36;
+/** Part de la profondeur estimée (raccourcissement) appliquée aux membres. */
+const DEPTH_GAIN = 0.6;
 const MIN_VIS = 0.5;
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -144,16 +146,21 @@ export class BodyTracker {
     return next;
   }
 
-  private dir(a: Vec, b: Vec, s: number, key: `${Arm}${Seg}`, def: number, forwardBias: number): Dir {
+  /**
+   * `initSign` : sens par défaut tant que z n'est pas net (+1 vers l'avant ; −1 pour le tibia, qui
+   * part vers l'arrière quand le genou plie). La profondeur est atténuée (DEPTH_GAIN) : elle reste un
+   * indice, et le pli visible à l'image (coude, genou) n'est pas effacé.
+   */
+  private dir(a: Vec, b: Vec, s: number, key: `${Arm}${Seg}`, def: number, forwardBias: number, initSign = 1): Dir {
     const dx = (b.x - a.x) / s;
     const dy = (b.y - a.y) / s;
     const d2 = Math.hypot(dx, dy);
     const L = this.learn(key, d2, def);
-    const depth = d2 < L ? Math.sqrt(L * L - d2 * d2) : 0;
+    const depth = d2 < L ? Math.sqrt(L * L - d2 * d2) * DEPTH_GAIN : 0;
     // z ML Kit : plus petit = plus près de la caméra = vers l'adversaire.
     // Avant / arrière avec hystérésis : il faut un indice net pour basculer (sinon ça clignote).
     const zHint = (a.z - b.z) / s + forwardBias;
-    const prev = this.sign[key] ?? 1;
+    const prev = this.sign[key] ?? initSign;
     const sign = prev > 0 ? (zHint < -0.2 ? -1 : 1) : zHint > 0.2 ? 1 : -1;
     this.sign[key] = sign;
     const z = sign * depth;
@@ -198,8 +205,8 @@ export class BodyTracker {
       const wr = P(J.wr[a]);
       if (seen(el, wr)) {
         arms[a] = {
-          upper: this.dir(sh, el, s, `${a}upper`, DEFAULT_LEN.upper, 0.15),
-          fore: this.dir(el, wr, s, `${a}fore`, DEFAULT_LEN.fore, 0.15),
+          upper: this.dir(sh, el, s, `${a}upper`, DEFAULT_LEN.upper, 0.1),
+          fore: this.dir(el, wr, s, `${a}fore`, DEFAULT_LEN.fore, 0),
         };
       }
       const pk = P(J.pinky[a]);
@@ -216,8 +223,8 @@ export class BodyTracker {
       const an = P(J.ank[a]);
       if (seen(hp, kn, an)) {
         legs[a] = {
-          thigh: this.dir(hp, kn, s, `${a}thigh`, DEFAULT_LEN.thigh, 0.05),
-          shin: this.dir(kn, an, s, `${a}shin`, DEFAULT_LEN.shin, -0.05),
+          thigh: this.dir(hp, kn, s, `${a}thigh`, DEFAULT_LEN.thigh, 0.1),
+          shin: this.dir(kn, an, s, `${a}shin`, DEFAULT_LEN.shin, -0.15, -1),
         };
       }
     }

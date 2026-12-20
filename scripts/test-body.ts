@@ -57,7 +57,7 @@ function pts(over: Record<number, [number, number, number]> = {}, shift: [number
   t.push(pts({ 13: [60, 200, 0], 15: [-40, 200, 0] }));
   const b = t.push(pts({ 13: [110, 200, -40], 15: [60, 200, -80] }))!;
   // 2D = 0,4 au lieu d'une longueur apprise de 0,9 : avance nette.
-  if (!(b.arms.L!.upper.z > 0.8)) fail('longueur apprise : ' + JSON.stringify(b.arms.L!.upper));
+  if (!(b.arms.L!.upper.z > 0.6)) fail('longueur apprise : ' + JSON.stringify(b.arms.L!.upper));
 }
 
 // Se baisser : descente positive ; se décaler vers la gauche de l'image = vers sa gauche.
@@ -113,6 +113,22 @@ function pts(over: Record<number, [number, number, number]> = {}, shift: [number
   for (let i = 0; i < 20; i++) t.push(pts(), i * 33);
   const b = t.push(pts({ 15: [60, 355, 0] }), 20 * 33)!;
   if (!(b.arms.L!.fore.x < 0.6)) fail('saut non lissé : ' + JSON.stringify(b.arms.L!.fore));
+}
+
+// Garde : coude bas, poing au menton → le coude reste plié (angle entre bras et avant-bras).
+{
+  const b = new BodyTracker().push(pts({ 13: [135, 275, -10], 15: [170, 165, -40] }))!;
+  const u = b.arms.L!.upper;
+  const f = b.arms.L!.fore;
+  const cos = u.x * f.x + u.y * f.y + u.z * f.z;
+  if (!(cos < 0)) fail('coude pas plié en garde : ' + cos.toFixed(2));
+}
+
+// Genou plié (genou en avant à l'image : cuisse et tibia raccourcis) → tibia vers l'arrière.
+{
+  const b = new BodyTracker().push(pts({ 25: [165, 420, -40], 27: [165, 500, 0] }))!;
+  const l = b.legs.L!;
+  if (!(l.thigh.z > 0.3 && l.shin.z < -0.3)) fail('genou : ' + JSON.stringify(l));
 }
 
 // Personne / épaules invisibles : null.
