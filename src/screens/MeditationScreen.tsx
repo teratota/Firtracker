@@ -24,6 +24,7 @@ import {
 } from '../meditation/meditation';
 import { colors, radius, spacing } from '../theme';
 import { Narrator } from '../meditation/narrator';
+import { Ambience, AMBIENCES, type AmbienceId } from '../meditation/ambience';
 import { pickVoice, rankFrenchVoices, VoiceInfo, voiceLabel } from '../meditation/voices';
 import { formatClock, formatShortDate, isoDaysAgo, todayISO } from '../utils/format';
 
@@ -42,11 +43,14 @@ interface Prefs {
   pace: 'calme' | 'normal';
   /** 'enregistree' = pistes pré-enregistrées (voix neuronale naturelle), 'telephone' = synthèse du téléphone. */
   narration: 'enregistree' | 'telephone';
+  /** Fond sonore sous la voix. */
+  ambience: AmbienceId;
+  ambienceVolume: 'doux' | 'moyen';
   breathVoice: boolean;
   haptics: boolean;
 }
 
-const DEFAULT_PREFS: Prefs = { category: 'meditation', program: 'coherence', minutes: {}, voice: true, pace: 'calme', narration: 'enregistree', breathVoice: true, haptics: true };
+const DEFAULT_PREFS: Prefs = { category: 'meditation', program: 'coherence', minutes: {}, voice: true, pace: 'calme', narration: 'enregistree', ambience: 'vagues', ambienceVolume: 'doux', breathVoice: true, haptics: true };
 
 function readJSON<T>(key: string, fallback: T): T {
   try {
@@ -162,6 +166,23 @@ export default function MeditationScreen() {
           value={prefs.breathVoice}
           onChange={(breathVoice) => update({ breathVoice })}
         />
+        <View style={styles.toggle}>
+          <View style={styles.flex}>
+            <Text style={styles.text}>Ambiance sonore</Text>
+            <Text style={styles.small}>Un fond doux sous la voix, pour rester dans la bulle</Text>
+          </View>
+        </View>
+        <View style={styles.chips}>
+          {AMBIENCES.map((a) => (
+            <Chip key={a.id} label={a.label} selected={(prefs.ambience ?? 'vagues') === a.id} onPress={() => update({ ambience: a.id })} />
+          ))}
+        </View>
+        {(prefs.ambience ?? 'vagues') !== 'aucune' ? (
+          <View style={[styles.chips, styles.mt]}>
+            <Chip label="Volume doux" selected={prefs.ambienceVolume !== 'moyen'} onPress={() => update({ ambienceVolume: 'doux' })} />
+            <Chip label="Volume moyen" selected={prefs.ambienceVolume === 'moyen'} onPress={() => update({ ambienceVolume: 'moyen' })} />
+          </View>
+        ) : null}
         <Toggle label="Vibrations douces" sub="À chaque changement de phase, pour respirer les yeux fermés" value={prefs.haptics} onChange={(haptics) => update({ haptics })} />
       </Card>
 
@@ -358,6 +379,7 @@ function SessionModal({ program, minutes, prefs, onClose }: { program: ProgramId
 
   const narrator = useMemo(() => new Narrator(prefs.narration !== 'telephone', speechOptions(prefs, sleepMode)), [prefs, sleepMode]);
   const speak = useCallback((text: string) => narrator.say(text), [narrator]);
+  const ambience = useMemo(() => new Ambience(prefs.ambience ?? 'vagues', prefs.ambienceVolume === 'moyen' ? 0.5 : 0.3), [prefs]);
 
   // Animation du cercle : boucle d'images, sans re-rendre l'écran.
   useEffect(() => {
@@ -379,6 +401,7 @@ function SessionModal({ program, minutes, prefs, onClose }: { program: ProgramId
   // Horloge : annonces vocales, vibrations, fin de séance.
   useEffect(() => {
     activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => undefined);
+    ambience.play();
     const id = setInterval(() => {
       if (startedAt.current === null) return;
       const t = elapsedNow();
@@ -386,6 +409,7 @@ function SessionModal({ program, minutes, prefs, onClose }: { program: ProgramId
         base.current = plan.total;
         startedAt.current = null;
         setDone(true);
+        ambience.fadeOut(sleepMode ? 20000 : 6000);
         deactivateKeepAwake(KEEP_AWAKE_TAG);
         setTick((n) => n + 1);
         return;
@@ -419,6 +443,7 @@ function SessionModal({ program, minutes, prefs, onClose }: { program: ProgramId
     return () => {
       clearInterval(id);
       narrator.release();
+      ambience.release();
       deactivateKeepAwake(KEEP_AWAKE_TAG);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -429,9 +454,11 @@ function SessionModal({ program, minutes, prefs, onClose }: { program: ProgramId
       base.current = elapsedNow();
       startedAt.current = null;
       narrator.stop();
+      ambience.pause();
       setPaused(true);
     } else {
       startedAt.current = Date.now();
+      ambience.play();
       setPaused(false);
     }
   };

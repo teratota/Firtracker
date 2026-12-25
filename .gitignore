@@ -16,3 +16,4 @@ yarn-error.log
 .env.local
 assets/*.png
 assets/models/
+__pycache__/
