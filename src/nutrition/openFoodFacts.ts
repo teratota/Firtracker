@@ -24,6 +24,8 @@ export interface OffProduct {
   fruitsPct: number | null;
   ingredients: string | null;
   allergens: string[];
+  /** « Peut contenir des traces de… » ; absent des fiches enregistrées avant l'ajout de ce champ. */
+  traces?: string[];
 }
 
 export const FIELDS = [
@@ -47,6 +49,7 @@ export const FIELDS = [
   'ingredients_text_fr',
   'ingredients_text',
   'allergens_tags',
+  'traces_tags',
 ].join(',');
 
 export class OffError extends Error {
@@ -71,6 +74,10 @@ const num = (v: unknown): number | null => {
   const n = typeof v === 'string' ? Number(v.replace(',', '.')) : typeof v === 'number' ? v : NaN;
   return Number.isFinite(n) ? n : null;
 };
+
+/** ['en:milk', 'fr:avoine'] → ['milk', 'avoine'] */
+const stripLang = (tags: unknown): string[] =>
+  (Array.isArray(tags) ? tags : []).map((t) => String(t).replace(/^[a-z]{2}:/, ''));
 
 const NUTRIMENTS: [string, string][] = [
   ['kcal', 'energy-kcal_100g'],
@@ -133,9 +140,8 @@ export function parseOffProduct(code: string, p: any): OffProduct {
     isBeverage,
     fruitsPct: num(n['fruits-vegetables-nuts-estimate-from-ingredients_100g']) ?? num(n['fruits-vegetables-nuts_100g']),
     ingredients: String(p?.ingredients_text_fr || p?.ingredients_text || '').trim() || null,
-    allergens: (Array.isArray(p?.allergens_tags) ? p.allergens_tags : []).map((t: string) =>
-      String(t).replace(/^[a-z]{2}:/, '')
-    ),
+    allergens: stripLang(p?.allergens_tags),
+    traces: stripLang(p?.traces_tags),
   };
 }
 
