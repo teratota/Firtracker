@@ -18,6 +18,8 @@ import { PoseSkeleton } from './PoseSkeleton';
 import { Chip } from './ui';
 import { colors, radius, spacing } from '../theme';
 import { shareGestureRecording } from '../fight/recording';
+import { Match, ROUNDS } from '../fight/match';
+import type { Difficulty, MatchEvent, OppAction } from '../fight/match';
 import type { RecordedFrame } from '../fight/recording';
 
 /**
@@ -49,6 +51,15 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
   const [view, setView] = useState<CamView>('troisieme');
   // Détection précise : modèle ML Kit plus fin (mêmes 33 points, mieux placés) mais moins d'images par seconde.
   const [precise, setPrecise] = useState(false);
+  // Combat : l'adversaire attaque, points de vie, rounds. Libre : il ne fait que garder (entraînement).
+  const [mode, setMode] = useState<'combat' | 'libre'>('combat');
+  const modeRef = useRef<'combat' | 'libre'>('combat');
+  const [difficulty, setDifficulty] = useState<Difficulty>('moyen');
+  const match = useRef(new Match('moyen'));
+  const [fight, setFight] = useState({ me: 100, opp: 100, round: 1, left: 60, phase: 'combat' as Match['phase'] });
+  const [banner, setBanner] = useState<{ text: string; tone: 'alerte' | 'bien' | 'mal' | 'info'; at: number } | null>(null);
+  const [hurt, setHurt] = useState(0);
+  const [result, setResult] = useState<Match | null>(null);
   // Enregistrement de tes gestes (points bruts) à partager, pour les rejouer et régler l'avatar.
   const recording = useRef<{ start: number; frames: RecordedFrame[] } | null>(null);
   const [recLeft, setRecLeft] = useState(0);
@@ -76,6 +87,43 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
   useEffect(() => {
     detector.current.setSensitivity(sensitivity);
   }, [sensitivity]);
+  const newMatch = (d: Difficulty = difficulty) => {
+    match.current = new Match(d);
+    setResult(null);
+    setBanner(null);
+  };
+  useEffect(() => {
+    modeRef.current = mode;
+    newMatch();
+  }, [mode, difficulty]);
+
+  /** Événements du combat → bannière, vibration, secousse. */
+  const onMatchEvents = (events: MatchEvent[], now: number) => {
+    for (const e of events) {
+      if (e.kind === 'annonce') {
+        setBanner({ text: e.attack === 'direct' ? '⚠ Direct : esquive ou garde !' : '⚠ Crochet : baisse-toi ou garde !', tone: 'alerte', at: now });
+        Vibration.vibrate(30);
+      } else if (e.kind === 'touche-toi') {
+        setBanner({ text: e.text, tone: 'mal', at: now });
+        setHurt(now);
+        arenaRef.current?.impact(0.08);
+        Vibration.vibrate(160);
+      } else if (e.kind === 'bloque') {
+        setBanner({ text: e.text, tone: 'info', at: now });
+        arenaRef.current?.impact(0.02);
+      } else if (e.kind === 'evite' || e.kind === 'contre') {
+        setBanner({ text: e.text, tone: 'bien', at: now });
+      } else if (e.kind === 'touche-lui') {
+        setBanner({ text: e.text, tone: 'bien', at: now });
+      } else if (e.kind === 'round' || e.kind === 'pause') {
+        setBanner({ text: e.text, tone: 'info', at: now });
+      } else if (e.kind === 'ko' || e.kind === 'fin') {
+        setBanner({ text: e.text, tone: match.current.winner === 'toi' ? 'bien' : 'mal', at: now });
+        setResult(match.current);
+      }
+    }
+  };
+
   useEffect(() => {
     viewRef.current = view;
     arenaRef.current?.setView(view);
@@ -99,6 +147,8 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
         defense: stats.current.defense,
       });
       setTouches(touchCount.current);
+      const m = match.current;
+      setFight({ me: m.me, opp: m.opp, round: m.round, left: Math.ceil(m.timeLeft(Date.now()) / 1000), phase: m.phase });
     }, 250);
     return () => clearInterval(id);
   }, [visible]);
@@ -182,11 +232,20 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
         const dt = Math.min(0.1, (now - prev) / 1000);
         prev = now;
         meters.current.r3d.tick(now);
-        // Adversaire : garde, et toutes les 4 s il ouvre sa garde 1,2 s (cible).
-        const cycle = ((now - start) / 1000) % 4;
-        const want: FighterPose = cycle > 2.8 ? 'open' : 'guard';
+        let want: FighterPose;
+        const combat = modeRef.current === 'combat';
+        if (combat) {
+          onMatchEvents(match.current.update(now, stats.current.defense), now);
+          want = OPP_POSE[match.current.oppAction()];
+        } else {
+          // Libre : garde, et toutes les 4 s il ouvre sa garde 1,2 s (cible).
+          const cycle = ((now - start) / 1000) % 4;
+          want = cycle > 2.8 ? 'open' : 'guard';
+        }
         // L'adversaire encaisse (recul de tête) quand un de tes gants touche sa tête.
-        touchCount.current += arena.frame((now - start) / 1000, dt, arms.current, want, body.current);
+        const hits = arena.frame((now - start) / 1000, dt, arms.current, want, body.current);
+        touchCount.current += hits;
+        if (combat) for (let i = 0; i < hits; i++) onMatchEvents(match.current.playerHit(now), now);
       };
       raf.current = requestAnimationFrame(loop);
     } catch (err: any) {
@@ -229,6 +288,46 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
             </View>
           ) : null}
 
+          {mode === 'combat' ? (
+            <View style={styles.fightHud} pointerEvents="none">
+              <View style={styles.hpRow}>
+                <Text style={styles.hpLabel}>Toi</Text>
+                <View style={styles.hpTrack}>
+                  <View style={[styles.hpFill, { width: `${fight.me}%`, backgroundColor: '#3b6cf6' }]} />
+                </View>
+              </View>
+              <Text style={styles.clock}>
+                {fight.phase === 'pause' ? `Pause ${fmt(fight.left)}` : fight.phase === 'fin' ? 'Terminé' : `Round ${fight.round}/${ROUNDS} · ${fmt(fight.left)}`}
+              </Text>
+              <View style={styles.hpRow}>
+                <Text style={styles.hpLabel}>Lui</Text>
+                <View style={styles.hpTrack}>
+                  <View style={[styles.hpFill, { width: `${fight.opp}%`, backgroundColor: '#f2552c' }]} />
+                </View>
+              </View>
+            </View>
+          ) : null}
+          {mode === 'combat' && banner && Date.now() - banner.at < (banner.tone === 'alerte' ? 1600 : 1100) ? (
+            <View style={[styles.banner, styles[`banner_${banner.tone}`]]} pointerEvents="none">
+              <Text style={styles.bannerText}>{banner.text}</Text>
+            </View>
+          ) : null}
+          {hurt && Date.now() - hurt < 300 ? <View style={styles.hurt} pointerEvents="none" /> : null}
+          {result ? (
+            <View style={styles.result}>
+              <Text style={styles.resultTitle}>{result.winner === 'toi' ? (result.byKo ? 'Victoire par KO 🥊' : 'Victoire aux points') : result.byKo ? 'KO… tu as perdu' : 'Défaite aux points'}</Text>
+              <Text style={styles.resultLine}>
+                Esquivés {result.stats.evites} · Bloqués {result.stats.bloques} · Encaissés {result.stats.encaisses}
+              </Text>
+              <Text style={styles.resultLine}>
+                Tes touches {result.stats.touches} dont {result.stats.contres} contres
+              </Text>
+              <Pressable style={styles.resultBtn} onPress={() => newMatch()} accessibilityLabel="Rejouer le combat">
+                <Text style={styles.resultBtnText}>Rejouer</Text>
+              </Pressable>
+            </View>
+          ) : null}
+
           {glError ? <Text style={styles.msg}>3D indisponible : {glError}</Text> : null}
           {!liveAvailable ? <Text style={styles.msg}>La détection en direct n'est pas disponible sur cette version de l'appli.</Text> : null}
           {granted === false ? <Text style={styles.msg}>Autorise l'appareil photo pour que l'adversaire te voie.</Text> : null}
@@ -265,6 +364,19 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
             <Text style={styles.recText}>{recLeft > 0 ? `● Enregistrement… ${recLeft} s` : '● Enregistrer mes gestes (10 s)'}</Text>
           </Pressable>
           <View style={styles.row}>
+            <Text style={styles.label}>Mode</Text>
+            <Chip label="Combat" selected={mode === 'combat'} onPress={() => setMode('combat')} />
+            <Chip label="Libre" selected={mode === 'libre'} onPress={() => setMode('libre')} />
+          </View>
+          {mode === 'combat' ? (
+            <View style={styles.row}>
+              <Text style={styles.label}>Niveau</Text>
+              <Chip label="Facile" selected={difficulty === 'facile'} onPress={() => setDifficulty('facile')} />
+              <Chip label="Moyen" selected={difficulty === 'moyen'} onPress={() => setDifficulty('moyen')} />
+              <Chip label="Difficile" selected={difficulty === 'difficile'} onPress={() => setDifficulty('difficile')} />
+            </View>
+          ) : null}
+          <View style={styles.row}>
             <Text style={styles.label}>Vue</Text>
             <Chip label="3e personne" selected={view === 'troisieme'} onPress={() => setView('troisieme')} />
             <Chip label="1re personne" selected={view === 'premiere'} onPress={() => setView('premiere')} />
@@ -293,6 +405,19 @@ export default function CombatProto({ visible, stance, onClose }: Props) {
 
 const RECORD_MS = 10000;
 
+/** Pose 3D de l'adversaire selon ce qu'il fait dans le combat. */
+const OPP_POSE: Record<OppAction, FighterPose> = {
+  garde: 'guard',
+  ouvert: 'open',
+  'arme-direct': 'windDirect',
+  direct: 'direct',
+  'arme-crochet': 'windHook',
+  crochet: 'hook',
+  sonne: 'hit',
+};
+
+const fmt = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#0d0b14' },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md },
@@ -310,4 +435,22 @@ const styles = StyleSheet.create({
   recText: { color: colors.text, fontSize: 13, fontWeight: '700' },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, justifyContent: 'center' },
   label: { color: colors.textMuted, fontSize: 13, fontWeight: '700' },
+  fightHud: { position: 'absolute', left: spacing.md, right: spacing.md, bottom: spacing.sm, gap: 4, backgroundColor: 'rgba(15,23,42,0.72)', borderRadius: radius.md, padding: spacing.sm },
+  hpRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  hpLabel: { color: '#fff', fontSize: 12, fontWeight: '800', width: 28 },
+  hpTrack: { flex: 1, height: 10, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.2)', overflow: 'hidden' },
+  hpFill: { height: '100%', borderRadius: 5 },
+  clock: { color: '#fff', fontSize: 13, fontWeight: '800', textAlign: 'center', fontVariant: ['tabular-nums'] },
+  banner: { position: 'absolute', top: '30%', alignSelf: 'center', borderRadius: 999, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
+  banner_alerte: { backgroundColor: '#ffb020' },
+  banner_bien: { backgroundColor: '#4dff9a' },
+  banner_mal: { backgroundColor: '#ff4d4d' },
+  banner_info: { backgroundColor: 'rgba(15,23,42,0.85)' },
+  bannerText: { color: '#111', fontSize: 20, fontWeight: '900' },
+  hurt: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderWidth: 18, borderColor: 'rgba(255,40,40,0.55)' },
+  result: { position: 'absolute', left: spacing.lg, right: spacing.lg, top: '25%', backgroundColor: 'rgba(15,23,42,0.92)', borderRadius: radius.md, padding: spacing.lg, gap: spacing.sm, alignItems: 'center' },
+  resultTitle: { color: '#fff', fontSize: 22, fontWeight: '900' },
+  resultLine: { color: '#e2e8f0', fontSize: 13 },
+  resultBtn: { marginTop: spacing.sm, backgroundColor: '#3b6cf6', borderRadius: 999, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
+  resultBtnText: { color: '#fff', fontWeight: '800', fontSize: 15 },
 });

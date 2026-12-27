@@ -14,7 +14,7 @@ import type { BodyPose, Dir } from './bodyPose';
 export type Quality = 'haute' | 'economie';
 /** Style épuré : fond clair uni, mannequins d'une seule couleur (toi blanc, l'adversaire gris). */
 const LOOK = { bg: 0xeef0f4, floor: 0xe6e9ef, disc: 0xd9dde6, me: 0xf4f4f2, meGlove: 0x3b6cf6, opp: 0x8a8f99, oppGlove: 0xf2552c };
-export type FighterPose = 'guard' | 'open' | 'hit' | 'hook';
+export type FighterPose = 'guard' | 'open' | 'hit' | 'hook' | 'windHook' | 'windDirect' | 'direct';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
@@ -26,6 +26,8 @@ interface PoseDef {
   tilt: number;
   yaw: number;
   lean: number;
+  /** Pas en avant (m) : l'adversaire avance sur son coup. */
+  step?: number;
   /** Inclinaison latérale du buste (avatar). */
   roll?: number;
   /** Jambes (avatar) : directions hanche → genou et genou → cheville, repère du combattant. */
@@ -40,7 +42,11 @@ interface PoseDef {
 const POSES: Record<FighterPose, PoseDef> = {
   guard: { lg: V(0.11, 1.52, 0.3), rg: V(-0.12, 1.5, 0.28), le: V(0.27, 1.2, 0.16), re: V(-0.27, 1.2, 0.14), tilt: 0.05, yaw: 0.18, lean: 0.06 },
   open: { lg: V(0.44, 1.05, 0.22), rg: V(-0.38, 1.15, 0.3), le: V(0.4, 1.22, 0.06), re: V(-0.38, 1.2, 0.1), tilt: -0.05, yaw: -0.1, lean: -0.04 },
-  hook: { lg: V(0.1, 1.52, 0.28), rg: V(-0.16, 1.5, 0.5), le: V(0.27, 1.2, 0.14), re: V(-0.55, 1.47, 0.22), tilt: 0.1, yaw: 0.55, lean: 0.1 },
+  hook: { lg: V(0.1, 1.52, 0.28), rg: V(-0.16, 1.5, 0.5), le: V(0.27, 1.2, 0.14), re: V(-0.55, 1.47, 0.22), tilt: 0.1, yaw: 0.55, lean: 0.1, step: 0.1 },
+  // Armé du crochet (poing droit écarté, épaule en arrière), puis direct armé et lancé.
+  windHook: { lg: V(0.11, 1.52, 0.3), rg: V(-0.45, 1.4, 0.05), le: V(0.27, 1.2, 0.16), re: V(-0.5, 1.25, -0.1), tilt: 0.05, yaw: -0.45, lean: 0.04 },
+  windDirect: { lg: V(0.12, 1.52, 0.32), rg: V(-0.14, 1.42, 0), le: V(0.27, 1.2, 0.16), re: V(-0.32, 1.12, -0.12), tilt: 0.05, yaw: -0.35, lean: 0.02, step: -0.05 },
+  direct: { lg: V(0.16, 1.45, 0.2), rg: V(-0.02, 1.55, 0.62), le: V(0.3, 1.2, 0.1), re: V(-0.12, 1.5, 0.32), tilt: 0.05, yaw: 0.45, lean: 0.12, step: 0.12 },
   hit: { lg: V(0.4, 1.0, 0.12), rg: V(-0.42, 1.02, 0.1), le: V(0.36, 1.2, 0.02), re: V(-0.36, 1.2, 0.02), tilt: -0.45, yaw: -0.25, lean: -0.15 },
 };
 
@@ -238,6 +244,7 @@ class Fighter {
     c.tilt += (want.tilt - c.tilt) * k;
     c.yaw += (want.yaw - c.yaw) * k;
     c.lean += (want.lean - c.lean) * k;
+    c.step = (c.step ?? 0) + ((want.step ?? 0) - (c.step ?? 0)) * k;
     c.roll = (c.roll ?? 0) + ((want.roll ?? 0) - (c.roll ?? 0)) * k;
     for (const s of ['L', 'R'] as Arm[]) {
       const w = want.legs?.[s];
@@ -284,7 +291,7 @@ class Fighter {
         lunge = Math.max(lunge, q < 0.35 ? Math.sin(((q / 0.35) * Math.PI) / 2) : Math.max(0, 1 - ((q - 0.35) / 0.65) ** 2));
       }
     }
-    this.model.position.z = lunge * 0.14;
+    this.model.position.z = Math.max(lunge * 0.14, c.step ?? 0) + Math.min(0, c.step ?? 0);
     this.root.updateMatrixWorld(true);
     const W = (v: THREE.Vector3) => this.root.localToWorld(v.clone());
     const L = (o: THREE.Object3D) => this.root.worldToLocal(o.getWorldPosition(new THREE.Vector3()));
@@ -484,6 +491,8 @@ export interface Arena {
    */
   frame(time: number, dt: number, arms: Record<Arm, ArmState>, pose: FighterPose, body?: BodyPose | null): number;
   setView(view: View): void;
+  /** Tu encaisses un coup : secousse de caméra. */
+  impact(strength?: number): void;
   /** Un coup reconnu : le gant part jusqu'à la tête de l'adversaire (crochet/uppercut : un peu décalé). */
   punch(arm: Arm, kind: string): void;
   dispose(): void;
@@ -640,6 +649,9 @@ export async function createArena(gl: ExpoGL, quality: Quality, initialView: Vie
       return contacts;
     },
     setView,
+    impact(strength = 0.06) {
+      shake = Math.max(shake, strength);
+    },
     punch(arm, kind) {
       const head = opp.headWorld();
       const side = arm === 'L' ? -1 : 1;
