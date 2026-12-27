@@ -12,6 +12,7 @@ import {
   saveScannedProduct,
 } from '../db/database';
 import { computeHealthScore, HealthScore, NUTRISCORE_COLORS } from '../nutrition/healthScore';
+import { allergenInfo } from '../nutrition/allergens';
 import { fetchOffProduct, isValidBarcode, OffError, OffProduct, searchOffByName } from '../nutrition/openFoodFacts';
 import { aisleFor } from '../shopping/aisles';
 import { alpha, colors, radius, spacing } from '../theme';
@@ -80,9 +81,19 @@ export default function BarcodeScanner({ visible, initialCode, onClose, onChange
     const cached = await getScannedProduct(code).catch(() => null);
     if (cached && !forceNetwork) {
       try {
-        const product: OffProduct = JSON.parse(cached.product_json);
-        setPhase({ kind: 'product', product, score: computeHealthScore(product), cachedAt: cached.scanned_at });
-        await saveScannedProduct(code, product.name, product.brand, cached.score, cached.product_json);
+        let product: OffProduct = JSON.parse(cached.product_json);
+        let cachedAt: string | undefined = cached.scanned_at;
+        if (!product.traces) {
+          // Fiche enregistrée avant l'ajout des traces d'allergènes : on la complète si on a du réseau.
+          const fresh = await fetchOffProduct(code, 5000).catch(() => null);
+          if (fresh) {
+            product = fresh;
+            cachedAt = undefined;
+          }
+        }
+        const score = computeHealthScore(product);
+        setPhase({ kind: 'product', product, score, cachedAt });
+        await saveScannedProduct(code, product.name, product.brand, score.score, JSON.stringify(product));
         return;
       } catch {
         // cache illisible : on retente en ligne
@@ -353,6 +364,7 @@ function ResultsList({
                 </View>
               ) : null}
             </View>
+            <AllergensLine product={p} />
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.textDim} />
         </Pressable>
@@ -360,6 +372,68 @@ function ResultsList({
       <Button label="Nouvelle recherche" variant="secondary" onPress={onNewSearch} style={{ marginTop: spacing.md }} />
       <Text style={styles.source}>Données : Open Food Facts</Text>
     </ScrollView>
+  );
+}
+
+/* -------------------------------- Allergènes ------------------------------- */
+
+function AllergensLine({ product }: { product: OffProduct }) {
+  const { contains, traces, status } = allergenInfo(product);
+  const text =
+    status === 'none'
+      ? 'Allergènes : aucun déclaré'
+      : status === 'unknown'
+        ? 'Allergènes : non renseignés'
+        : [
+            contains.length ? `Contient : ${contains.join(', ')}` : '',
+            traces.length ? `Traces : ${traces.join(', ')}` : '',
+          ]
+            .filter(Boolean)
+            .join(' · ');
+  return <Text style={styles.resAllerg}>{text}</Text>;
+}
+
+function AllergensCard({ product }: { product: OffProduct }) {
+  const { contains, traces, status } = allergenInfo(product);
+  const chips = (names: string[], trace: boolean) => (
+    <View style={styles.allergChips}>
+      {names.map((n) => (
+        <View key={n} style={[styles.allergChip, trace && styles.allergTrace]}>
+          <Text style={styles.allergText}>{n}</Text>
+        </View>
+      ))}
+    </View>
+  );
+  return (
+    <View style={styles.allergBox}>
+      <View style={styles.allergHead}>
+        <Ionicons
+          name={status === 'listed' ? 'warning' : 'information-circle-outline'}
+          size={20}
+          color={status === 'listed' ? colors.warning : colors.textMuted}
+        />
+        <Text style={styles.allergTitle}>Allergènes</Text>
+      </View>
+      {contains.length ? (
+        <>
+          <Text style={styles.allergSub}>Contient</Text>
+          {chips(contains, false)}
+        </>
+      ) : null}
+      {traces.length ? (
+        <>
+          <Text style={styles.allergSub}>Peut contenir des traces de</Text>
+          {chips(traces, true)}
+        </>
+      ) : null}
+      {status === 'none' ? <Text style={styles.allergSub}>Aucun allergène déclaré sur la fiche.</Text> : null}
+      {status === 'unknown' ? (
+        <Text style={styles.allergSub}>Aucune information sur la fiche : le produit peut quand même en contenir.</Text>
+      ) : null}
+      <Text style={styles.allergNote}>
+        Données saisies par la communauté, parfois incomplètes. En cas d’allergie, vérifie toujours l’emballage.
+      </Text>
+    </View>
   );
 }
 
@@ -463,6 +537,8 @@ function ProductSheet({
           <Text style={[styles.scoreLabel, { color: s.color }]}>{s.label}</Text>
         </View>
       </View>
+
+      <AllergensCard product={p} />
 
       {/* Réaction de la mascotte */}
       <MascotBubble
@@ -581,7 +657,6 @@ function ProductSheet({
           <Text style={styles.ingr} numberOfLines={showAll ? undefined : 3}>
             {p.ingredients}
           </Text>
-          {p.allergens.length ? <Text style={styles.allerg}>Allergènes : {p.allergens.join(', ')}</Text> : null}
         </Pressable>
       ) : null}
 
@@ -755,7 +830,23 @@ const styles = StyleSheet.create({
   tSub: { color: colors.textMuted, paddingLeft: spacing.md },
   tVal: { color: colors.text, fontWeight: '700' },
   ingr: { color: colors.textMuted, fontSize: 13, lineHeight: 18 },
-  allerg: { color: colors.warning, fontSize: 12, marginTop: 6, fontWeight: '700' },
+  allergBox: { backgroundColor: colors.card, borderRadius: radius.md, padding: spacing.md, marginTop: spacing.md },
+  allergHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  allergTitle: { color: colors.text, fontSize: 16, fontWeight: '800' },
+  allergSub: { color: colors.textMuted, fontSize: 12, marginTop: spacing.sm },
+  allergChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
+  allergChip: {
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.danger,
+    backgroundColor: alpha(colors.danger, 0.15),
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  allergTrace: { borderColor: colors.warning, borderStyle: 'dashed', backgroundColor: 'transparent' },
+  allergText: { color: colors.text, fontSize: 13, fontWeight: '700' },
+  allergNote: { color: colors.textDim, fontSize: 11, marginTop: spacing.sm, lineHeight: 15 },
+  resAllerg: { color: colors.textMuted, fontSize: 11, marginTop: 4 },
   actions: { marginTop: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: spacing.sm },
   qtyRow: { flexDirection: 'row', alignItems: 'flex-end', marginBottom: spacing.sm },

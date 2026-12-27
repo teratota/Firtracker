@@ -119,6 +119,9 @@ kcal par kg et par km. Ce sont des estimations (±20-30 %), pas des mesures.
   saisie manuelle possible.
 - Fiche produit via **Open Food Facts** (`src/nutrition/openFoodFacts.ts`) : seule fonction qui nécessite Internet ;
   chaque produit scanné est gardé en base (`scanned_products`) et reste consultable hors-ligne.
+- **Allergènes** (`src/nutrition/allergens.ts`) : en haut de la fiche et dans les résultats de recherche, allergènes
+  contenus et traces possibles, en français. « Non renseigné » est distingué de « aucun déclaré ».
+  Test : `node --experimental-strip-types --import ./scripts/ts-resolve.mjs scripts/test-allergens.ts`.
 - **Note santé /100** (`src/nutrition/healthScore.ts`) : 60 pts nutrition (points du Nutri-Score, recalculés si
   absents), 30 pts additifs (liste des additifs controversés, un additif « à éviter » plafonne à 49), 10 pts bio.
   Défauts / qualités selon les seuils « feux tricolores ». Test : `node --experimental-strip-types scripts/test-health-score.ts`.
