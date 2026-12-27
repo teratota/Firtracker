@@ -1,5 +1,5 @@
 /**
- * Bibliothèque d'exercices de musculation.
+ * Bibliothèque d'exercices de musculation et de CrossFit.
  *
  * Dépense énergétique estimée avec les valeurs MET du 2024 Adult Compendium of Physical Activities
  * (Herrmann et al., J Sport Health Sci 2024 — https://pacompendium.com) :
@@ -32,6 +32,9 @@ export const MUSCLE_GROUPS: MuscleGroup[] = [
   'Full body',
 ];
 
+/** Filtres de la bibliothèque : un groupe musculaire, ou tous les mouvements de CrossFit. */
+export type ExerciseFilter = MuscleGroup | 'CrossFit';
+
 export type Equipment = 'Barre' | 'Haltères' | 'Machine' | 'Poulie' | 'Poids du corps' | 'Kettlebell' | 'Autre';
 
 export interface ExerciseDef {
@@ -44,6 +47,10 @@ export interface ExerciseDef {
   secPerRep: number;
   /** Exercice chronométré (gainage, corde…) : on saisit des minutes plutôt que des reps. */
   timed?: boolean;
+  /** Mouvement courant en CrossFit (filtre « CrossFit » de la bibliothèque). */
+  crossfit?: boolean;
+  /** Technique ou très exigeant : jamais proposé par le générateur, à choisir soi-même. */
+  advanced?: boolean;
   aliases?: string[];
 }
 
@@ -62,17 +69,17 @@ export const EXERCISES: ExerciseDef[] = [
   { name: 'Écarté haltères', group: 'Pectoraux', equipment: 'Haltères', met: W, secPerRep: 3.5 },
   { name: 'Écarté à la poulie', group: 'Pectoraux', equipment: 'Poulie', met: W, secPerRep: 3, aliases: ['cable fly', 'vis-à-vis'] },
   { name: 'Pec deck', group: 'Pectoraux', equipment: 'Machine', met: W, secPerRep: 3, aliases: ['butterfly'] },
-  { name: 'Pompes', group: 'Pectoraux', equipment: 'Poids du corps', met: BW, secPerRep: 2, aliases: ['push-up', 'push up'] },
+  { name: 'Pompes', group: 'Pectoraux', equipment: 'Poids du corps', met: BW, secPerRep: 2, crossfit: true, aliases: ['push-up', 'push up'] },
   { name: 'Pompes lestées', group: 'Pectoraux', equipment: 'Poids du corps', met: BW, secPerRep: 2.5 },
   { name: 'Dips', group: 'Pectoraux', equipment: 'Poids du corps', met: BW, secPerRep: 2.5 },
 
   // Dos
-  { name: 'Tractions', group: 'Dos', equipment: 'Poids du corps', met: BW, secPerRep: 3, aliases: ['pull-up', 'pull up', 'traction'] },
+  { name: 'Tractions', group: 'Dos', equipment: 'Poids du corps', met: BW, secPerRep: 3, crossfit: true, aliases: ['pull-up', 'pull up', 'traction'] },
   { name: 'Tirage vertical', group: 'Dos', equipment: 'Poulie', met: W, secPerRep: 3, aliases: ['lat pulldown', 'tirage poitrine'] },
   { name: 'Tirage horizontal', group: 'Dos', equipment: 'Poulie', met: W, secPerRep: 3, aliases: ['rowing poulie', 'seated row'] },
   { name: 'Rowing barre', group: 'Dos', equipment: 'Barre', met: VIG, secPerRep: 3, aliases: ['barbell row'] },
   { name: 'Rowing haltère', group: 'Dos', equipment: 'Haltères', met: W, secPerRep: 3, aliases: ['dumbbell row'] },
-  { name: 'Soulevé de terre', group: 'Dos', equipment: 'Barre', met: HEAVY, secPerRep: 4, aliases: ['deadlift', 'sdt'] },
+  { name: 'Soulevé de terre', group: 'Dos', equipment: 'Barre', met: HEAVY, secPerRep: 4, crossfit: true, aliases: ['deadlift', 'sdt'] },
   { name: 'Pull-over', group: 'Dos', equipment: 'Haltères', met: W, secPerRep: 3 },
   { name: 'Extensions lombaires', group: 'Dos', equipment: 'Poids du corps', met: BW, secPerRep: 2.5, aliases: ['hyperextension'] },
 
@@ -97,7 +104,7 @@ export const EXERCISES: ExerciseDef[] = [
 
   // Jambes
   { name: 'Squats', group: 'Jambes', equipment: 'Barre', met: HEAVY, secPerRep: 4, aliases: ['squat', 'back squat'] },
-  { name: 'Front squat', group: 'Jambes', equipment: 'Barre', met: HEAVY, secPerRep: 4 },
+  { name: 'Front squat', group: 'Jambes', equipment: 'Barre', met: HEAVY, secPerRep: 4, crossfit: true },
   { name: 'Squat goblet', group: 'Jambes', equipment: 'Haltères', met: W, secPerRep: 3 },
   { name: 'Presse à cuisses', group: 'Jambes', equipment: 'Machine', met: HEAVY, secPerRep: 3.5, aliases: ['leg press', 'presse'] },
   { name: 'Fentes', group: 'Jambes', equipment: 'Haltères', met: BW, secPerRep: 3, aliases: ['lunges', 'fente'] },
@@ -106,7 +113,7 @@ export const EXERCISES: ExerciseDef[] = [
   { name: 'Leg curl', group: 'Jambes', equipment: 'Machine', met: W, secPerRep: 2.5, aliases: ['ischios machine'] },
   { name: 'Soulevé de terre roumain', group: 'Jambes', equipment: 'Barre', met: HEAVY, secPerRep: 4, aliases: ['rdl', 'romanian deadlift'] },
   { name: 'Mollets debout', group: 'Jambes', equipment: 'Machine', met: W, secPerRep: 2, aliases: ['calf raise', 'mollets'] },
-  { name: 'Squats poids du corps', group: 'Jambes', equipment: 'Poids du corps', met: BW, secPerRep: 2, aliases: ['air squat'] },
+  { name: 'Squats poids du corps', group: 'Jambes', equipment: 'Poids du corps', met: BW, secPerRep: 2, crossfit: true, aliases: ['air squat'] },
 
   // Fessiers
   { name: 'Hip thrust', group: 'Fessiers', equipment: 'Barre', met: HEAVY, secPerRep: 3, aliases: ['hip-thrust'] },
@@ -124,14 +131,42 @@ export const EXERCISES: ExerciseDef[] = [
   { name: 'Mountain climbers', group: 'Abdos', equipment: 'Poids du corps', met: CAL_V, secPerRep: 1, aliases: ['mountain climber'] },
 
   // Full body
-  { name: 'Burpees', group: 'Full body', equipment: 'Poids du corps', met: CAL_V, secPerRep: 3, aliases: ['burpee'] },
+  { name: 'Burpees', group: 'Full body', equipment: 'Poids du corps', met: CAL_V, secPerRep: 3, crossfit: true, aliases: ['burpee'] },
   { name: 'Jumping jacks', group: 'Full body', equipment: 'Poids du corps', met: CAL_V, secPerRep: 1, aliases: ['jumping jack'] },
-  { name: 'Kettlebell swing', group: 'Full body', equipment: 'Kettlebell', met: 9.8, secPerRep: 1.5, aliases: ['swing'] },
-  { name: 'Thruster', group: 'Full body', equipment: 'Barre', met: VIG, secPerRep: 3 },
-  { name: 'Battle ropes', group: 'Full body', equipment: 'Autre', met: CAL_V, secPerRep: 1, timed: true, aliases: ['corde ondulatoire'] },
-  { name: 'Corde à sauter', group: 'Full body', equipment: 'Autre', met: 11.0, secPerRep: 0.5, timed: true, aliases: ['jump rope'] },
+  { name: 'Kettlebell swing', group: 'Full body', equipment: 'Kettlebell', met: 9.8, secPerRep: 1.5, crossfit: true, aliases: ['swing'] },
+  { name: 'Thruster', group: 'Full body', equipment: 'Barre', met: VIG, secPerRep: 3, crossfit: true },
+  { name: 'Battle ropes', group: 'Full body', equipment: 'Autre', met: CAL_V, secPerRep: 1, timed: true, crossfit: true, aliases: ['corde ondulatoire'] },
+  { name: 'Corde à sauter', group: 'Full body', equipment: 'Autre', met: 11.0, secPerRep: 0.5, timed: true, crossfit: true, aliases: ['jump rope'] },
   { name: 'Sac de frappe', group: 'Full body', equipment: 'Autre', met: 5.5, secPerRep: 1, timed: true, aliases: ['boxe', 'punching bag', 'heavy bag', 'sac de boxe'] },
-  { name: 'Rameur', group: 'Full body', equipment: 'Machine', met: 7.3, secPerRep: 2, timed: true, aliases: ['rowing machine', 'ergomètre'] },
+  { name: 'Rameur', group: 'Full body', equipment: 'Machine', met: 7.3, secPerRep: 2, timed: true, crossfit: true, aliases: ['rowing machine', 'ergomètre'] },
+
+  // CrossFit (les mouvements déjà présents plus haut portent aussi l'étiquette `crossfit`)
+  { name: 'Power clean', group: 'Full body', equipment: 'Barre', met: VIG, secPerRep: 3, crossfit: true, advanced: true, aliases: ['clean', 'épaulé', 'épaulé debout'] },
+  { name: 'Clean & jerk', group: 'Full body', equipment: 'Barre', met: VIG, secPerRep: 5, crossfit: true, advanced: true, aliases: ['clean and jerk', 'épaulé-jeté'] },
+  { name: 'Power snatch', group: 'Full body', equipment: 'Barre', met: VIG, secPerRep: 3.5, crossfit: true, advanced: true, aliases: ['snatch', 'arraché', 'arraché debout'] },
+  { name: 'Push press', group: 'Épaules', equipment: 'Barre', met: VIG, secPerRep: 2.5, crossfit: true, aliases: ['développé avec élan'] },
+  { name: 'Push jerk', group: 'Épaules', equipment: 'Barre', met: VIG, secPerRep: 3, crossfit: true, advanced: true, aliases: ['jerk', 'jeté', 'power jerk'] },
+  { name: 'Overhead squat', group: 'Jambes', equipment: 'Barre', met: HEAVY, secPerRep: 4, crossfit: true, advanced: true, aliases: ['ohs', 'squat bras tendus'] },
+  { name: 'Sumo deadlift high pull', group: 'Full body', equipment: 'Kettlebell', met: VIG, secPerRep: 2.5, crossfit: true, aliases: ['sdhp', 'sumo high pull', 'tirage haut sumo'] },
+  { name: 'Kettlebell snatch', group: 'Full body', equipment: 'Kettlebell', met: 9.8, secPerRep: 2.5, crossfit: true, advanced: true, aliases: ['arraché kettlebell'] },
+  { name: 'Turkish get-up', group: 'Full body', equipment: 'Kettlebell', met: VIG, secPerRep: 20, crossfit: true, advanced: true, aliases: ['tgu', 'relevé turc'] },
+  { name: 'Wall ball', group: 'Full body', equipment: 'Autre', met: CAL_V, secPerRep: 2.5, crossfit: true, aliases: ['wall ball shot', 'lancer de médecine-ball'] },
+  { name: 'Medicine-ball slam', group: 'Full body', equipment: 'Autre', met: CAL_V, secPerRep: 2.5, crossfit: true, aliases: ['ball slam', 'slam ball'] },
+  { name: 'Box jump', group: 'Full body', equipment: 'Autre', met: CAL_V, secPerRep: 2.5, crossfit: true, aliases: ['saut sur box', 'saut sur caisse'] },
+  { name: 'Farmer’s walk', group: 'Full body', equipment: 'Haltères', met: VIG, secPerRep: 1, timed: true, crossfit: true, aliases: ['farmer walk', 'farmers walk', 'farmer carry', 'marche du fermier'] },
+  { name: 'Sled push', group: 'Full body', equipment: 'Autre', met: CAL_V, secPerRep: 1, timed: true, crossfit: true, aliases: ['traîneau', 'poussée de traîneau', 'prowler'] },
+  { name: 'Double unders', group: 'Full body', equipment: 'Autre', met: 11.0, secPerRep: 0.7, crossfit: true, advanced: true, aliases: ['double under', 'du', 'doubles sauts'] },
+  { name: 'Assault bike', group: 'Full body', equipment: 'Machine', met: CAL_V, secPerRep: 1, timed: true, crossfit: true, aliases: ['air bike', 'echo bike', 'vélo à air'] },
+  { name: 'SkiErg', group: 'Full body', equipment: 'Machine', met: 7.3, secPerRep: 1, timed: true, crossfit: true, aliases: ['ski erg', 'ski ergomètre'] },
+  { name: 'Muscle-up', group: 'Dos', equipment: 'Poids du corps', met: CAL_V, secPerRep: 4, crossfit: true, advanced: true, aliases: ['ring muscle-up', 'bar muscle-up'] },
+  { name: 'Montée de corde', group: 'Dos', equipment: 'Poids du corps', met: CAL_V, secPerRep: 12, crossfit: true, advanced: true, aliases: ['rope climb', 'grimper de corde'] },
+  { name: 'Ring dips', group: 'Pectoraux', equipment: 'Poids du corps', met: BW, secPerRep: 3, crossfit: true, advanced: true, aliases: ['dips anneaux', 'dips aux anneaux'] },
+  { name: 'Handstand push-up', group: 'Épaules', equipment: 'Poids du corps', met: CAL_V, secPerRep: 3, crossfit: true, advanced: true, aliases: ['hspu', 'pompes en équilibre'] },
+  { name: 'Pistol squat', group: 'Jambes', equipment: 'Poids du corps', met: BW, secPerRep: 4, crossfit: true, advanced: true, aliases: ['pistol', 'squat une jambe'] },
+  { name: 'Fentes marchées', group: 'Jambes', equipment: 'Poids du corps', met: BW, secPerRep: 2.5, crossfit: true, aliases: ['walking lunges'] },
+  { name: 'Toes-to-bar', group: 'Abdos', equipment: 'Poids du corps', met: BW, secPerRep: 2.5, crossfit: true, advanced: true, aliases: ['ttb', 't2b', 'pieds à la barre'] },
+  { name: 'Sit-ups', group: 'Abdos', equipment: 'Poids du corps', met: BW, secPerRep: 2.5, crossfit: true, aliases: ['abmat sit-up', 'relevés de buste'] },
+  { name: 'V-ups', group: 'Abdos', equipment: 'Poids du corps', met: BW, secPerRep: 2.5, crossfit: true, aliases: ['jackknife', 'abdos portefeuille'] },
 ];
 
 /** MET par défaut pour un exercice saisi librement et absent de la bibliothèque. */
@@ -159,11 +194,11 @@ export function findExercise(name: string): ExerciseDef | undefined {
   return exact;
 }
 
-export function searchExercises(query: string, group: MuscleGroup | null): ExerciseDef[] {
+export function searchExercises(query: string, filter: ExerciseFilter | null): ExerciseDef[] {
   const q = norm(query);
   return EXERCISES.filter(
     (e) =>
-      (!group || e.group === group) &&
+      (!filter || (filter === 'CrossFit' ? !!e.crossfit : e.group === filter)) &&
       (!q || norm(e.name).includes(q) || (e.aliases ?? []).some((a) => norm(a).includes(q)))
   );
 }

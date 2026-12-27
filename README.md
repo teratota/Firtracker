@@ -8,7 +8,7 @@ React Native 0.88 + Expo SDK 58 (TypeScript, Node.js 26 LTS) · SQLite local (`e
 | Onglet | Contenu |
 | --- | --- |
 | 🏠 Aujourd'hui | Date du jour, **pas du jour + 7 derniers jours (Health Connect)**, barres de progression Calories / Protéines / Glucides / Lipides, séances du jour (rafraîchi à chaque changement d'onglet) |
-| 🏋️ Entraînement | Bibliothèque de 60 exercices avec dépense calorique estimée, activités Samsung Health synchronisées (30 j), minuteur de repos 60/90/120 s, routines en 1 clic, saisie de séance (séries dynamiques Reps / Poids / Dist / Min), sauvegarde en routine, historique |
+| 🏋️ Entraînement | Bibliothèque de 88 exercices (musculation et CrossFit, filtre dédié) avec dépense calorique estimée, activités Samsung Health synchronisées (30 j), minuteur de repos 60/90/120 s, routines en 1 clic, saisie de séance (séries dynamiques Reps / Poids / Dist / Min), sauvegarde en routine, historique |
 | 🥗 Nutrition | **Analyse de plat par photo** (reconnaissance sur le téléphone), **scan d'étiquette nutritionnelle**, « Mes aliments », **base Ciqual 2025 (3 484 aliments)**, composition de plats avec détail des nutriments, plats enregistrés, favoris en 1 clic, ajout personnalisé par repas, journal du jour avec suppression |
 | 🍽 Repas | **Planning de la semaine** (plats enregistrés, aliments, repas libres, portions, kcal/jour), **partage du menu**, copie de la semaine précédente, génération de la liste de courses ; liste de courses classée par rayon (via Ciqual), ajout des ingrédients d'un plat, cases à cocher, **partage** (WhatsApp, SMS, mail…) |
 | ⚙️ Réglages | **Apparence** : mode Sombre / Noir AMOLED / Clair, 9 couleurs d'accent avec aperçu, animation de démarrage (mascotte Hali) ; Objectifs journaliers (dont pas), accès Health Connect, export du fichier brut `fittracker.db` et export JSON complet |
@@ -211,7 +211,7 @@ kcal par kg et par km. Ce sont des estimations (±20-30 %), pas des mesures.
   en icônes seules, mascotte plus petite, mode guidé allégé (animation réduite, sans silhouette des muscles).
 
 ## Démonstrations d'exercices
-- Images de départ / d'arrivée de 59 exercices issues de **Free Exercise DB**
+- Images de départ / d'arrivée de 82 exercices issues de **Free Exercise DB**
   (https://github.com/yuhonas/free-exercise-db, domaine public / Unlicense), redimensionnées dans
   `assets/exercises/` et jouées en fondu enchaîné (`ExerciseAnimation.tsx`) dans le mode guidé et les tutos.
 

@@ -100,9 +100,11 @@ export function generateWorkout(o: GenOptions): GeneratedWorkout {
   const rand = rng(o.seed);
   const allowed = new Set(GEAR_OK[o.gear]);
   const gym = o.gear === 'maison' ? o.homeGym ?? readHomeGym() : null;
+  // Mouvements avancés (arraché, muscle-up…) : jamais proposés au hasard.
   // Mon matériel : uniquement les exercices faisables avec l'inventaire. Sans matériel : pas d'exercice lesté.
   const pool = EXERCISES.filter(
     (e) =>
+      !e.advanced &&
       (gym ? canDo(e.name, gym) : allowed.has(e.equipment) && !(o.gear === 'pdc' && /lest/i.test(e.name))) &&
       !o.avoid?.(e.name)
   );

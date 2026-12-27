@@ -1329,6 +1329,9 @@ export function formExerciseFor(name: string): ExerciseId | null {
     .toLowerCase()
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '');
+  // Pas de modèle d'analyse pour ces variantes de pompes, squat et soulevé de terre.
+  if (/handstand|en equilibre|pistol|squat une jambe|high pull/.test(n)) return null;
+  if (/overhead squat/.test(n)) return 'squat';
   if (/developpe (militaire|epaules)|overhead|push press|\bohp\b/.test(n)) return 'press';
   if (/developpe couche|bench/.test(n)) return 'bench';
   if (/traction|pull.?up|chin.?up/.test(n)) return 'pullup';

@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { ExerciseDef, kcalFor, MUSCLE_GROUPS, MuscleGroup, searchExercises } from '../data/exercises';
+import { ExerciseDef, ExerciseFilter, kcalFor, MUSCLE_GROUPS, searchExercises } from '../data/exercises';
 
 import { colors, radius, spacing } from '../theme';
 import { Chip, Field } from './ui';
@@ -17,10 +17,10 @@ interface Props {
 
 export default function ExercisePicker({ visible, weightKg, onClose, onPick }: Props) {
   const [query, setQuery] = useState('');
-  const [group, setGroup] = useState<MuscleGroup | null>(null);
+  const [filter, setFilter] = useState<ExerciseFilter | null>(null);
   const [guide, setGuide] = useState<string | null>(null);
 
-  const list = useMemo(() => searchExercises(query, group), [query, group]);
+  const list = useMemo(() => searchExercises(query, filter), [query, filter]);
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
@@ -41,9 +41,10 @@ export default function ExercisePicker({ visible, weightKg, onClose, onPick }: P
 
         <View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-            <Chip label="Tous" selected={group === null} onPress={() => setGroup(null)} />
+            <Chip label="Tous" selected={filter === null} onPress={() => setFilter(null)} />
+            <Chip label="CrossFit" selected={filter === 'CrossFit'} onPress={() => setFilter('CrossFit')} />
             {MUSCLE_GROUPS.map((g) => (
-              <Chip key={g} label={g} selected={group === g} onPress={() => setGroup(g)} />
+              <Chip key={g} label={g} selected={filter === g} onPress={() => setFilter(g)} />
             ))}
           </ScrollView>
         </View>
@@ -65,7 +66,8 @@ export default function ExercisePicker({ visible, weightKg, onClose, onPick }: P
                   <Text style={styles.name}>{item.name}</Text>
                   <Text style={styles.meta}>
                     {item.group} · {item.equipment}
-                    {item.timed ? ' · chrono' : ''} · MET {item.met}
+                    {item.timed ? ' · chrono' : ''}
+                    {item.advanced ? ' · avancé' : ''} · MET {item.met}
                   </Text>
                 </View>
                 <Pressable
