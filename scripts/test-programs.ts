@@ -1,7 +1,7 @@
-import { PROGRAMS, nextSession, sessionSets, isDeloadWeek, deloadWeight } from '../src/programs/programs.ts';
-import { EXERCISES } from '../src/data/exercises.ts';
+import { PROGRAMS, daysOf, findProgram, totalSessions, exerciseTarget, nextSession, sessionSets, isDeloadWeek, deloadWeight } from '../src/programs/programs.ts';
+import { EXERCISES, cardioMet, estimateSetKcal } from '../src/data/exercises.ts';
 const names = new Set(EXERCISES.map((e) => e.name));
-for (const t of PROGRAMS) for (const d of t.days) for (const e of d.exercises) if (!names.has(e.name)) throw new Error(`Exercice inconnu : ${e.name} (${t.name})`);
+for (const t of PROGRAMS) for (let w = 1; w <= t.weeks; w++) for (const d of daysOf(t, w)) for (const e of d.exercises) if (!names.has(e.name) && cardioMet(e.name) === null) throw new Error(`Exercice inconnu : ${e.name} (${t.name})`);
 const t = PROGRAMS[0];
 let n = nextSession(t, { templateId: t.id, startDate: '2026-12-01', done: [] })!;
 if (n.key !== '1-0' || n.deload) throw new Error('première séance');
@@ -12,4 +12,18 @@ if (sets.filter((s) => s.exercise_name === 'Squats').length !== 2) throw new Err
 if (deloadWeight(62.5) !== 56.5) throw new Error('charge décharge ' + deloadWeight(62.5));
 const all = Array.from({ length: t.weeks }, (_, w) => t.days.map((_, d) => `${w + 1}-${d}`)).flat();
 if (nextSession(t, { templateId: t.id, startDate: '', done: all }) !== null) throw new Error('fin');
+// Triathlon : contenu propre à chaque semaine.
+const tri = findProgram('triathlon_s12')!;
+if (tri.schedule!.length !== 12 || totalSessions(tri) !== 11 * 5 + 4) throw new Error('triathlon : nombre de séances');
+if (tri.schedule!.some((w) => w.some((d) => !d))) throw new Error('triathlon : séance manquante');
+const triKeys = Array.from({ length: 12 }, (_, w) => daysOf(tri, w + 1).map((_, d) => `${w + 1}-${d}`)).flat();
+const last = nextSession(tri, { templateId: tri.id, startDate: '', done: triKeys.slice(0, -1) })!;
+if (last.key !== '12-3' || last.day.name !== 'Test S') throw new Error('triathlon : dernière séance');
+const race = sessionSets(last.day, last.deload);
+if (race.map((s) => s.distance_km).join() !== '0.75,20,5' || race.some((s) => s.reps !== null)) throw new Error('triathlon : distances');
+if (nextSession(tri, { templateId: tri.id, startDate: '', done: triKeys }) !== null) throw new Error('triathlon : fin');
+if (exerciseTarget(daysOf(tri, 1)[3].exercises[0]) !== '0,5 km · 10 × 50 m, récup 20 à 30 s') throw new Error('objectif nage');
+if (exerciseTarget(daysOf(tri, 1)[0].exercises[0]) !== '4 × 6 reps') throw new Error('objectif muscu');
+const kcal = estimateSetKcal({ exercise_name: 'Vélo', reps: null, duration_minutes: 60 }, { weightKg: 70, restSec: 90 });
+if (Math.round(kcal) !== 476) throw new Error('kcal vélo ' + kcal);
 console.log('OK', PROGRAMS.length, 'programmes');

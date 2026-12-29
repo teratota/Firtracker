@@ -1,8 +1,10 @@
 /**
  * Programmes sur plusieurs semaines : une suite de séances (A, B, C…) répétée chaque semaine,
  * avec une semaine plus légère (décharge) toutes les 4 semaines. La charge de chaque exercice
- * suit la surcharge progressive (src/workouts/overload.ts). Sans dépendance.
+ * suit la surcharge progressive (src/workouts/overload.ts).
  */
+import type { WorkoutCategory } from '../types';
+import { TRIATHLON_S } from './triathlon';
 
 export interface ProgramExercise {
   name: string;
@@ -10,10 +12,17 @@ export interface ProgramExercise {
   /** Répétitions visées (ou minutes si `minutes`). */
   reps: number;
   minutes?: number;
+  /** Distance visée en km (cardio). */
+  km?: number;
+  /** Consigne : fractionné, allure… */
+  detail?: string;
 }
 
 export interface ProgramDay {
   name: string;
+  /** Musculation par défaut. */
+  category?: WorkoutCategory;
+  note?: string;
   exercises: ProgramExercise[];
 }
 
@@ -21,12 +30,15 @@ export interface ProgramTemplate {
   id: string;
   name: string;
   level: 'Débutant' | 'Intermédiaire';
-  equipment: 'Salle' | 'Haltères' | 'Poids du corps';
+  equipment: 'Salle' | 'Haltères' | 'Poids du corps' | 'Salle, piscine et vélo';
   description: string;
   weeks: number;
   /** Une semaine de décharge toutes les N semaines (0 = jamais). */
   deloadEvery: number;
+  /** Semaine type, répétée chaque semaine (sauf si `schedule`). */
   days: ProgramDay[];
+  /** Séances propres à chaque semaine (index 0 = semaine 1). */
+  schedule?: ProgramDay[][];
 }
 
 const ex = (name: string, sets: number, reps: number): ProgramExercise => ({ name, sets, reps });
@@ -104,6 +116,7 @@ export const PROGRAMS: ProgramTemplate[] = [
       { name: 'C', exercises: [ex('Burpees', 3, 10), ex('Pompes', 3, 12), ex('Squats poids du corps', 3, 20), ex('Relevés de jambes', 3, 12), ex('Jumping jacks', 3, 30)] },
     ],
   },
+  TRIATHLON_S,
 ];
 
 export interface ProgramProgress {
@@ -123,7 +136,25 @@ export interface NextSession {
 
 export const findProgram = (id: string) => PROGRAMS.find((p) => p.id === id) ?? null;
 
-export const totalSessions = (t: ProgramTemplate) => t.weeks * t.days.length;
+/** Séances d'une semaine donnée (1 = première). */
+export const daysOf = (t: ProgramTemplate, week: number): ProgramDay[] => t.schedule?.[week - 1] ?? t.days;
+
+export const totalSessions = (t: ProgramTemplate) => {
+  let n = 0;
+  for (let w = 1; w <= t.weeks; w++) n += daysOf(t, w).length;
+  return n;
+};
+
+/** Objectif lisible : « 4 × 6 reps », « 45 min · allure facile »… */
+export function exerciseTarget(e: ProgramExercise): string {
+  const goal = e.km ? `${String(e.km).replace('.', ',')} km` : e.minutes ? `${e.minutes} min` : `${e.reps} reps`;
+  return [e.sets > 1 || e.reps ? `${e.sets} × ${goal}` : goal, e.detail].filter(Boolean).join(' · ');
+}
+
+/** Consignes de la séance (cardio et note), pour les notes de l'entraînement. */
+export function dayNotes(d: ProgramDay): string {
+  return [...d.exercises.filter((e) => e.detail).map((e) => `${e.name} : ${e.detail}`), d.note].filter(Boolean).join('\n');
+}
 
 export function isDeloadWeek(t: ProgramTemplate, week: number): boolean {
   return t.deloadEvery > 0 && week % t.deloadEvery === 0;
@@ -133,9 +164,10 @@ export function isDeloadWeek(t: ProgramTemplate, week: number): boolean {
 export function nextSession(t: ProgramTemplate, p: ProgramProgress): NextSession | null {
   const done = new Set(p.done);
   for (let w = 1; w <= t.weeks; w++) {
-    for (let d = 0; d < t.days.length; d++) {
+    const days = daysOf(t, w);
+    for (let d = 0; d < days.length; d++) {
       const key = `${w}-${d}`;
-      if (!done.has(key)) return { week: w, dayIndex: d, day: t.days[d], deload: isDeloadWeek(t, w), key };
+      if (!done.has(key)) return { week: w, dayIndex: d, day: days[d], deload: isDeloadWeek(t, w), key };
     }
   }
   return null;
@@ -159,9 +191,9 @@ export function sessionSets(day: ProgramDay, deload: boolean): PlannedSet[] {
       out.push({
         exercise_name: e.name,
         set_number: i,
-        reps: e.minutes ? null : e.reps,
+        reps: e.minutes || e.km ? null : e.reps,
         weight_kg: null,
-        distance_km: null,
+        distance_km: e.km ?? null,
         duration_minutes: e.minutes ?? null,
       });
     }
