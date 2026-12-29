@@ -227,6 +227,16 @@ function distanceKcal(name: string, km: number, weightKg: number): number | null
   if (/course|run|footing|jog|trail/.test(n)) return weightKg * km;
   if (/marche|walk|rando/.test(n)) return weightKg * km * 0.5;
   if (/velo|bike|cycl/.test(n)) return weightKg * km * 0.3;
+  if (/natation|nage|crawl/.test(n)) return weightKg * km * 3.5;
+  return null;
+}
+
+/** MET approximatif d'un cardio saisi en minutes (hors bibliothèque), null si ce n'en est pas un. */
+export function cardioMet(name: string): number | null {
+  const n = norm(name);
+  if (/^(course|footing|jogging|trail)/.test(n)) return 8;
+  if (/^velo/.test(n)) return 6.8;
+  if (/^(natation|nage|crawl)/.test(n)) return 6;
   return null;
 }
 
@@ -242,7 +252,7 @@ export function estimateSetKcal(s: SetLike, p: CalorieParams): number {
     const d = distanceKcal(s.exercise_name, s.distance_km, p.weightKg);
     if (d !== null) return d;
   }
-  const met = def?.met ?? DEFAULT_MET;
+  const met = def?.met ?? cardioMet(s.exercise_name) ?? DEFAULT_MET;
   let workSec = 0;
   if (s.duration_minutes && s.duration_minutes > 0) workSec = s.duration_minutes * 60;
   else if (s.reps && s.reps > 0) workSec = s.reps * (def?.secPerRep ?? 3);

@@ -3,7 +3,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Button, Card, Screen, SectionTitle } from '../components/ui';
-import { findProgram, isDeloadWeek, nextSession, ProgramProgress, PROGRAMS, ProgramTemplate, totalSessions } from '../programs/programs';
+import { daysOf, exerciseTarget, findProgram, isDeloadWeek, nextSession, ProgramProgress, PROGRAMS, ProgramTemplate, totalSessions } from '../programs/programs';
 import { readProgram, saveProgram } from '../programs/store';
 import { colors, radius, spacing } from '../theme';
 import { formatShortDate, todayISO } from '../utils/format';
@@ -84,10 +84,15 @@ export default function ProgramScreen() {
                   Prochaine : semaine {next.week} · séance {next.day.name}
                   {next.deload ? ' · décharge' : ''}
                 </Text>
-                <Text style={styles.small}>{next.day.exercises.map((e) => e.name).join(' · ')}</Text>
-                {next.deload ? (
+                {next.day.exercises.map((e) => (
+                  <Text key={e.name} style={styles.small}>
+                    {e.name} · {exerciseTarget(e)}
+                  </Text>
+                ))}
+                {next.day.note ? <Text style={styles.small}>{next.day.note}</Text> : null}
+                {next.deload && next.day.category !== 'Cardio' ? (
                   <Text style={styles.small}>
-                    Semaine plus légère : une série de moins et −10 % de charge pour récupérer avant de repartir plus fort.
+                    Semaine plus légère en musculation : une série de moins et −10 % de charge pour récupérer avant de repartir plus fort.
                   </Text>
                 ) : null}
                 <Button
@@ -110,7 +115,7 @@ export default function ProgramScreen() {
                   S{w}
                   {isDeloadWeek(active, w) ? ' 🌙' : ''}
                 </Text>
-                {active.days.map((d, di) => {
+                {daysOf(active, w).map((d, di) => {
                   const key = `${w}-${di}`;
                   const done = progress.done.includes(key);
                   const isNext = next?.key === key;
@@ -157,13 +162,14 @@ export default function ProgramScreen() {
             </View>
             <Text style={styles.muted}>{t.description}</Text>
           </Pressable>
+          {open === t.id && t.schedule ? <Text style={styles.small}>Semaine 1 (le contenu évolue chaque semaine) :</Text> : null}
           {open === t.id
             ? t.days.map((d) => (
                 <View key={d.name} style={styles.dayBox}>
                   <Text style={styles.dayName}>Séance {d.name}</Text>
                   {d.exercises.map((e) => (
                     <Text key={e.name} style={styles.small}>
-                      {e.name} · {e.sets} × {e.minutes ? `${e.minutes} min` : `${e.reps} reps`}
+                      {e.name} · {exerciseTarget(e)}
                     </Text>
                   ))}
                 </View>

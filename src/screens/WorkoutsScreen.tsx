@@ -35,10 +35,10 @@ import ExerciseGuideSheet from '../components/ExerciseGuideSheet';
 import MusclesSummary from '../components/MusclesSummary';
 import { GeneratedWorkout } from '../workouts/generator';
 import { LoadKind, overloadHint, Performance } from '../workouts/overload';
-import { deloadWeight, findProgram, nextSession, NextSession, ProgramTemplate, sessionSets, totalSessions } from '../programs/programs';
+import { dayNotes, deloadWeight, findProgram, nextSession, NextSession, ProgramTemplate, sessionSets, totalSessions } from '../programs/programs';
 import { markProgramSession, readProgram } from '../programs/store';
 import { loadSleepOverview, Recovery } from '../sleep/sleep';
-import { ExerciseDef, estimateSetKcal, estimateWorkoutKcal, findExercise } from '../data/exercises';
+import { cardioMet, ExerciseDef, estimateSetKcal, estimateWorkoutKcal, findExercise } from '../data/exercises';
 import HealthActivityCard from '../components/HealthActivityCard';
 import { syncActivities } from '../health/activities';
 import type { ActivitiesSync } from '../health/activities';
@@ -266,7 +266,9 @@ export default function WorkoutsScreen() {
       return { ...d, weight: kg ? numToInput(next.deload ? deloadWeight(kg) : kg) : '' };
     });
     setTitle(`${t.name} · S${next.week} ${next.day.name}${next.deload ? ' (décharge)' : ''}`);
-    setCategory('Musculation');
+    setCategory(next.day.category ?? 'Musculation');
+    const guide = dayNotes(next.day);
+    if (guide) setNotes(guide);
     setSets(drafts.length ? drafts : [emptySet()]);
     setActiveRoutineId(null);
     setProgramKey(next.key);
@@ -581,7 +583,7 @@ export default function WorkoutsScreen() {
           <Text style={styles.progEmoji}>📅</Text>
           <View style={styles.flex}>
             <Text style={styles.progTitle}>Suivre un programme</Text>
-            <Text style={styles.hint}>Full body, Haut/Bas, PPL, maison… sur 6 à 8 semaines</Text>
+            <Text style={styles.hint}>Full body, PPL, maison, triathlon… sur 6 à 12 semaines</Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
         </Pressable>
@@ -694,7 +696,7 @@ export default function WorkoutsScreen() {
         {groupSets(sets).map((g, gi) => {
           const def = findExercise(g.name);
           const timed = !!def?.timed;
-          const cardio = category === 'Cardio' && !def;
+          const cardio = !def && (category === 'Cardio' || cardioMet(g.name) !== null);
           const has = (f: DraftField) => g.sets.some((x) => x[f]);
           const cols: { f: DraftField; label: string; pad: 'number-pad' | 'decimal-pad' }[] = [];
           if ((!timed && !cardio) || has('reps')) cols.push({ f: 'reps', label: 'Reps', pad: 'number-pad' });
